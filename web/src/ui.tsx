@@ -27,12 +27,16 @@ const ACTIONS: Record<string, string> = {
   "owner.bootstrap": "ตั้งเจ้าของเว็บคนแรก",
   "roblox.link": "เชื่อมบัญชี Roblox",
   "roblox.unlink": "ยกเลิกการเชื่อม Roblox",
+  "team.unlock": "ปลดล็อกสังกัด",
+  "team.lock": "ล็อกสังกัด",
+  "team.resync": "ซิงก์สังกัดซ้ำ (ค่าในแมพไม่ตรง)",
+  "team.sync_failed": "ซิงก์เข้าแมพไม่สำเร็จ",
 };
 
 const describe = (l: Log) =>
   l.action === "member.status"
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
-    : (l.detail.role ?? l.detail.roblox ?? "");
+    : [l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
 
 export const LogList = ({ logs }: { logs: Log[] }) => (
   <ul className="list">

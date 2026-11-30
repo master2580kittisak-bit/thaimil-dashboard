@@ -1,0 +1,83 @@
+import type { Db } from "../db/index.js";
+
+const ACTIONS: Record<string, string> = {
+  "member.register": "ลงทะเบียน",
+  "member.status": "เปลี่ยนสถานะ",
+  "role.assign": "มอบบทบาท",
+  "role.remove": "ถอดบทบาท",
+  "owner.bootstrap": "ตั้งเจ้าของเว็บคนแรก",
+  "roblox.link": "เชื่อมบัญชี Roblox",
+  "roblox.unlink": "ยกเลิกการเชื่อม Roblox",
+  "team.unlock": "ปลดล็อกสังกัด",
+  "team.lock": "ล็อกสังกัด",
+  "team.resync": "ซิงก์สังกัดซ้ำ (ค่าในแมพไม่ตรง)",
+  "team.sync_failed": "ซิงก์เข้าแมพไม่สำเร็จ",
+};
+const STATUS: Record<string, string> = { pending: "รอเปิดใช้งาน", active: "ใช้งานได้", suspended: "ถูกระงับ" };
+
+interface Row {
+  id: number;
+  action: string;
+  source: string;
+  detail: Record<string, string>;
+  actor: string | null;
+  target: string | null;
+}
+
+// ชื่อมาจากผู้ใช้: กันไม่ให้กลายเป็นลิงก์หรือจัดรูปแบบข้อความ
+const clean = (s: string) => s.replace(/[\\*_~`|>[\]()#<@:]/g, "\\$&");
+
+export function formatLog(r: Row): string {
+  const d = r.detail;
+  const info =
+    r.action === "member.status"
+      ? `${STATUS[d.from!]} → ${STATUS[d.to!]}`
+      : [d.team, d.role, d.roblox && `Roblox: ${d.roblox}`, d.error].filter(Boolean).join(" · ");
+  const who = `${r.actor ?? "ระบบ"}${r.target ? ` → ${r.target}` : ""}`;
+  return `**${ACTIONS[r.action] ?? r.action}** ${clean(info)}\n${clean(who)} · ${r.source}`.slice(0, 1900);
+}
+
+/** ส่ง Log ที่ยังไม่ได้ส่งเข้าห้อง Discord (ใช้ REST ไม่ต้องเปิด gateway) */
+export function createNotifier(db: Db, botToken: string, channelId: string) {
+  let running = false;
+  return async function flush(): Promise<void> {
+    if (!botToken || !channelId || running) return;
+    running = true;
+    try {
+      // ค้างเกิน 1 วันไม่ส่งแล้ว กันถล่มห้องตอนเพิ่งตั้งค่า
+      await db.query("UPDATE audit_logs SET notified_at=now() WHERE notified_at IS NULL AND created_at < now() - interval '1 day'");
+      const rows = await db.query<Row>(
+        `SELECT l.id, l.action, l.source, l.detail, a.discord_name AS actor, t.discord_name AS target
+           FROM audit_logs l
+           LEFT JOIN users a ON a.id=l.actor_id
+           LEFT JOIN users t ON t.id=l.target_user_id
+          WHERE l.notified_at IS NULL ORDER BY l.id LIMIT 5`,
+      );
+      for (const row of rows) {
+        const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
+          method: "POST",
+          headers: { authorization: `Bot ${botToken}`, "content-type": "application/json" },
+          body: JSON.stringify({ content: formatLog(row), allowed_mentions: { parse: [] } }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (res.ok) {
+          await db.query("UPDATE audit_logs SET notified_at=now() WHERE id=$1", [row.id]);
+          continue;
+        }
+        console.error(`Discord log: HTTP ${res.status}`);
+        // 429 รอรอบหน้า; อย่างอื่นลองได้ 5 ครั้งแล้วข้าม
+        if (res.status !== 429)
+          await db.query(
+            `UPDATE audit_logs SET notify_attempts=notify_attempts+1,
+                    notified_at = CASE WHEN notify_attempts >= 4 THEN now() END WHERE id=$1`,
+            [row.id],
+          );
+        break;
+      }
+    } catch (err) {
+      console.error("Discord log:", (err as Error).message);
+    } finally {
+      running = false;
+    }
+  };
+}

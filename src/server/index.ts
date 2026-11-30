@@ -3,6 +3,8 @@ import { loadConfig } from "./config.js";
 import { migrate, openDb } from "./db/index.js";
 import { discordOAuth } from "./services/auth.js";
 import { robloxApi } from "./services/roblox.js";
+import { createNotifier } from "./services/discordLog.js";
+import { createSyncer } from "./services/teamSync.js";
 import { seed } from "./services/permissions.js";
 
 const config = loadConfig();
@@ -10,16 +12,38 @@ const db = await openDb(config.DATABASE_URL, ".data/pg");
 await migrate(db);
 await seed(db);
 
+const roblox = robloxApi(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID);
+const syncer = createSyncer(db, roblox);
+const notify = createNotifier(db, config.DISCORD_BOT_TOKEN, config.DISCORD_LOG_CHANNEL_ID);
+
 const app = await buildApp({
   db,
   config,
   discord: discordOAuth(config.DISCORD_CLIENT_ID, config.DISCORD_CLIENT_SECRET, `${config.BASE_URL}/auth/discord/callback`),
-  roblox: robloxApi(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID),
+  roblox,
+  syncer,
+  notify,
 });
 await app.listen({ port: config.PORT, host: config.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1" });
 
+// งานเบื้องหลัง: ซิงก์/ตรวจซ้ำเข้าแมพ และส่ง Log เข้า Discord (ออกแบบสำหรับเซิร์ฟเวอร์ตัวเดียว)
+let working = false;
+const worker = setInterval(async () => {
+  if (working) return;
+  working = true;
+  try {
+    await syncer.runDue();
+    await notify();
+  } catch (err) {
+    app.log.error(err);
+  } finally {
+    working = false;
+  }
+}, 10_000);
+
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {
+    clearInterval(worker);
     await app.close();
     await db.close();
     process.exit(0);

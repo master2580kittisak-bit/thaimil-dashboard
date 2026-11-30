@@ -11,12 +11,25 @@
 2. กด Create API Key ตั้งชื่อ `thaimil-dashboard`
 3. Access Permissions > Select API System: Data Stores (universe-datastores)
 4. จำกัดเฉพาะเกม ชีวิตทหารไทย (ถ้าให้ระบุชื่อ data store ใส่ `PlayerData`)
-5. Select Operations: เฉพาะ Read Entry (`universe-datastores.objects:read`)
-6. Security: ใช้ในเครื่องไม่ต้องจำกัด IP, ไม่ต้องตั้งวันหมดอายุ
-7. กด Save & Generate key แล้ววางใน `.env` ที่ `ROBLOX_API_KEY=` (ห้ามส่งให้ใคร)
+5. Select Operations: Read Entry, Create Entry, Update Entry
+   (`universe-datastores.objects:read`, `:create`, `:update`) ไม่ต้องให้ Delete
+6. เพิ่ม API System อีกตัว: messaging-service เลือกเกมเดียวกัน สิทธิ์ Publish (`universe-messaging-service:publish`)
+7. Security: ใช้ในเครื่องไม่ต้องจำกัด IP, ไม่ต้องตั้งวันหมดอายุ
+8. กด Save & Generate key แล้ววางใน `.env` ที่ `ROBLOX_API_KEY=` (ห้ามส่งให้ใคร)
 
 Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแก้ไขเกิน 60 วันอัตโนมัติ
-เฟส 3 ต้องเพิ่มสิทธิ์เขียน DataStore และส่ง MessagingService
+
+## บอทส่ง Log เข้า Discord
+1. https://discord.com/developers/applications เลือกแอปเดิม > เมนู Bot > Reset Token แล้ววางใน `DISCORD_BOT_TOKEN`
+2. ไม่ต้องเปิด Privileged Gateway Intents
+3. เมนู OAuth2 > URL Generator: scope `bot`, permissions `View Channels` และ `Send Messages` แล้วเปิดลิงก์เพื่อเชิญบอทเข้าเซิร์ฟเวอร์
+4. ถ้าห้อง Log เป็นห้องส่วนตัว เพิ่มบอทเข้าห้องนั้นด้วย
+5. คลิกขวาห้อง > Copy Channel ID (ต้องเปิด Developer Mode) แล้ววางใน `DISCORD_LOG_CHANNEL_ID`
+
+## การซิงก์สังกัด
+กดจากเว็บ -> เขียน `PlayerData.UnlockedTeams` -> ส่ง `TeamUnlock` -> ตรวจซ้ำที่ 1 นาที, 10 นาที, 1 ชม., 6 ชม., 24 ชม.
+ระหว่าง 24 ชม. นั้นค่าจากเว็บเป็นหลัก ถ้าในแมพต่างออกไปจะถูกเขียนกลับ
+รายชื่อสังกัดอยู่ที่ `src/server/services/teams.ts` ต้องตรงกับ `TeamSelect.Config` ในแมพ
 
 ## รันในเครื่อง
     copy .env.example .env      (แล้วใส่ค่า 3 ตัว: DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, OWNER_DISCORD_ID)
@@ -42,5 +55,6 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
    - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `OWNER_DISCORD_ID`
    - `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`
+   - `DISCORD_BOT_TOKEN`, `DISCORD_LOG_CHANNEL_ID`
 3. Discord > OAuth2 > Redirects เพิ่ม `https://<โดเมน>/auth/discord/callback`
 4. Deploy ใหม่ (`npx @railway/cli up`)

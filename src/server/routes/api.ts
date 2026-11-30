@@ -6,11 +6,13 @@ import { sessionUser } from "../services/auth.js";
 import { startLink, syncPlayer, unlink, verifyLink } from "../services/linking.js";
 import { ActionError, assignRole, removeRole, setStatus } from "../services/members.js";
 import type { Permission } from "../services/permissions.js";
+import { requestTeam, type TeamSyncer } from "../services/teamSync.js";
+import { TEAMS } from "../services/teams.js";
 import { SESSION_COOKIE } from "./auth.js";
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
 
-export function apiRoutes(app: FastifyInstance, { db, roblox }: Deps) {
+export function apiRoutes(app: FastifyInstance, { db, roblox, syncer, notify }: Deps & { syncer: TeamSyncer }) {
   async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
     const token = req.cookies[SESSION_COOKIE];
     const userId = token ? await sessionUser(db, token) : null;
@@ -19,6 +21,32 @@ export function apiRoutes(app: FastifyInstance, { db, roblox }: Deps) {
     if (!perms.every((p) => can(access, p))) throw new ActionError(403, "คุณไม่มีสิทธิ์เข้าส่วนนี้");
     return access;
   }
+
+  // คำสั่งที่สำเร็จให้ส่ง Log เข้า Discord ทันที ไม่ต้องรอ worker
+  app.addHook("onResponse", async (req, reply) => {
+    if (req.method !== "GET" && req.url.startsWith("/api/") && reply.statusCode < 400) void notify?.();
+  });
+
+  app.get("/api/teams", async (req) => {
+    await authed(req, "page.members");
+    return { teams: TEAMS };
+  });
+
+  app.post<{ Params: { userId: string } }>(
+    "/api/members/:userId/teams",
+    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    async (req) => {
+      const actor = await authed(req);
+      const body = z.object({ team: z.enum(TEAMS), unlocked: z.boolean() }).parse(req.body);
+      const { robloxId } = await requestTeam(db, actor.userId, id.parse(req.params.userId), body.team, body.unlocked);
+      await syncer.run(robloxId, body.team);
+      const [job] = await db.query(
+        'SELECT status, last_error AS "lastError" FROM team_unlocks WHERE roblox_id=$1 AND team_name=$2',
+        [robloxId, body.team],
+      );
+      return { ok: true, status: job?.status, error: job?.lastError ?? null };
+    },
+  );
 
   app.get("/api/me", async (req) => {
     const access = await authed(req);
@@ -97,6 +125,9 @@ export function apiRoutes(app: FastifyInstance, { db, roblox }: Deps) {
     const members = await db.query(
       `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name, u.avatar, u.status, r.name AS rank,
               rb.username AS "robloxName", rb.training_done AS "trainingDone",
+              COALESCE(rb.unlocked_teams, '[]') AS "unlockedTeams",
+              COALESCE((SELECT json_agg(json_build_object('team',tu.team_name,'unlocked',tu.unlocked,'status',tu.status,'error',tu.last_error))
+                          FROM team_unlocks tu WHERE tu.roblox_id=rb.roblox_id), '[]') AS "teamJobs",
               COALESCE((SELECT json_agg(json_build_object('id',ro.id,'key',ro.key,'name',ro.name,'level',ro.level,'color',ro.color)
                                         ORDER BY ro.level DESC)
                           FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id

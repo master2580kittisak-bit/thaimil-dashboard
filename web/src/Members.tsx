@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Me, type Member, type Role } from "./api";
+import { TeamPanel } from "./TeamPanel";
 import { Avatar, Chip, Status } from "./ui";
 
 export function Members({ me, onChanged }: { me: Me; onChanged: () => void }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
+  const [teams, setTeams] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const has = (p: string) => me.permissions.includes(p);
@@ -22,6 +24,10 @@ export function Members({ me, onChanged }: { me: Me; onChanged: () => void }) {
     const t = setTimeout(() => load().catch((e) => setError(e.message)), 250);
     return () => clearTimeout(t);
   }, [load]);
+
+  useEffect(() => {
+    api<{ teams: string[] }>("/api/teams").then((r) => setTeams(r.teams), (e) => setError(e.message));
+  }, []);
 
   async function run(question: string, action: () => Promise<unknown>) {
     if (!confirm(question)) return;
@@ -43,7 +49,7 @@ export function Members({ me, onChanged }: { me: Me; onChanged: () => void }) {
   return (
     <section>
       <h2>สมาชิก</h2>
-      <input type="search" placeholder="ค้นหาชื่อ Discord หรือ Discord ID" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input type="search" placeholder="ค้นหาชื่อ Discord, Discord ID หรือ Roblox Username" value={search} onChange={(e) => setSearch(e.target.value)} />
       {error && <p className="error" role="alert">{error}</p>}
       <ul className="list">
         {members.map((m) => (
@@ -96,6 +102,9 @@ export function Members({ me, onChanged }: { me: Me; onChanged: () => void }) {
                   <button className="danger" onClick={() => run(`ระงับ ${m.name}?`, () => api(`/api/members/${m.id}/status`, "PATCH", { status: "suspended" }))}>ระงับ</button>
                 )}
               </div>
+            )}
+            {m.robloxName && manageable(m) && (has("team.unlock") || has("team.lock")) && (
+              <TeamPanel member={m} teams={teams} canUnlock={has("team.unlock")} canLock={has("team.lock")} run={run} />
             )}
           </li>
         ))}

@@ -11,12 +11,15 @@ import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
 import type { DiscordOAuth } from "./services/auth.js";
 import type { RobloxApi } from "./services/roblox.js";
+import { createSyncer, type TeamSyncer } from "./services/teamSync.js";
 
 export interface Deps {
   db: Db;
   config: Config;
   discord: DiscordOAuth;
   roblox: RobloxApi;
+  syncer?: TeamSyncer;
+  notify?: () => Promise<void>;
 }
 
 export async function buildApp(deps: Deps) {
@@ -62,7 +65,7 @@ export async function buildApp(deps: Deps) {
     return { ok: true };
   });
   authRoutes(app, deps);
-  apiRoutes(app, deps);
+  apiRoutes(app, { ...deps, syncer: deps.syncer ?? createSyncer(deps.db, deps.roblox) });
 
   const webDir = fileURLToPath(new URL("../../dist/web/", import.meta.url));
   if (existsSync(webDir)) await app.register(fastifyStatic, { root: webDir });

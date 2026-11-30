@@ -15,6 +15,8 @@ const config: Config = {
   DISCORD_CLIENT_SECRET: "x",
   OWNER_DISCORD_ID: "100000000000000001",
   ROBLOX_API_KEY: "",
+  DISCORD_BOT_TOKEN: "",
+  DISCORD_LOG_CHANNEL_ID: "",
   ROBLOX_UNIVERSE_ID: "1",
 };
 
@@ -55,6 +57,8 @@ describe("เชื่อมบัญชี Roblox", () => {
         exchange: async (code) => ({ id: code, name: `user${code.slice(-1)}`, avatar: null }),
       },
       roblox: {
+        setTeam: async () => {},
+        publishTeam: async () => {},
         findUser: async (name) => (ids[name] ? { id: ids[name]!, name, displayName: name.toUpperCase() } : null),
         getAbout: async (id) => about[id] ?? "",
         readPlayerState: async (id) => {
