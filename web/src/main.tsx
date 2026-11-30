@@ -3,11 +3,13 @@ import { createRoot } from "react-dom/client";
 import { api, ApiError, type Me } from "./api";
 import { Logs } from "./Logs";
 import { Members } from "./Members";
+import { Overview } from "./Overview";
+import { Roles } from "./Roles";
 import { RobloxLink } from "./RobloxLink";
 import { Avatar, Chip, LogList, Status } from "./ui";
 import "./styles.css";
 
-type Page = "profile" | "members" | "logs";
+type Page = "profile" | "overview" | "members" | "roles" | "logs";
 
 function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
   const u = me.user;
@@ -25,6 +27,9 @@ function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
       </div>
       {u.status === "pending" && (
         <p className="notice">บัญชีรอเปิดใช้งาน: เชื่อมบัญชี Roblox และฝึกทหารพื้นฐานในแมพให้จบ หรือรอทีมงานเปิดให้</p>
+      )}
+      {me.guildRequired && !u.inGuild && (
+        <p className="notice">ยังไม่พบคุณในเซิร์ฟเวอร์ Discord ของเรา เข้าร่วมแล้วออกจากระบบและเข้าใหม่</p>
       )}
       {u.status === "suspended" && <p className="error">บัญชีของคุณถูกระงับ กรุณาติดต่อทีมงาน</p>}
       {u.status !== "suspended" && <RobloxLink me={me} onChanged={onChanged} />}
@@ -63,8 +68,10 @@ function App() {
   const has = (...p: string[]) => p.every((x) => me.permissions.includes(x));
   const tabs: [Page, string, boolean][] = [
     ["profile", "โปรไฟล์", true],
-    ["members", "หลังบ้าน: สมาชิก", has("page.members", "member.view")],
-    ["logs", "หลังบ้าน: Log", has("page.logs", "log.view")],
+    ["overview", "ภาพรวม", has("page.admin")],
+    ["members", "สมาชิก", has("page.members", "member.view")],
+    ["roles", "บทบาท", has("page.admin", "role.manage")],
+    ["logs", "Log", has("page.logs", "log.view")],
   ];
   const current = tabs.find(([p, , ok]) => p === page && ok) ? page : "profile";
 
@@ -81,6 +88,8 @@ function App() {
       </header>
       <main>
         {current === "profile" && <Profile me={me} onChanged={load} />}
+        {current === "overview" && <Overview />}
+        {current === "roles" && <Roles me={me} onChanged={load} />}
         {current === "members" && <Members me={me} onChanged={load} />}
         {current === "logs" && <Logs />}
       </main>

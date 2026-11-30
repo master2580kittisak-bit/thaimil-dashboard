@@ -1,18 +1,25 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Deps } from "../app.js";
-import { can, loadAccess, type Access } from "../services/access.js";
+import { can, levelFor, loadAccess, type Access } from "../services/access.js";
 import { sessionUser } from "../services/auth.js";
 import { startLink, syncPlayer, unlink, verifyLink } from "../services/linking.js";
-import { ActionError, assignRole, removeRole, setStatus } from "../services/members.js";
-import type { Permission } from "../services/permissions.js";
+import { ActionError, assignRole, changeRank, removeRole, setStatus } from "../services/members.js";
+import { ALL_PERMISSIONS, PERMISSIONS, type Permission } from "../services/permissions.js";
+import { createRole, deleteRole, updateRole } from "../services/roles.js";
 import { requestTeam, type TeamSyncer } from "../services/teamSync.js";
 import { TEAMS } from "../services/teams.js";
 import { SESSION_COOKIE } from "./auth.js";
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
+const roleBody = z.object({
+  name: z.string().trim().min(1).max(40),
+  level: z.number().int().min(0).max(999),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  permissions: z.array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]])).max(ALL_PERMISSIONS.length),
+});
 
-export function apiRoutes(app: FastifyInstance, { db, roblox, syncer, notify }: Deps & { syncer: TeamSyncer }) {
+export function apiRoutes(app: FastifyInstance, { db, config, roblox, syncer, notify }: Deps & { syncer: TeamSyncer }) {
   async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
     const token = req.cookies[SESSION_COOKIE];
     const userId = token ? await sessionUser(db, token) : null;
@@ -52,7 +59,7 @@ export function apiRoutes(app: FastifyInstance, { db, roblox, syncer, notify }: 
     const access = await authed(req);
     const [user] = await db.query(
       `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name, u.avatar, u.status, r.name AS rank,
-              u.created_at AS "createdAt"
+              u.created_at AS "createdAt", u.in_guild AS "inGuild"
          FROM users u LEFT JOIN ranks r ON r.id=u.rank_id WHERE u.id=$1`,
       [access.userId],
     );
@@ -79,6 +86,9 @@ export function apiRoutes(app: FastifyInstance, { db, roblox, syncer, notify }: 
       permissions: [...access.global],
       level: access.level,
       isOwner: access.isOwner,
+      scoped: Object.fromEntries([...access.scoped].map(([team, perms]) => [team, [...perms]])),
+      scopedLevel: Object.fromEntries([...access.scoped.keys()].map((team) => [team, levelFor(access, team)])),
+      guildRequired: !!config.DISCORD_GUILD_ID,
       roblox: account ?? null,
       pendingLink: account ? null : (pendingLink ?? null),
       history,
@@ -99,7 +109,7 @@ export function apiRoutes(app: FastifyInstance, { db, roblox, syncer, notify }: 
     await verifyLink(db, roblox, me.userId);
     // เชื่อมสำเร็จแล้ว ถ้าอ่านข้อมูลแมพพลาดไม่ต้องยกเลิกการเชื่อม
     try {
-      await syncPlayer(db, roblox, me.userId);
+      await syncPlayer(db, roblox, me.userId, !!config.DISCORD_GUILD_ID);
     } catch (err) {
       if (!(err instanceof ActionError)) throw err;
       return { ok: true, warning: `เชื่อมบัญชีสำเร็จ แต่ยังตรวจการฝึกไม่ได้: ${err.message}` };
@@ -109,7 +119,7 @@ export function apiRoutes(app: FastifyInstance, { db, roblox, syncer, notify }: 
 
   app.post("/api/me/roblox/sync", limit, async (req) => {
     const me = await authed(req, "page.profile");
-    await syncPlayer(db, roblox, me.userId);
+    await syncPlayer(db, roblox, me.userId, !!config.DISCORD_GUILD_ID);
     return { ok: true };
   });
 
@@ -123,15 +133,15 @@ export function apiRoutes(app: FastifyInstance, { db, roblox, syncer, notify }: 
     await authed(req, "page.members", "member.view");
     const search = z.string().max(80).default("").parse(req.query.q).replace(/[\\%_]/g, "\\$&");
     const members = await db.query(
-      `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name, u.avatar, u.status, r.name AS rank,
+      `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name, u.avatar, u.status, r.name AS rank, u.rank_id AS "rankId", u.in_guild AS "inGuild",
               rb.username AS "robloxName", rb.training_done AS "trainingDone",
               COALESCE(rb.unlocked_teams, '[]') AS "unlockedTeams",
               COALESCE((SELECT json_agg(json_build_object('team',tu.team_name,'unlocked',tu.unlocked,'status',tu.status,'error',tu.last_error))
                           FROM team_unlocks tu WHERE tu.roblox_id=rb.roblox_id), '[]') AS "teamJobs",
-              COALESCE((SELECT json_agg(json_build_object('id',ro.id,'key',ro.key,'name',ro.name,'level',ro.level,'color',ro.color)
+              COALESCE((SELECT json_agg(json_build_object('id',ro.id,'key',ro.key,'name',ro.name,'level',ro.level,'color',ro.color,'teamScope',ur.team_scope)
                                         ORDER BY ro.level DESC)
                           FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id
-                         WHERE ur.user_id=u.id AND ur.team_scope=''), '[]') AS roles
+                         WHERE ur.user_id=u.id), '[]') AS roles
          FROM users u LEFT JOIN ranks r ON r.id=u.rank_id
          LEFT JOIN roblox_accounts rb ON rb.user_id=u.id
         WHERE $1 = '' OR u.discord_name ILIKE '%' || $1 || '%' OR u.discord_id = $1 OR rb.username ILIKE '%' || $1 || '%'
@@ -146,7 +156,7 @@ export function apiRoutes(app: FastifyInstance, { db, roblox, syncer, notify }: 
     await authed(req, "page.members");
     const roles = await db.query(
       `SELECT r.id, r.key, r.name, r.level, r.color,
-              COALESCE(json_agg(p.label ORDER BY p.key) FILTER (WHERE p.key IS NOT NULL), '[]') AS permissions
+              COALESCE(json_agg(p.key ORDER BY p.key) FILTER (WHERE p.key IS NOT NULL), '[]') AS permissions
          FROM roles r
          LEFT JOIN role_permissions rp ON rp.role_id=r.id
          LEFT JOIN permissions p ON p.key=rp.permission_key
@@ -157,14 +167,15 @@ export function apiRoutes(app: FastifyInstance, { db, roblox, syncer, notify }: 
 
   app.post<{ Params: { userId: string } }>("/api/members/:userId/roles", async (req) => {
     const actor = await authed(req);
-    const body = z.object({ roleId: id }).parse(req.body);
-    await assignRole(db, actor.userId, id.parse(req.params.userId), body.roleId);
+    const body = z.object({ roleId: id, team: z.enum(TEAMS).optional() }).parse(req.body);
+    await assignRole(db, actor.userId, id.parse(req.params.userId), body.roleId, "web", body.team);
     return { ok: true };
   });
 
   app.delete<{ Params: { userId: string; roleId: string } }>("/api/members/:userId/roles/:roleId", async (req) => {
     const actor = await authed(req);
-    await removeRole(db, actor.userId, id.parse(req.params.userId), id.parse(req.params.roleId));
+    const { team } = z.object({ team: z.enum(TEAMS).optional() }).parse(req.query);
+    await removeRole(db, actor.userId, id.parse(req.params.userId), id.parse(req.params.roleId), "web", team);
     return { ok: true };
   });
 
@@ -173,6 +184,65 @@ export function apiRoutes(app: FastifyInstance, { db, roblox, syncer, notify }: 
     const body = z.object({ status: z.enum(["active", "suspended"]) }).parse(req.body);
     await setStatus(db, actor.userId, id.parse(req.params.userId), body.status);
     return { ok: true };
+  });
+
+  app.get("/api/permissions", async (req) => {
+    await authed(req, "page.members");
+    return { permissions: Object.entries(PERMISSIONS).map(([key, [label, category]]) => ({ key, label, category })) };
+  });
+
+  app.post("/api/roles", async (req) => {
+    const actor = await authed(req);
+    return { ok: true, id: await createRole(db, actor.userId, roleBody.parse(req.body)) };
+  });
+
+  app.put<{ Params: { roleId: string } }>("/api/roles/:roleId", async (req) => {
+    const actor = await authed(req);
+    await updateRole(db, actor.userId, id.parse(req.params.roleId), roleBody.parse(req.body));
+    return { ok: true };
+  });
+
+  app.delete<{ Params: { roleId: string } }>("/api/roles/:roleId", async (req) => {
+    const actor = await authed(req);
+    await deleteRole(db, actor.userId, id.parse(req.params.roleId));
+    return { ok: true };
+  });
+
+  app.get("/api/ranks", async (req) => {
+    await authed(req, "page.members");
+    return { ranks: await db.query("SELECT id,name FROM ranks ORDER BY sort_order") };
+  });
+
+  app.patch<{ Params: { userId: string } }>("/api/members/:userId/rank", async (req) => {
+    const actor = await authed(req);
+    const body = z.object({ rankId: id, reason: z.string().trim().max(200).default("") }).parse(req.body);
+    await changeRank(db, actor.userId, id.parse(req.params.userId), body.rankId, body.reason);
+    return { ok: true };
+  });
+
+  app.get("/api/overview", async (req) => {
+    await authed(req, "page.admin");
+    const [counts] = await db.query(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE status='active')::int AS active,
+              count(*) FILTER (WHERE status='pending')::int AS pending,
+              count(*) FILTER (WHERE status='suspended')::int AS suspended,
+              (SELECT count(*)::int FROM roblox_accounts) AS linked,
+              (SELECT count(*)::int FROM roblox_accounts WHERE training_done) AS trained,
+              (SELECT count(*)::int FROM team_unlocks WHERE status='pending') AS "syncPending",
+              (SELECT count(*)::int FROM team_unlocks WHERE status='failed') AS "syncFailed"
+         FROM users`,
+    );
+    const teams = await db.query(
+      `SELECT team, count(*)::int AS count
+         FROM roblox_accounts, jsonb_array_elements_text(unlocked_teams) AS team
+        GROUP BY team ORDER BY count DESC, team`,
+    );
+    const ranks = await db.query(
+      `SELECT r.name, count(u.id)::int AS count FROM ranks r JOIN users u ON u.rank_id=r.id
+        GROUP BY r.id ORDER BY r.sort_order DESC`,
+    );
+    return { counts, teams, ranks };
   });
 
   app.get("/api/logs", async (req) => {

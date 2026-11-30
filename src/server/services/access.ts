@@ -24,6 +24,10 @@ export interface Access {
   scoped: Map<string, Set<Permission>>;
 }
 
+// บทบาทจำกัดสังกัด: เปิดหน้าสมาชิกดูได้ และสั่งได้เฉพาะคำสั่งสังกัดของกรมตัวเอง สิทธิ์อื่นไม่มีผล
+const VIEW_WHEN_SCOPED: ReadonlySet<Permission> = new Set<Permission>(["page.members", "member.view"]);
+export const TEAM_PERMS: ReadonlySet<Permission> = new Set<Permission>(["team.unlock", "team.lock"]);
+
 export async function loadAccess(q: Queryable, userId: number): Promise<Access | null> {
   const [user] = await q.query<{ status: Status }>("SELECT status FROM users WHERE id=$1", [userId]);
   if (!user) return null;
@@ -46,7 +50,9 @@ export async function loadAccess(q: Queryable, userId: number): Promise<Access |
     if (!perm) continue;
     if (role.teamScope === "") {
       global.add(perm);
-    } else {
+    } else if (VIEW_WHEN_SCOPED.has(perm)) {
+      global.add(perm);
+    } else if (TEAM_PERMS.has(perm)) {
       const set = scoped.get(role.teamScope) ?? new Set<Permission>();
       scoped.set(role.teamScope, set.add(perm));
     }
@@ -74,9 +80,15 @@ export function can(a: Access, perm: Permission, team?: string): boolean {
   return a.global.has(perm) || (!!team && !!a.scoped.get(team)?.has(perm));
 }
 
+/** ลำดับชั้นเมื่อสั่งเรื่องสังกัดนั้น: นับบทบาทที่จำกัดไว้ที่สังกัดนั้นด้วย */
+export function levelFor(a: Access, team: string): number {
+  if (a.status !== "active") return 0;
+  return Math.max(a.level, ...a.roles.filter((r) => r.teamScope === team).map((r) => r.level));
+}
+
 /** จัดการคนอื่นได้เมื่อเป้าหมายลำดับต่ำกว่า (Owner จัดการได้ทุกคน) */
-export function outranks(actor: Access, target: Access): boolean {
+export function outranks(actor: Access, target: Access, team?: string): boolean {
   if (actor.isOwner) return true;
   const targetLevel = Math.max(0, ...target.roles.map((r) => r.level)); // นับแม้เป้าหมายถูกระงับอยู่
-  return actor.userId !== target.userId && actor.level > targetLevel;
+  return actor.userId !== target.userId && (team ? levelFor(actor, team) : actor.level) > targetLevel;
 }

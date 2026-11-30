@@ -19,7 +19,7 @@ const notify = createNotifier(db, config.DISCORD_BOT_TOKEN, config.DISCORD_LOG_C
 const app = await buildApp({
   db,
   config,
-  discord: discordOAuth(config.DISCORD_CLIENT_ID, config.DISCORD_CLIENT_SECRET, `${config.BASE_URL}/auth/discord/callback`),
+  discord: discordOAuth(config.DISCORD_CLIENT_ID, config.DISCORD_CLIENT_SECRET, `${config.BASE_URL}/auth/discord/callback`, config.DISCORD_GUILD_ID),
   roblox,
   syncer,
   notify,

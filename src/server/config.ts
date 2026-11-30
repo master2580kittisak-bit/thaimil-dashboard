@@ -10,6 +10,8 @@ const schema = z.object({
   DISCORD_CLIENT_SECRET: z.string().min(1),
   OWNER_DISCORD_ID: z.string().regex(/^\d{17,20}$/, "ต้องเป็นตัวเลข User ID ของ Discord"),
   // ว่างได้: เว็บยังรันได้ แต่จะตรวจสถานะการฝึกไม่ได้
+  // ว่างได้: ไม่ตรวจว่าอยู่ในเซิร์ฟเวอร์ Discord
+  DISCORD_GUILD_ID: z.string().trim().regex(/^(\d{17,20})?$/, "ต้องเป็นตัวเลข Server ID").default(""),
   // ว่างได้: ไม่ส่ง Log เข้า Discord
   DISCORD_BOT_TOKEN: z.string().trim().default(""),
   DISCORD_LOG_CHANNEL_ID: z.string().trim().regex(/^(\d{17,20})?$/, "ต้องเป็นตัวเลข Channel ID").default(""),

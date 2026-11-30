@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.js";
+import { activateIfEligible } from "../services/linking.js";
 import { createSession, endSession, SESSION_DAYS, upsertMember } from "../services/auth.js";
 
 export const SESSION_COOKIE = "sid";
@@ -29,6 +30,7 @@ export function authRoutes(app: FastifyInstance, { db, config, discord }: Deps) 
     try {
       const profile = await discord.exchange(code);
       const userId = await upsertMember(db, profile, config.OWNER_DISCORD_ID);
+      await db.tx((q) => activateIfEligible(q, userId, !!config.DISCORD_GUILD_ID));
       const token = await createSession(db, userId);
       reply.setCookie(SESSION_COOKIE, token, { ...cookie, maxAge: SESSION_DAYS * 86400 });
       return reply.redirect("/");

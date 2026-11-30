@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import type { Db } from "../db/index.js";
+import type { Db, Queryable } from "../db/index.js";
 import { can, loadAccess, outranks } from "./access.js";
 import { audit } from "./audit.js";
 import { ActionError } from "./errors.js";
@@ -62,8 +62,21 @@ export async function verifyLink(db: Db, roblox: RobloxApi, userId: number): Pro
   });
 }
 
+/** เปิดใช้งานบัญชีที่รออยู่เมื่อครบเงื่อนไข: ฝึกจบ และ (ถ้าตั้งค่าไว้) อยู่ในเซิร์ฟเวอร์ Discord */
+export async function activateIfEligible(q: Queryable, userId: number, requireGuild: boolean): Promise<void> {
+  const activated = await q.query(
+    `UPDATE users SET status='active'
+      WHERE id=$1 AND status='pending' AND ($2::boolean = false OR in_guild IS TRUE)
+        AND EXISTS (SELECT 1 FROM roblox_accounts WHERE user_id=$1 AND training_done)
+      RETURNING 1`,
+    [userId, requireGuild],
+  );
+  if (activated.length)
+    await audit(q, { actorId: null, source: "system", action: "member.status", targetId: userId, detail: { from: "pending", to: "active" } });
+}
+
 /** อ่านสถานะจากแมพ ถ้าฝึกจบแล้วเปิดใช้งานบัญชีที่ยังรออยู่ (ไม่ปลดระงับให้) */
-export async function syncPlayer(db: Db, roblox: RobloxApi, userId: number): Promise<void> {
+export async function syncPlayer(db: Db, roblox: RobloxApi, userId: number, requireGuild = false): Promise<void> {
   const [account] = await db.query<{ roblox_id: string }>("SELECT roblox_id FROM roblox_accounts WHERE user_id=$1", [userId]);
   if (!account) throw new ActionError(409, "ยังไม่ได้เชื่อมบัญชี Roblox");
   const state = await roblox.readPlayerState(account.roblox_id);
@@ -73,10 +86,7 @@ export async function syncPlayer(db: Db, roblox: RobloxApi, userId: number): Pro
         WHERE user_id=$1 AND roblox_id=$2 RETURNING 1`,
       [userId, account.roblox_id, state.trainingDone, JSON.stringify(state.unlockedTeams)],
     );
-    if (!updated.length || !state.trainingDone) return;
-    const activated = await q.query("UPDATE users SET status='active' WHERE id=$1 AND status='pending' RETURNING 1", [userId]);
-    if (activated.length)
-      await audit(q, { actorId: null, source: "system", action: "member.status", targetId: userId, detail: { from: "pending", to: "active" } });
+    if (updated.length) await activateIfEligible(q, userId, requireGuild);
   });
 }
 

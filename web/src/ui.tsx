@@ -15,6 +15,7 @@ export const Status = ({ s }: { s: Member["status"] }) => <span className={`stat
 export const Chip = ({ role, onRemove }: { role: Role; onRemove?: () => void }) => (
   <span className="chip" style={{ borderColor: role.color }}>
     {role.name}
+    {role.teamScope ? ` (${role.teamScope})` : ""}
     {onRemove && <button className="x" aria-label={`ถอดบทบาท ${role.name}`} onClick={onRemove}>×</button>}
   </span>
 );
@@ -24,6 +25,10 @@ const ACTIONS: Record<string, string> = {
   "member.status": "เปลี่ยนสถานะ",
   "role.assign": "มอบบทบาท",
   "role.remove": "ถอดบทบาท",
+  "role.create": "สร้างบทบาท",
+  "role.update": "แก้ไขบทบาท",
+  "role.delete": "ลบบทบาท",
+  "rank.change": "เปลี่ยนยศ",
   "owner.bootstrap": "ตั้งเจ้าของเว็บคนแรก",
   "roblox.link": "เชื่อมบัญชี Roblox",
   "roblox.unlink": "ยกเลิกการเชื่อม Roblox",
@@ -36,7 +41,9 @@ const ACTIONS: Record<string, string> = {
 const describe = (l: Log) =>
   l.action === "member.status"
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
-    : [l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
+    : l.action === "rank.change"
+      ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason].filter(Boolean).join(" · ")
+      : [l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
 
 export const LogList = ({ logs }: { logs: Log[] }) => (
   <ul className="list">

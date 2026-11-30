@@ -26,6 +26,14 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
 4. ถ้าห้อง Log เป็นห้องส่วนตัว เพิ่มบอทเข้าห้องนั้นด้วย
 5. คลิกขวาห้อง > Copy Channel ID (ต้องเปิด Developer Mode) แล้ววางใน `DISCORD_LOG_CHANNEL_ID`
 
+## ตรวจว่าอยู่ในเซิร์ฟเวอร์ Discord
+ใส่ `DISCORD_GUILD_ID` (คลิกขวาชื่อเซิร์ฟเวอร์ > Copy Server ID) แล้วรีสตาร์ต
+ตรวจตอนล็อกอิน (ขอ scope `guilds.members.read`) มีผลกับการเปิดใช้งานอัตโนมัติเท่านั้น
+ไม่ระงับคนที่ใช้งานได้อยู่แล้ว และทีมงานยังกดเปิดใช้งานเองได้
+
+## บทบาทจำกัดสังกัด
+มอบบทบาทแล้วเลือกสังกัด: ผู้ได้รับจะดูหน้าสมาชิกได้ และใช้สิทธิ์ปลดล็อก/ล็อกได้เฉพาะสังกัดนั้น สิทธิ์อื่นในบทบาทไม่มีผล
+
 ## การซิงก์สังกัด
 กดจากเว็บ -> เขียน `PlayerData.UnlockedTeams` -> ส่ง `TeamUnlock` -> ตรวจซ้ำที่ 1 นาที, 10 นาที, 1 ชม., 6 ชม., 24 ชม.
 ระหว่าง 24 ชม. นั้นค่าจากเว็บเป็นหลัก ถ้าในแมพต่างออกไปจะถูกเขียนกลับ
@@ -55,6 +63,6 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
    - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `OWNER_DISCORD_ID`
    - `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`
-   - `DISCORD_BOT_TOKEN`, `DISCORD_LOG_CHANNEL_ID`
+   - `DISCORD_BOT_TOKEN`, `DISCORD_LOG_CHANNEL_ID`, `DISCORD_GUILD_ID`
 3. Discord > OAuth2 > Redirects เพิ่ม `https://<โดเมน>/auth/discord/callback`
 4. Deploy ใหม่ (`npx @railway/cli up`)

@@ -6,6 +6,8 @@ export interface DiscordProfile {
   id: string;
   name: string;
   avatar: string | null;
+  /** undefined/null = ไม่ได้ตรวจหรือตรวจไม่สำเร็จ */
+  inGuild?: boolean | null;
 }
 
 /** แยกเป็น interface เพื่อให้เทสต์ใส่ของปลอมได้โดยไม่ต้องยิง Discord จริง */
@@ -14,11 +16,23 @@ export interface DiscordOAuth {
   exchange(code: string): Promise<DiscordProfile>;
 }
 
-export function discordOAuth(clientId: string, clientSecret: string, redirectUri: string): DiscordOAuth {
+export function discordOAuth(clientId: string, clientSecret: string, redirectUri: string, guildId = ""): DiscordOAuth {
+  async function checkGuild(accessToken: string): Promise<boolean | null> {
+    if (!guildId) return null;
+    const res = await fetch(`https://discord.com/api/v10/users/@me/guilds/${guildId}/member`, {
+      headers: { authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(10_000),
+    }).catch(() => null);
+    if (res?.ok) return true;
+    if (res?.status === 404) return false;
+    console.error(`Discord guild check: HTTP ${res?.status ?? "network"}`);
+    return null; // คงค่าเดิมไว้
+  }
+
   return {
     authorizeUrl: (state) =>
       "https://discord.com/oauth2/authorize?" +
-      new URLSearchParams({ client_id: clientId, response_type: "code", redirect_uri: redirectUri, scope: "identify", state }),
+      new URLSearchParams({ client_id: clientId, response_type: "code", redirect_uri: redirectUri, scope: guildId ? "identify guilds.members.read" : "identify", state }),
     async exchange(code) {
       const tokenRes = await fetch("https://discord.com/api/v10/oauth2/token", {
         method: "POST",
@@ -40,7 +54,7 @@ export function discordOAuth(clientId: string, clientSecret: string, redirectUri
       });
       if (!meRes.ok) throw new Error(`Discord user: HTTP ${meRes.status}`);
       const me = (await meRes.json()) as { id: string; username: string; global_name: string | null; avatar: string | null };
-      return { id: me.id, name: me.global_name || me.username, avatar: me.avatar };
+      return { id: me.id, name: me.global_name || me.username, avatar: me.avatar, inGuild: await checkGuild(access_token) };
     },
   };
 }
@@ -59,6 +73,7 @@ export function upsertMember(db: Db, p: DiscordProfile, ownerDiscordId: string):
       [p.id, p.name, p.avatar],
     );
     const id = user!.id;
+    if (p.inGuild != null) await q.query("UPDATE users SET in_guild=$2 WHERE id=$1", [id, p.inGuild]);
     await q.query(
       "INSERT INTO user_roles (user_id,role_id) SELECT $1,id FROM roles WHERE key='member' ON CONFLICT DO NOTHING",
       [id],

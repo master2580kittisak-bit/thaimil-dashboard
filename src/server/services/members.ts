@@ -55,7 +55,14 @@ async function assignableRole(q: Queryable, actor: Access, roleId: number) {
   return role;
 }
 
-export function assignRole(db: Db, actorId: number, targetId: number, roleId: number, source: Source = "web") {
+export function assignRole(
+  db: Db,
+  actorId: number,
+  targetId: number,
+  roleId: number,
+  source: Source = "web",
+  teamScope = "",
+) {
   return db.tx(async (q) => {
     const { actor, target } = await context(q, actorId, targetId);
     requirePerm(actor, "role.assign");
@@ -63,16 +70,24 @@ export function assignRole(db: Db, actorId: number, targetId: number, roleId: nu
     const role = await assignableRole(q, actor, roleId);
     if (role.key === "owner" && target.status !== "active")
       throw new ActionError(409, "ต้องเปิดใช้งานสมาชิกก่อนตั้งเป็นเจ้าของเว็บ");
+    if (teamScope && role.key) throw new ActionError(409, "บทบาทระบบจำกัดสังกัดไม่ได้");
     const added = await q.query(
-      `INSERT INTO user_roles (user_id,role_id,granted_by) VALUES ($1,$2,$3)
+      `INSERT INTO user_roles (user_id,role_id,granted_by,team_scope) VALUES ($1,$2,$3,$4)
        ON CONFLICT DO NOTHING RETURNING 1`,
-      [targetId, roleId, actorId],
+      [targetId, roleId, actorId, teamScope],
     );
-    if (added.length) await audit(q, { actorId, source, action: "role.assign", targetId, detail: { role: role.name } });
+    if (added.length) await audit(q, { actorId, source, action: "role.assign", targetId, detail: { role: role.name, ...(teamScope && { team: teamScope }) } });
   });
 }
 
-export function removeRole(db: Db, actorId: number, targetId: number, roleId: number, source: Source = "web") {
+export function removeRole(
+  db: Db,
+  actorId: number,
+  targetId: number,
+  roleId: number,
+  source: Source = "web",
+  teamScope = "",
+) {
   return db.tx(async (q) => {
     const { actor, target } = await context(q, actorId, targetId);
     requirePerm(actor, "role.assign");
@@ -82,10 +97,10 @@ export function removeRole(db: Db, actorId: number, targetId: number, roleId: nu
     if (role.key === "owner" && target.isOwner && (await activeOwnerCount(q)) <= 1)
       throw new ActionError(409, "ต้องมีเจ้าของเว็บอย่างน้อย 1 คน");
     const removed = await q.query(
-      "DELETE FROM user_roles WHERE user_id=$1 AND role_id=$2 AND team_scope='' RETURNING 1",
-      [targetId, roleId],
+      "DELETE FROM user_roles WHERE user_id=$1 AND role_id=$2 AND team_scope=$3 RETURNING 1",
+      [targetId, roleId, teamScope],
     );
-    if (removed.length) await audit(q, { actorId, source, action: "role.remove", targetId, detail: { role: role.name } });
+    if (removed.length) await audit(q, { actorId, source, action: "role.remove", targetId, detail: { role: role.name, ...(teamScope && { team: teamScope }) } });
   });
 }
 
@@ -108,5 +123,35 @@ export function setStatus(
     // ตรวจหลังแก้: ถ้าไม่เหลือ Owner ที่ใช้งานได้ ให้ยกเลิกทั้ง transaction
     if ((await activeOwnerCount(q)) < 1) throw new ActionError(409, "ต้องมีเจ้าของเว็บอย่างน้อย 1 คน");
     await audit(q, { actorId, source, action: "member.status", targetId, detail: { from: target.status, to: status } });
+  });
+}
+
+export function changeRank(
+  db: Db,
+  actorId: number,
+  targetId: number,
+  rankId: number,
+  reason: string,
+  source: Source = "web",
+) {
+  return db.tx(async (q) => {
+    const { actor, target } = await context(q, actorId, targetId);
+    requirePerm(actor, "rank.change");
+    requireOutranks(actor, target);
+    const [next] = await q.query<{ name: string }>("SELECT name FROM ranks WHERE id=$1", [rankId]);
+    if (!next) throw new ActionError(404, "ไม่พบยศ");
+    const [prev] = await q.query<{ rank_id: number | null; name: string | null }>(
+      "SELECT u.rank_id, r.name FROM users u LEFT JOIN ranks r ON r.id=u.rank_id WHERE u.id=$1",
+      [targetId],
+    );
+    if (prev!.rank_id === rankId) return;
+    await q.query("UPDATE users SET rank_id=$2 WHERE id=$1", [targetId, rankId]);
+    await audit(q, {
+      actorId,
+      source,
+      action: "rank.change",
+      targetId,
+      detail: { from: prev!.name ?? "ไม่มียศ", to: next.name, ...(reason && { reason }) },
+    });
   });
 }

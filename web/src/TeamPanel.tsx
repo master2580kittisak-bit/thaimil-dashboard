@@ -9,8 +9,8 @@ export function TeamPanel({
 }: {
   member: Member;
   teams: string[];
-  canUnlock: boolean;
-  canLock: boolean;
+  canUnlock: (team: string) => boolean;
+  canLock: (team: string) => boolean;
   run: (question: string, action: () => Promise<unknown>) => void;
 }) {
   function change(team: string, unlocked: boolean) {
@@ -36,8 +36,8 @@ export function TeamPanel({
                 <span className="status pending">กำลังซิงก์: {job.unlocked ? "ปลดล็อก" : "ล็อก"}</span>
               )}
               {job?.status === "failed" && <span className="status suspended">ซิงก์ไม่สำเร็จ: {job.error}</span>}
-              {canUnlock && (!open || job?.status === "failed") && <button onClick={() => change(team, true)}>ปลดล็อก</button>}
-              {canLock && (open || job?.status === "failed") && (
+              {canUnlock(team) && (!open || job?.status === "failed") && <button onClick={() => change(team, true)}>ปลดล็อก</button>}
+              {canLock(team) && (open || job?.status === "failed") && (
                 <button className="danger" onClick={() => change(team, false)}>ล็อก</button>
               )}
             </li>
