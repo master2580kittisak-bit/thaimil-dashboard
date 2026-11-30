@@ -22,7 +22,7 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
 ## บอทส่ง Log เข้า Discord
 1. https://discord.com/developers/applications เลือกแอปเดิม > เมนู Bot > Reset Token แล้ววางใน `DISCORD_BOT_TOKEN`
 2. ไม่ต้องเปิด Privileged Gateway Intents
-3. เมนู OAuth2 > URL Generator: scope `bot`, permissions `View Channels` และ `Send Messages` แล้วเปิดลิงก์เพื่อเชิญบอทเข้าเซิร์ฟเวอร์
+3. เมนู OAuth2 > URL Generator: scope `bot` และ `applications.commands`, permissions `View Channels` และ `Send Messages` แล้วเปิดลิงก์เพื่อเชิญบอทเข้าเซิร์ฟเวอร์
 4. ถ้าห้อง Log เป็นห้องส่วนตัว เพิ่มบอทเข้าห้องนั้นด้วย
 5. คลิกขวาห้อง > Copy Channel ID (ต้องเปิด Developer Mode) แล้ววางใน `DISCORD_LOG_CHANNEL_ID`
 
@@ -33,6 +33,14 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
 
 ## บทบาทจำกัดสังกัด
 มอบบทบาทแล้วเลือกสังกัด: ผู้ได้รับจะดูหน้าสมาชิกได้ และใช้สิทธิ์ปลดล็อก/ล็อกได้เฉพาะสังกัดนั้น สิทธิ์อื่นในบทบาทไม่มีผล
+
+## คำสั่งบอท
+`/เช็ก` `/ปลดล็อก` `/ล็อก` `/ประวัติ` ใช้บัญชีและสิทธิ์เดียวกับเว็บ (ผู้สั่งต้องเคยล็อกอินเว็บ) คำตอบเห็นเฉพาะคนสั่ง
+
+- บอทเปิดเองเมื่อมี `DISCORD_BOT_TOKEN`
+- ต้องเชิญบอทด้วย scope `bot` และ `applications.commands`
+- ตั้ง `DISCORD_GUILD_ID` แล้วคำสั่งขึ้นทันทีและใช้ได้เฉพาะเซิร์ฟเวอร์นั้น (ไม่ตั้ง = ลงแบบ global อาจรอสักพัก)
+- อย่ารันในเครื่องกับ Railway ด้วย Token เดียวกันพร้อมกัน จะแย่งกันตอบ
 
 ## การซิงก์สังกัด
 กดจากเว็บ -> เขียน `PlayerData.UnlockedTeams` -> ส่ง `TeamUnlock` -> ตรวจซ้ำที่ 1 นาที, 10 นาที, 1 ชม., 6 ชม., 24 ชม.

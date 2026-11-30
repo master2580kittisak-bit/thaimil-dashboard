@@ -1,3 +1,4 @@
+import { startBot } from "./bot/index.js";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { migrate, openDb } from "./db/index.js";
@@ -41,9 +42,18 @@ const worker = setInterval(async () => {
   }
 }, 10_000);
 
+// บอทต่อไม่ได้ เว็บต้องยังใช้งานได้
+const bot = config.DISCORD_BOT_TOKEN
+  ? await startBot({ token: config.DISCORD_BOT_TOKEN, guildId: config.DISCORD_GUILD_ID, db, syncer, notify }).catch((err) => {
+      app.log.error({ err: (err as Error).message }, "เปิดบอท Discord ไม่สำเร็จ");
+      return null;
+    })
+  : null;
+
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {
     clearInterval(worker);
+    await bot?.destroy();
     await app.close();
     await db.close();
     process.exit(0);

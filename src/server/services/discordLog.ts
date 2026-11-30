@@ -29,7 +29,7 @@ interface Row {
 }
 
 // ชื่อมาจากผู้ใช้: กันไม่ให้กลายเป็นลิงก์หรือจัดรูปแบบข้อความ
-const clean = (s: string) => s.replace(/[\\*_~`|>[\]()#<@:]/g, "\\$&");
+export const clean = (s: string) => s.replace(/[\\*_~`|>[\]()#<@:]/g, "\\$&");
 
 export function formatLog(r: Row): string {
   const d = r.detail;
