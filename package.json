@@ -13,7 +13,8 @@
     "start": "node dist/server/index.js",
     "typecheck": "tsc --noEmit && tsc -p web/tsconfig.json",
     "test": "vitest run",
-    "register-commands": "tsx src/server/bot/register.ts"
+    "register-commands": "tsx src/server/bot/register.ts",
+    "check:vercel": "node --no-experimental-require-module scripts/check-vercel.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import { timingSafeEqual } from "node:crypto";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
-import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { ZodError } from "zod";
 import { INTERACTIONS_PATH, interactionRoutes } from "./bot/interactions.js";
@@ -123,7 +122,12 @@ export async function buildApp(deps: Deps) {
   apiRoutes(app, { ...deps, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 
   const webDir = fileURLToPath(new URL("../../dist/web/", import.meta.url));
-  if (existsSync(webDir)) await app.register(fastifyStatic, { root: webDir });
+  // บน Vercel ไฟล์หน้าเว็บเสิร์ฟจาก CDN และห้ามโหลด @fastify/static:
+  // มัน require() แพ็กเกจแบบ ESM ซึ่ง runtime ของ Vercel ไม่รองรับ (ERR_REQUIRE_ESM)
+  if (!process.env.VERCEL && existsSync(webDir)) {
+    const { default: fastifyStatic } = await import("@fastify/static");
+    await app.register(fastifyStatic, { root: webDir });
+  }
 
   return app;
 }
