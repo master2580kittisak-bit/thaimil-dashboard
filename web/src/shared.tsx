@@ -97,6 +97,8 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "auth.logout": ["ออกจากระบบ", LogOut, "text-mute"],
   "bot.command": ["ใช้คำสั่งบอท", Bot, "text-gold"],
   "roblox.sync": ["ตรวจสถานะจากแมพ", RefreshCw, "text-olive"],
+  "regiment.assign": ["กำหนดสังกัดหลัก", Shield, "text-olive"],
+  "regiment.emblem": ["เปลี่ยนตรากรม", ImageIcon, "text-olive"],
   "owner.bootstrap": ["ตั้งเจ้าของเว็บคนแรก", Crown, "text-gold"],
   "roblox.link": ["เชื่อมบัญชี Roblox", Link2, "text-emerald-tac"],
   "roblox.unlink": ["ยกเลิกการเชื่อม Roblox", Unlink, "text-danger"],
@@ -114,7 +116,9 @@ export const describe = (l: Log) =>
     ? [`/${l.detail.command}`, l.detail.team, l.detail.error].filter(Boolean).join(" · ")
     : l.action.startsWith("profile.")
       ? [l.detail.image, l.detail.removed ? "ลบออก" : "", l.detail.reason].filter(Boolean).join(" · ")
-      : l.action === "member.status"
+      : l.action === "regiment.assign"
+        ? `${l.detail.from} → ${l.detail.to}`
+        : l.action === "member.status"
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
     : l.action === "rank.change"
       ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason].filter(Boolean).join(" · ")

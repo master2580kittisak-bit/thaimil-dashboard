@@ -1,6 +1,7 @@
 import {
   Activity as ActivityIcon,
   BookOpen,
+  Flag,
   Palette,
   Contact,
   LayoutDashboard,
@@ -21,7 +22,7 @@ import { Button, cx, Drawer, useFeedback } from "./components";
 import { Avatar } from "./shared";
 import { play, setSoundEnabled, soundEnabled } from "./sound";
 
-export type Page = "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+export type Page = "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
 
 interface PageInfo { id: Page; label: string; icon: LucideIcon; group: "ทั่วไป" | "หลังบ้าน"; needs: string[]; activeOnly?: boolean }
 
@@ -31,6 +32,7 @@ const PAGES: PageInfo[] = [
   { id: "news", label: "ประกาศ", icon: Megaphone, group: "ทั่วไป", needs: ["page.profile"] },
   { id: "handbook", label: "ศูนย์ข้อมูล", icon: BookOpen, group: "ทั่วไป", needs: ["page.profile"] },
   { id: "roster", label: "ทำเนียบกำลังพล", icon: Contact, group: "ทั่วไป", needs: ["page.roster"] },
+  { id: "regiments", label: "ศูนย์บัญชาการกรม", icon: Flag, group: "ทั่วไป", needs: ["page.roster"] },
   { id: "overview", label: "ภาพรวม", icon: LayoutDashboard, group: "หลังบ้าน", needs: ["page.admin"] },
   { id: "members", label: "สมาชิก", icon: Users, group: "หลังบ้าน", needs: ["page.members", "member.view"] },
   { id: "activity", label: "ความเคลื่อนไหว", icon: ActivityIcon, group: "หลังบ้าน", needs: ["page.members", "member.view", "member.activity"] },

@@ -14,6 +14,7 @@ import { SESSION_COOKIE } from "./auth.js";
 import { logActivity, touch } from "../services/activity.js";
 import { ownProfile } from "../services/profile.js";
 import { profileRoutes } from "./profile.js";
+import { regimentRoutes } from "./regiments.js";
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
 const announcementBody = z.object({
@@ -22,6 +23,7 @@ const announcementBody = z.object({
   category: z.enum(CATEGORIES),
   pinned: z.boolean(),
   eventAt: z.iso.datetime().nullable().default(null),
+  team: z.enum(TEAMS).nullable().default(null),
 });
 const roleBody = z.object({
   name: z.string().trim().min(1).max(40),
@@ -48,6 +50,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
   });
 
   profileRoutes(app, deps, authed);
+  regimentRoutes(app, deps, authed);
 
   app.get("/api/teams", async (req) => {
     await authed(req, "page.members");
@@ -75,7 +78,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
     const [user] = await db.query(
       `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name,
               CASE WHEN u.avatar_hidden THEN NULL ELSE u.avatar END AS avatar, u.status, r.name AS rank,
-              u.created_at AS "createdAt", u.in_guild AS "inGuild"
+              u.created_at AS "createdAt", u.in_guild AS "inGuild", u.primary_team AS "primaryTeam"
          FROM users u LEFT JOIN ranks r ON r.id=u.rank_id WHERE u.id=$1`,
       [access.userId],
     );
@@ -154,7 +157,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
       `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name,
               CASE WHEN u.avatar_hidden THEN NULL ELSE u.avatar END AS avatar, u.avatar_hidden AS "avatarHidden",
               COALESCE((SELECT json_object_agg(kind, floor(extract(epoch FROM updated_at)*1000)) FROM profile_images WHERE user_id=u.id), '{}') AS images,
-              u.status, r.name AS rank, u.rank_id AS "rankId", u.in_guild AS "inGuild",
+              u.status, u.primary_team AS "primaryTeam", r.name AS rank, u.rank_id AS "rankId", u.in_guild AS "inGuild",
               rb.username AS "robloxName", rb.training_done AS "trainingDone",
               COALESCE(rb.unlocked_teams, '[]') AS "unlockedTeams",
               COALESCE((SELECT json_agg(json_build_object('team',tu.team_name,'unlocked',tu.unlocked,'status',tu.status,'error',tu.last_error))
@@ -268,9 +271,11 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
 
   // ---------- ประกาศ / ศูนย์ข้อมูล / ทำเนียบ ----------
   // อ่านได้ทุกคนที่ล็อกอินและไม่ถูกระงับ (รวมคนรอเปิดใช้งาน เพื่อให้ทหารใหม่อ่านคู่มือได้)
-  app.get("/api/announcements", async (req) => {
-    await authed(req, "page.profile");
-    return { announcements: await listAnnouncements(db) };
+  app.get<{ Querystring: { team?: string } }>("/api/announcements", async (req) => {
+    const team = z.enum(TEAMS).optional().parse(req.query.team);
+    // ประกาศประจำกรมเปิดให้เฉพาะคนที่ดูทำเนียบได้ (สมาชิกที่เปิดใช้งานแล้ว)
+    await authed(req, team ? "page.roster" : "page.profile");
+    return { announcements: await listAnnouncements(db, team ?? null) };
   });
 
   app.post("/api/announcements", async (req) => {

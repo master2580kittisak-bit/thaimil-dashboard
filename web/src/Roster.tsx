@@ -111,6 +111,7 @@ function ProfileView({ p }: { p: RosterEntry }) {
           </Framed>
           <h3 className="break-all text-xl font-bold">{p.name}</h3>
           <Rank name={p.rank} />
+          {p.primaryTeam && <Badge tone="ok" icon={Shield}>สังกัดหลัก: {p.primaryTeam}</Badge>}
           <div className="flex flex-wrap justify-center gap-1.5">
             {p.roles.map((role) => (
               <RoleChip key={`${role.id}:${role.teamScope}`} role={role} />

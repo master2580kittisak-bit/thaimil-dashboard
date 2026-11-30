@@ -16,7 +16,18 @@ const toLocalInput = (iso: string | null) => {
 };
 
 /** ใช้ทั้งหน้าประกาศ (ข่าว/กิจกรรม) และแท็บสาระในศูนย์ข้อมูล */
-export function News({ me, categories }: { me: Me; categories: Announcement["category"][] }) {
+export function News({
+  me,
+  categories,
+  team = null,
+  canManage,
+}: {
+  me: Me;
+  categories: Announcement["category"][];
+  /** ระบุ = ประกาศประจำกรมนั้น */
+  team?: string | null;
+  canManage?: boolean;
+}) {
   const [items, setItems] = useState<Announcement[] | null>(null);
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -24,12 +35,13 @@ export function News({ me, categories }: { me: Me; categories: Announcement["cat
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { toast, confirm } = useFeedback();
-  const manage = me.permissions.includes("announcement.manage");
+  const manage = canManage ?? me.permissions.includes("announcement.manage");
 
   const load = useCallback(async () => {
-    setItems((await api<{ announcements: Announcement[] }>("/api/announcements")).announcements);
+    const query = team ? `?team=${encodeURIComponent(team)}` : "";
+    setItems((await api<{ announcements: Announcement[] }>(`/api/announcements${query}`)).announcements);
     setError("");
-  }, []);
+  }, [team]);
   useEffect(() => {
     load().catch((e) => setError(e.message));
   }, [load]);
@@ -53,6 +65,7 @@ export function News({ me, categories }: { me: Me; categories: Announcement["cat
     category: d.category,
     pinned: d.pinned,
     eventAt: d.category === "event" && d.eventAt ? new Date(d.eventAt).toISOString() : null,
+    team,
   });
   const toDraft = (a: Announcement): Draft => ({ ...a, eventAt: toLocalInput(a.eventAt) });
 
@@ -150,7 +163,7 @@ export function News({ me, categories }: { me: Me; categories: Announcement["cat
               <label className="block text-sm">
                 ประเภท
                 <select className={cx(inputClass, "mt-1")} value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value as Draft["category"] })}>
-                  {Object.entries(CATEGORY_LABELS).map(([k, v]) => (
+                  {Object.entries(CATEGORY_LABELS).filter(([k]) => !team || k !== "knowledge").map(([k, v]) => (
                     <option key={k} value={k}>{v}</option>
                   ))}
                 </select>

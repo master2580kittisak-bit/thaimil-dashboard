@@ -51,6 +51,16 @@ export function MemberDrawer({ me, member: m, roles, teams, ranks, onClose, relo
   const canLock = canTeam("team.lock");
   const myTeams = teams.filter((t) => canUnlock(t) || canLock(t));
 
+  // สิทธิ์เฉพาะกรม (เจ้ากรม) ของ ยศ และสังกัดหลัก
+  const canIn = (perm: string, team: string) =>
+    me.isOwner ||
+    (m.id !== me.user.id &&
+      (has(perm) || !!me.scoped[team]?.includes(perm)) &&
+      targetLevel < Math.max(me.level, me.scopedLevel[team] ?? 0));
+  const canRank = (manage && has("rank.change")) || (!!m.primaryTeam && canIn("rank.change", m.primaryTeam));
+  const regimentChoices = teams.filter((t) => canIn("regiment.assign", t));
+  const canRegiment = regimentChoices.length > 0 && (!m.primaryTeam || regimentChoices.includes(m.primaryTeam));
+
   function changeTeam(team: string, unlocked: boolean) {
     const verb = unlocked ? "ปลดล็อก" : "ล็อก";
     ask(
@@ -89,7 +99,32 @@ export function MemberDrawer({ me, member: m, roles, teams, ranks, onClose, relo
           {me.guildRequired && ` · ${m.inGuild ? "อยู่ใน Discord" : "ไม่พบใน Discord"}`}
         </div>
 
-        {manage && has("rank.change") && (
+        {canRegiment && (
+          <section>
+            <h3 className={heading}><Shield className="size-4 text-olive" aria-hidden />สังกัดหลัก</h3>
+            <select
+              className={inputClass}
+              aria-label={`สังกัดหลักของ ${m.name}`}
+              disabled={busy}
+              value={m.primaryTeam ?? ""}
+              onChange={(e) => {
+                const team = e.target.value || null;
+                ask(
+                  { title: "กำหนดสังกัดหลัก", body: `ให้ ${m.name} สังกัด ${team ?? "ไม่มีสังกัดหลัก"}?` },
+                  "บันทึกสังกัดหลักแล้ว",
+                  () => api(`/api/members/${m.id}/regiment`, "PUT", { team }),
+                );
+              }}
+            >
+              <option value="">ไม่มีสังกัดหลัก</option>
+              {regimentChoices.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </section>
+        )}
+
+        {canRank && (
           <section>
             <h3 className={heading}><Medal className="size-4 text-gold" aria-hidden />ยศ</h3>
             <select
@@ -160,7 +195,7 @@ export function MemberDrawer({ me, member: m, roles, teams, ranks, onClose, relo
               >
                 <option value="">+ มอบบทบาท</option>
                 {roles
-                  .filter((r) => grantable(r) && !(scope && r.key) && !m.roles.some((x) => x.id === r.id && x.teamScope === scope))
+                  .filter((r) => grantable(r) && (r.key === "chief" ? !!scope : !(scope && r.key)) && !m.roles.some((x) => x.id === r.id && x.teamScope === scope))
                   .map((r) => (
                     <option key={r.id} value={r.id}>{r.name}</option>
                   ))}

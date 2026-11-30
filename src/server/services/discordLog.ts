@@ -8,6 +8,8 @@ const ACTIONS: Record<string, string> = {
   "role.create": "สร้างบทบาท",
   "role.update": "แก้ไขบทบาท",
   "role.delete": "ลบบทบาท",
+  "regiment.assign": "กำหนดสังกัดหลัก",
+  "regiment.emblem": "เปลี่ยนตรากรม",
   "rank.change": "เปลี่ยนยศ",
   "profile.image_removed": "ลบรูปที่ไม่เหมาะสม",
   "profile.avatar_restored": "คืนรูปโปรไฟล์",
@@ -41,7 +43,7 @@ export function formatLog(r: Row): string {
   const info =
     r.action === "member.status"
       ? `${STATUS[d.from!]} → ${STATUS[d.to!]}`
-      : r.action === "rank.change"
+      : r.action === "rank.change" || r.action === "regiment.assign"
         ? [`${d.from} → ${d.to}`, d.reason].filter(Boolean).join(" · ")
         : [d.image, d.reason, d.title, d.team, d.role, d.roblox && `Roblox: ${d.roblox}`, d.error].filter(Boolean).join(" · ");
   const who = `${r.actor ?? "ระบบ"}${r.target ? ` → ${r.target}` : ""}`;

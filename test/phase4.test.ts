@@ -107,7 +107,7 @@ describe("Phase 4", () => {
     expect((await board.call("POST", `/api/members/${commander.id}/roles`, { roleId: commanderRole, team: "กรมทหารพราน" })).statusCode).toBe(200);
     const me = await commander.me();
     expect(me.permissions.sort()).toEqual(["member.view", "page.members", "page.profile", "page.roster"]);
-    expect(me.scoped["กรมทหารพราน"].sort()).toEqual(["team.lock", "team.unlock"]);
+    expect(me.scoped["กรมทหารพราน"].sort()).toEqual(["rank.change", "team.lock", "team.unlock"]);
 
     expect((await commander.call("GET", "/api/members")).statusCode).toBe(200);
     expect((await unlock(commander, recruit.id, "กรมทหารพราน")).statusCode).toBe(200);

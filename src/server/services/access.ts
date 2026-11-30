@@ -24,9 +24,15 @@ export interface Access {
   scoped: Map<string, Set<Permission>>;
 }
 
-// บทบาทจำกัดสังกัด: เปิดหน้าสมาชิกดูได้ และสั่งได้เฉพาะคำสั่งสังกัดของกรมตัวเอง สิทธิ์อื่นไม่มีผล
+// บทบาทจำกัดสังกัด (เช่น เจ้ากรม): เปิดหน้าสมาชิกดูได้ และคำสั่งในรายการ TEAM_PERMS มีผลเฉพาะกรมตัวเอง สิทธิ์อื่นไม่มีผล
 const VIEW_WHEN_SCOPED: ReadonlySet<Permission> = new Set<Permission>(["page.members", "member.view"]);
-export const TEAM_PERMS: ReadonlySet<Permission> = new Set<Permission>(["team.unlock", "team.lock"]);
+export const TEAM_PERMS: ReadonlySet<Permission> = new Set<Permission>([
+  "team.unlock",
+  "team.lock",
+  "rank.change",
+  "regiment.assign",
+  "regiment.announce",
+]);
 
 export async function loadAccess(q: Queryable, userId: number): Promise<Access | null> {
   const [user] = await q.query<{ status: Status }>("SELECT status FROM users WHERE id=$1", [userId]);

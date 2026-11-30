@@ -70,7 +70,17 @@ export function assignRole(
     const role = await assignableRole(q, actor, roleId);
     if (role.key === "owner" && target.status !== "active")
       throw new ActionError(409, "ต้องเปิดใช้งานสมาชิกก่อนตั้งเป็นเจ้าของเว็บ");
-    if (teamScope && role.key) throw new ActionError(409, "บทบาทระบบจำกัดสังกัดไม่ได้");
+    if (role.key === "chief" && !teamScope) throw new ActionError(409, "ตำแหน่งเจ้ากรมต้องเลือกกรม");
+    if (teamScope && role.key && role.key !== "chief") throw new ActionError(409, "บทบาทระบบจำกัดสังกัดไม่ได้");
+    // ผู้บัญชาการสูงสุดมีคนเดียว และเจ้ากรมมีกรมละคน
+    if (role.key === "commander" || role.key === "chief") {
+      const [holder] = await q.query<{ name: string }>(
+        `SELECT u.discord_name AS name FROM user_roles ur JOIN users u ON u.id=ur.user_id
+          WHERE ur.role_id=$1 AND ur.team_scope=$2 AND ur.user_id<>$3`,
+        [roleId, teamScope, targetId],
+      );
+      if (holder) throw new ActionError(409, `ตำแหน่งนี้มี ${holder.name} ดำรงอยู่ ต้องถอดออกก่อน`);
+    }
     const added = await q.query(
       `INSERT INTO user_roles (user_id,role_id,granted_by,team_scope) VALUES ($1,$2,$3,$4)
        ON CONFLICT DO NOTHING RETURNING 1`,
@@ -136,9 +146,22 @@ export function changeRank(
 ) {
   return db.tx(async (q) => {
     const { actor, target } = await context(q, actorId, targetId);
-    requirePerm(actor, "rank.change");
-    requireOutranks(actor, target);
-    const [next] = await q.query<{ name: string }>("SELECT name FROM ranks WHERE id=$1", [rankId]);
+    const [next] = await q.query<{ name: string; sort_order: number }>("SELECT name, sort_order FROM ranks WHERE id=$1", [rankId]);
+    if (can(actor, "rank.change")) {
+      requireOutranks(actor, target);
+    } else {
+      const [row] = await q.query<{ primary_team: string | null }>("SELECT primary_team FROM users WHERE id=$1", [targetId]);
+      const team = row?.primary_team;
+      if (!team || !can(actor, "rank.change", team)) throw deny("คุณไม่มีสิทธิ์ทำคำสั่งนี้");
+      if (!outranks(actor, target, team)) throw deny("จัดการได้เฉพาะคนที่ลำดับต่ำกว่าคุณ");
+      const orders = await q.query<{ id: number; sort_order: number }>(
+        "SELECT u.id, r.sort_order FROM users u JOIN ranks r ON r.id=u.rank_id WHERE u.id IN ($1,$2)",
+        [actorId, targetId],
+      );
+      const mine = orders.find((o) => o.id === actorId)?.sort_order ?? 0;
+      const theirs = orders.find((o) => o.id === targetId)?.sort_order ?? 0;
+      if (theirs >= mine || (next?.sort_order ?? 0) >= mine) throw deny("เลื่อนยศได้เฉพาะยศที่ต่ำกว่าของคุณเอง");
+    }
     if (!next) throw new ActionError(404, "ไม่พบยศ");
     const [prev] = await q.query<{ rank_id: number | null; name: string | null }>(
       "SELECT u.rank_id, r.name FROM users u LEFT JOIN ranks r ON r.id=u.rank_id WHERE u.id=$1",

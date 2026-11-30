@@ -131,7 +131,7 @@ describe("ล็อกอินและสิทธิ์", () => {
   it("ค้นหาสมาชิกได้ และตัวอักษรพิเศษไม่กลายเป็น wildcard", async () => {
     expect((await owner.call("GET", "/api/members?q=user2")).json().members).toHaveLength(1);
     expect((await owner.call("GET", "/api/members?q=%25")).json().members).toHaveLength(0);
-    expect((await owner.call("GET", "/api/roles")).json().roles).toHaveLength(3);
+    expect((await owner.call("GET", "/api/roles")).json().roles).toHaveLength(5);
   });
 
   it("ออกจากระบบแล้ว session ใช้ไม่ได้", async () => {

@@ -19,6 +19,7 @@ import { Members } from "./Members";
 import { News } from "./News";
 import { Overview } from "./Overview";
 import { Profile } from "./Profile";
+import { Regiments } from "./Regiments";
 import { Roles } from "./Roles";
 import { Roster } from "./Roster";
 import { Shell, visiblePages, type Page } from "./Shell";
@@ -59,6 +60,7 @@ function App() {
       {current === "news" && <News me={me} categories={["news", "event"]} />}
       {current === "handbook" && <Handbook me={me} />}
       {current === "roster" && <Roster />}
+      {current === "regiments" && <Regiments me={me} />}
       {current === "overview" && <Overview />}
       {current === "members" && <Members me={me} onChanged={load} />}
       {current === "roles" && <Roles me={me} onChanged={load} />}
