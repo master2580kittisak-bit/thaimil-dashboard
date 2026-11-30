@@ -1,0 +1,113 @@
+import { BookOpen, Compass, Medal, Shield } from "lucide-react";
+import { useEffect, useState } from "react";
+import { TEAMS } from "../../src/server/services/teams";
+import { api, type Me } from "./api";
+import { Button, Card, cx, Notice, SkeletonRows } from "./components";
+import { News } from "./News";
+import { TEAM_INFO } from "./teamInfo";
+
+const STEPS = [
+  ["เข้าแมพ", "เริ่มต้นเป็นประชาชน เลือกอุปกรณ์แล้วเข้าสู่เมนูเลือกสังกัด"],
+  ["สมัครเป็นทหาร", "ไปหาจ่าประเสริฐที่หน้าค่ายเพื่อเริ่มการฝึกทหารใหม่"],
+  ["ฝึกให้ครบ 6 ขั้น", "ระเบียบวินัย, กายบริหาร, การหัน, สมรรถภาพร่างกาย, เครื่องแต่งกาย และพิธีปิดการฝึก"],
+  ["ประจำการกองทัพบก", "ฝึกจบแล้วย้ายเข้ากองทัพบก และปลดล็อกสังกัดกองทัพบกให้"],
+  ["ลงทะเบียนบนเว็บ", "เข้าสู่ระบบด้วย Discord แล้วเชื่อมบัญชี Roblox ในหน้าโปรไฟล์"],
+  ["ย้ายสังกัด", "กรมอื่นต้องให้ทีมงานปลดล็อกผ่านเว็บหรือบอท Discord ก่อน จึงเลือกได้ในเกม"],
+];
+
+const TIERS: [string, number, number][] = [
+  ["ชั้นนายพล", 14, 99],
+  ["นายทหารสัญญาบัตร", 8, 13],
+  ["นายทหารประทวน", 2, 7],
+  ["พลทหาร", 0, 1],
+];
+
+function RankTable() {
+  const [ranks, setRanks] = useState<{ id: number; name: string; order: number }[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api<{ ranks: { id: number; name: string; order: number }[] }>("/api/handbook").then((r) => setRanks(r.ranks), (e) => setError(e.message));
+  }, []);
+  if (error) return <Notice tone="danger">{error}</Notice>;
+  if (!ranks) return <SkeletonRows />;
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {TIERS.map(([tier, from, to]) => {
+        const rows = ranks.filter((r) => r.order >= from && r.order <= to).sort((a, b) => b.order - a.order);
+        if (!rows.length) return null;
+        return (
+          <Card key={tier} className="p-5">
+            <h3 className={cx("mb-3 font-semibold", from >= 8 ? "text-gold" : "text-olive")}>{tier}</h3>
+            <ol className="divide-y divide-white/5">
+              {rows.map((r) => (
+                <li key={r.id} className="flex items-center gap-3 py-2 text-sm">
+                  <span className="w-7 font-mono text-xs text-mute">{r.order}</span>
+                  {r.name}
+                </li>
+              ))}
+            </ol>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+const TABS = [
+  ["guide", "คู่มือทหารใหม่", Compass],
+  ["ranks", "ตารางยศ", Medal],
+  ["teams", "ข้อมูลกรม", Shield],
+  ["articles", "สาระ", BookOpen],
+] as const;
+
+export function Handbook({ me }: { me: Me }) {
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("guide");
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="หมวดข้อมูล">
+        {TABS.map(([id, label, icon]) => (
+          <Button key={id} role="tab" aria-selected={tab === id} data-sound="nav" icon={icon} variant={tab === id ? "primary" : "secondary"} onClick={() => setTab(id)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+
+      {tab === "guide" && (
+        <ol className="space-y-3">
+          {STEPS.map(([title, text], i) => (
+            <li key={title}>
+              <Card className="flex gap-4 p-5">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-gold/40 bg-gold/10 font-mono font-semibold text-gold">{i + 1}</span>
+                <div>
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="mt-0.5 text-sm text-mute">{text}</p>
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ol>
+      )}
+      {tab === "ranks" && <RankTable />}
+      {tab === "teams" && (
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {TEAMS.map((name) => {
+            const info = TEAM_INFO[name];
+            return (
+              <li key={name}>
+                <Card className="h-full overflow-hidden">
+                  <div className="h-1.5" style={{ background: info?.color }} />
+                  <div className="p-5">
+                    <h3 className="font-semibold">{name}</h3>
+                    <p className="font-mono text-[11px] uppercase tracking-wider" style={{ color: info?.color }}>{info?.en}</p>
+                    <p className="mt-2 text-sm text-mute">{info?.desc}</p>
+                  </div>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {tab === "articles" && <News me={me} categories={["knowledge"]} />}
+    </>
+  );
+}

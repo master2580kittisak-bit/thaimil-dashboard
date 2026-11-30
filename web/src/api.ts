@@ -29,3 +29,27 @@ export async function api<T = { ok: true }>(path: string, method = "GET", body?:
   if (!res.ok) throw new ApiError(res.status, data.error ?? `ผิดพลาด (${res.status})`);
   return data as T;
 }
+
+export interface Announcement {
+  id: number;
+  title: string;
+  body: string;
+  category: "news" | "event" | "knowledge";
+  pinned: boolean;
+  eventAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  author: string | null;
+}
+export interface RosterEntry {
+  id: number;
+  name: string;
+  avatarUrl: string | null;
+  rank: string | null;
+  rankOrder: number;
+  robloxName: string | null;
+  robloxId: string | null;
+  trainingDone: boolean | null;
+  unlockedTeams: string[];
+  roles: Role[];
+}

@@ -6,6 +6,8 @@ export const PERMISSIONS = {
   "page.members": ["เข้าหน้าสมาชิก", "หน้า"],
   "page.admin": ["เข้าหลังบ้าน", "หน้า"],
   "page.logs": ["เข้าหน้า Log", "หน้า"],
+  "page.roster": ["เข้าทำเนียบกำลังพล", "หน้า"],
+  "announcement.manage": ["โพสต์/แก้ไข/ปักหมุดประกาศ", "คำสั่ง"],
   "member.view": ["ดูข้อมูลสมาชิก", "คำสั่ง"],
   "member.activate": ["เปิดใช้งานสมาชิก", "คำสั่ง"],
   "member.suspend": ["ระงับสมาชิก", "คำสั่ง"],
@@ -26,7 +28,7 @@ export const OWNER_LEVEL = 1000;
 const SYSTEM_ROLES: { key: string; name: string; level: number; color: string; perms: Permission[] }[] = [
   { key: "owner", name: "เจ้าของเว็บ", level: OWNER_LEVEL, color: "#d9a520", perms: ALL_PERMISSIONS },
   { key: "board", name: "บอร์ดบริหารเว็บ", level: 900, color: "#c0563b", perms: ALL_PERMISSIONS.filter((p) => p !== "system.settings") },
-  { key: "member", name: "สมาชิก", level: 0, color: "#8a8f7a", perms: ["page.profile"] },
+  { key: "member", name: "สมาชิก", level: 0, color: "#8a8f7a", perms: ["page.profile", "page.roster"] },
 ];
 
 export async function seed(db: Db): Promise<void> {

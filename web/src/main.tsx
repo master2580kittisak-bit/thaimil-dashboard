@@ -10,13 +10,17 @@ import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, ApiError, type Me } from "./api";
 import { FeedbackProvider, Skeleton } from "./components";
+import { Handbook } from "./Handbook";
 import { Login } from "./Login";
 import { Logs } from "./Logs";
 import { Members } from "./Members";
+import { News } from "./News";
 import { Overview } from "./Overview";
 import { Profile } from "./Profile";
 import { Roles } from "./Roles";
+import { Roster } from "./Roster";
 import { Shell, visiblePages, type Page } from "./Shell";
+import { installClickSounds } from "./sound";
 
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
@@ -32,6 +36,7 @@ function App() {
     });
   }, []);
   useEffect(load, [load]);
+  useEffect(installClickSounds, []);
 
   if (me === undefined)
     return (
@@ -47,6 +52,9 @@ function App() {
   return (
     <Shell me={me} page={current} onNavigate={setPage}>
       {current === "profile" && <Profile me={me} onChanged={load} />}
+      {current === "news" && <News me={me} categories={["news", "event"]} />}
+      {current === "handbook" && <Handbook me={me} />}
+      {current === "roster" && <Roster />}
       {current === "overview" && <Overview />}
       {current === "members" && <Members me={me} onChanged={load} />}
       {current === "roles" && <Roles me={me} onChanged={load} />}

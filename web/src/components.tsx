@@ -10,6 +10,7 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
+import { play } from "./sound";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -214,6 +215,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((text: string, kind: ToastKind = "ok") => {
     const id = ++nextId.current;
+    play(kind === "ok" ? "success" : "error");
     setToasts((t) => [...t.slice(-3), { id, kind, text }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "error" ? 7000 : 3500);
   }, []);
@@ -265,7 +267,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           </form>
         </Modal>
       )}
-      <div ref={region} popover="manual" aria-live="polite" className="fixed bottom-auto left-auto right-4 top-4 m-0 w-[min(22rem,calc(100vw-2rem))] space-y-2 overflow-visible border-0 bg-transparent p-0 text-ink">
+      <div ref={region} popover="manual" aria-live="polite" className="fixed bottom-auto left-auto right-4 top-16 m-0 w-[min(22rem,calc(100vw-2rem))] space-y-2 overflow-visible border-0 bg-transparent p-0 text-ink">
         {toasts.map((t) => (
           <div
             key={t.id}

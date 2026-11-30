@@ -5,6 +5,7 @@ import {
   Crown,
   Hourglass,
   Link2,
+  Megaphone,
   Lock,
   LockOpen,
   Medal,
@@ -80,6 +81,9 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "role.update": ["แก้ไขบทบาท", Shield, "text-gold"],
   "role.delete": ["ลบบทบาท", Shield, "text-danger"],
   "rank.change": ["เปลี่ยนยศ", Medal, "text-gold"],
+  "announcement.create": ["โพสต์ประกาศ", Megaphone, "text-emerald-tac"],
+  "announcement.update": ["แก้ไขประกาศ", Megaphone, "text-olive"],
+  "announcement.delete": ["ลบประกาศ", Megaphone, "text-danger"],
   "owner.bootstrap": ["ตั้งเจ้าของเว็บคนแรก", Crown, "text-gold"],
   "roblox.link": ["เชื่อมบัญชี Roblox", Link2, "text-emerald-tac"],
   "roblox.unlink": ["ยกเลิกการเชื่อม Roblox", Unlink, "text-danger"],
@@ -94,7 +98,7 @@ export const describe = (l: Log) =>
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
     : l.action === "rank.change"
       ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason].filter(Boolean).join(" · ")
-      : [l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
+      : [l.detail.title, l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
 
 export const time = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
 

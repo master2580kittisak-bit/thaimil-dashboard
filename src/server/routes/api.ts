@@ -6,12 +6,20 @@ import { sessionUser } from "../services/auth.js";
 import { startLink, syncPlayer, unlink, verifyLink } from "../services/linking.js";
 import { ActionError, assignRole, changeRank, removeRole, setStatus } from "../services/members.js";
 import { ALL_PERMISSIONS, PERMISSIONS, type Permission } from "../services/permissions.js";
+import { CATEGORIES, deleteAnnouncement, listAnnouncements, listRoster, saveAnnouncement } from "../services/community.js";
 import { createRole, deleteRole, updateRole } from "../services/roles.js";
 import { requestTeam, type TeamSyncer } from "../services/teamSync.js";
 import { TEAMS } from "../services/teams.js";
 import { SESSION_COOKIE } from "./auth.js";
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
+const announcementBody = z.object({
+  title: z.string().trim().min(1).max(120),
+  body: z.string().trim().min(1).max(4000),
+  category: z.enum(CATEGORIES),
+  pinned: z.boolean(),
+  eventAt: z.iso.datetime().nullable().default(null),
+});
 const roleBody = z.object({
   name: z.string().trim().min(1).max(40),
   level: z.number().int().min(0).max(999),
@@ -243,6 +251,40 @@ export function apiRoutes(app: FastifyInstance, { db, config, roblox, syncer, no
         GROUP BY r.id ORDER BY r.sort_order DESC`,
     );
     return { counts, teams, ranks };
+  });
+
+  // ---------- ประกาศ / ศูนย์ข้อมูล / ทำเนียบ ----------
+  // อ่านได้ทุกคนที่ล็อกอินและไม่ถูกระงับ (รวมคนรอเปิดใช้งาน เพื่อให้ทหารใหม่อ่านคู่มือได้)
+  app.get("/api/announcements", async (req) => {
+    await authed(req, "page.profile");
+    return { announcements: await listAnnouncements(db) };
+  });
+
+  app.post("/api/announcements", async (req) => {
+    const actor = await authed(req);
+    return { ok: true, id: await saveAnnouncement(db, actor.userId, null, announcementBody.parse(req.body)) };
+  });
+
+  app.put<{ Params: { id: string } }>("/api/announcements/:id", async (req) => {
+    const actor = await authed(req);
+    await saveAnnouncement(db, actor.userId, id.parse(req.params.id), announcementBody.parse(req.body));
+    return { ok: true };
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/announcements/:id", async (req) => {
+    const actor = await authed(req);
+    await deleteAnnouncement(db, actor.userId, id.parse(req.params.id));
+    return { ok: true };
+  });
+
+  app.get("/api/handbook", async (req) => {
+    await authed(req, "page.profile");
+    return { ranks: await db.query('SELECT id, name, sort_order AS "order" FROM ranks ORDER BY sort_order DESC') };
+  });
+
+  app.get("/api/roster", async (req) => {
+    await authed(req, "page.roster");
+    return { roster: await listRoster(db) };
   });
 
   app.get("/api/logs", async (req) => {

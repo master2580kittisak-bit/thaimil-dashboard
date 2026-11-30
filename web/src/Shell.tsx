@@ -1,15 +1,33 @@
-import { LayoutDashboard, LogOut, Menu, ScrollText, ShieldCheck, UserRound, Users, type LucideIcon } from "lucide-react";
+import {
+  BookOpen,
+  Contact,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  Menu,
+  ScrollText,
+  ShieldCheck,
+  UserRound,
+  Users,
+  Volume2,
+  VolumeX,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type Me } from "./api";
 import { Button, cx, Drawer, useFeedback } from "./components";
 import { Avatar } from "./shared";
+import { play, setSoundEnabled, soundEnabled } from "./sound";
 
-export type Page = "profile" | "overview" | "members" | "roles" | "logs";
+export type Page = "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
 
 interface PageInfo { id: Page; label: string; icon: LucideIcon; group: "ทั่วไป" | "หลังบ้าน"; needs: string[] }
 
 const PAGES: PageInfo[] = [
   { id: "profile", label: "โปรไฟล์", icon: UserRound, group: "ทั่วไป", needs: [] },
+  { id: "news", label: "ประกาศ", icon: Megaphone, group: "ทั่วไป", needs: ["page.profile"] },
+  { id: "handbook", label: "ศูนย์ข้อมูล", icon: BookOpen, group: "ทั่วไป", needs: ["page.profile"] },
+  { id: "roster", label: "ทำเนียบกำลังพล", icon: Contact, group: "ทั่วไป", needs: ["page.roster"] },
   { id: "overview", label: "ภาพรวม", icon: LayoutDashboard, group: "หลังบ้าน", needs: ["page.admin"] },
   { id: "members", label: "สมาชิก", icon: Users, group: "หลังบ้าน", needs: ["page.members", "member.view"] },
   { id: "roles", label: "บทบาท", icon: ShieldCheck, group: "หลังบ้าน", needs: ["page.admin", "role.manage"] },
@@ -46,6 +64,7 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
                 <button
                   key={id}
                   type="button"
+                  data-sound="nav"
                   aria-current={id === page ? "page" : undefined}
                   onClick={() => onNavigate(id)}
                   className={cx(
@@ -100,6 +119,24 @@ function SystemStatus() {
   );
 }
 
+function SoundToggle() {
+  const [on, setOn] = useState(soundEnabled);
+  return (
+    <Button
+      variant="ghost"
+      icon={on ? Volume2 : VolumeX}
+      aria-label={on ? "ปิดเสียง" : "เปิดเสียง"}
+      aria-pressed={on}
+      title={on ? "ปิดเสียง" : "เปิดเสียง"}
+      onClick={() => {
+        setSoundEnabled(!on);
+        setOn(!on);
+        if (!on) play("success");
+      }}
+    />
+  );
+}
+
 export function Shell({ me, page, onNavigate, children }: { me: Me; page: Page; onNavigate: (p: Page) => void; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const title = PAGES.find((p) => p.id === page)!.label;
@@ -119,7 +156,8 @@ export function Shell({ me, page, onNavigate, children }: { me: Me; page: Page; 
       )}
       <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-white/10 bg-obsidian/80 px-4 py-3 backdrop-blur lg:px-8">
         <Button variant="ghost" icon={Menu} aria-label="เปิดเมนู" className="lg:hidden" onClick={() => setOpen(true)} />
-        <h1 className="mr-auto text-lg font-semibold">{title}</h1>
+        <h1 className="mr-auto min-w-0 truncate text-lg font-semibold">{title}</h1>
+        <SoundToggle />
         <SystemStatus />
       </header>
       <main key={page} className="mx-auto max-w-6xl animate-rise px-4 pb-16 pt-5 lg:px-8">{children}</main>

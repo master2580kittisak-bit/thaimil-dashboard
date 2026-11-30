@@ -1,0 +1,184 @@
+import { ChevronRight, Crown, ExternalLink, Gamepad2, GraduationCap, LockOpen, Medal, Search, Shield, Star } from "lucide-react";
+import { useEffect, useState } from "react";
+import { TEAMS } from "../../src/server/services/teams";
+import { api, type RosterEntry } from "./api";
+import { Badge, Card, cx, Drawer, Empty, inputClass, Notice, SkeletonRows } from "./components";
+import { Rank, RoleChip } from "./shared";
+import { TEAM_INFO } from "./teamInfo";
+
+// ลำดับยศ (ranks.sort_order): 14+ นายพล, 11-13 นายพัน
+const GENERAL = 14;
+const FIELD = 11;
+
+function Portrait({ p, className }: { p: RosterEntry; className: string }) {
+  const base = cx("shrink-0 rounded-full object-cover", className);
+  return p.avatarUrl ? (
+    <img className={base} src={p.avatarUrl} alt="" loading="lazy" />
+  ) : (
+    <span className={cx(base, "grid place-items-center bg-gradient-to-br from-olive/40 to-raised font-semibold")}>{p.name.slice(0, 1)}</span>
+  );
+}
+
+function Leader({ p, onOpen }: { p: RosterEntry; onOpen: () => void }) {
+  const general = p.rankOrder >= GENERAL;
+  const Icon = general ? Crown : Star;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cx(
+        "group relative flex flex-col items-center gap-2 overflow-hidden rounded-2xl border p-5 text-center transition hover:-translate-y-0.5",
+        general
+          ? "border-gold/60 bg-gradient-to-b from-gold/20 to-panel shadow-[0_16px_50px_-20px_rgba(212,175,55,0.65)]"
+          : "border-gold/30 bg-gradient-to-b from-gold/10 to-panel shadow-glow",
+      )}
+    >
+      <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-gold to-transparent" aria-hidden />
+      <Icon className="size-5 text-gold" aria-hidden />
+      <Portrait p={p} className="size-20 text-2xl ring-2 ring-gold/70" />
+      <span className="max-w-full truncate font-semibold">{p.name}</span>
+      <Rank name={p.rank} />
+      <span className="max-w-full truncate font-mono text-xs text-mute">{p.robloxName ? `@${p.robloxName}` : "ยังไม่เชื่อม Roblox"}</span>
+    </button>
+  );
+}
+
+export function Roster() {
+  const [people, setPeople] = useState<RosterEntry[] | null>(null);
+  const [search, setSearch] = useState("");
+  const [team, setTeam] = useState("");
+  const [selected, setSelected] = useState<RosterEntry | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api<{ roster: RosterEntry[] }>("/api/roster").then((r) => setPeople(r.roster), (e) => setError(e.message));
+  }, []);
+
+  const q = search.trim().toLowerCase();
+  const shown = people?.filter(
+    (p) => (!team || p.unlockedTeams.includes(team)) && (!q || [p.name, p.robloxName, p.rank].some((v) => v?.toLowerCase().includes(q))),
+  );
+  // รายการมาเรียงยศสูงไปต่ำจากเซิร์ฟเวอร์แล้ว
+  const leaders = shown?.filter((p) => p.rankOrder >= FIELD) ?? [];
+  const rest = shown?.filter((p) => p.rankOrder < FIELD) ?? [];
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <label className="relative min-w-52 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-mute" aria-hidden />
+          <input type="search" className={cx(inputClass, "pl-9")} aria-label="ค้นหากำลังพล" placeholder="ค้นหาชื่อ Discord, Roblox หรือยศ" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <select className={cx(inputClass, "!w-auto")} aria-label="กรองตามสังกัดที่ปลดล็อก" value={team} onChange={(e) => setTeam(e.target.value)}>
+          <option value="">ทุกสังกัด</option>
+          {TEAMS.map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
+      </div>
+      {error && <Notice tone="danger">{error}</Notice>}
+
+      <div className="mt-4 space-y-5">
+        {!shown ? (
+          !error && <SkeletonRows />
+        ) : !shown.length ? (
+          <Empty>ไม่พบกำลังพล</Empty>
+        ) : (
+          <>
+            {leaders.length > 0 && (
+              <section>
+                <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-gold">
+                  <Crown className="size-5" aria-hidden />
+                  ผู้บังคับบัญชาระดับสูง
+                </h2>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {leaders.map((p) => (
+                    <Leader key={p.id} p={p} onOpen={() => setSelected(p)} />
+                  ))}
+                </div>
+              </section>
+            )}
+            {rest.length > 0 && (
+              <section>
+                <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+                  <Medal className="size-5 text-olive" aria-hidden />
+                  กำลังพล
+                </h2>
+                <Card className="overflow-hidden">
+                  <ul className="divide-y divide-white/5">
+                    {rest.map((p) => (
+                      <li key={p.id}>
+                        <button type="button" onClick={() => setSelected(p)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04]">
+                          <Portrait p={p} className="size-10 ring-1 ring-white/15" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{p.name}</span>
+                            <span className="block truncate font-mono text-xs text-mute">{p.robloxName ? `@${p.robloxName}` : "ยังไม่เชื่อม Roblox"}</span>
+                          </span>
+                          <Rank name={p.rank} />
+                          <ChevronRight className="size-4 text-mute" aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              </section>
+            )}
+          </>
+        )}
+        <p className="text-xs text-mute">
+          {people ? `กำลังพลที่ใช้งานอยู่ ${people.length} นาย · ` : ""}สังกัดที่แสดงเป็นข้อมูลล่าสุดที่เว็บทราบ
+        </p>
+      </div>
+
+      {selected && (
+        <Drawer title="ประวัติกำลังพล" onClose={() => setSelected(null)}>
+          <div className="radar h-24" aria-hidden />
+          <div className="-mt-14 space-y-5 p-5">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <Portrait p={selected} className={cx("size-24 text-3xl ring-2", selected.rankOrder >= FIELD ? "ring-gold/70" : "ring-white/20")} />
+              <h3 className="break-all text-xl font-bold">{selected.name}</h3>
+              <Rank name={selected.rank} />
+              <div className="flex flex-wrap justify-center gap-1.5">
+                {selected.roles.map((r) => (
+                  <RoleChip key={`${r.id}:${r.teamScope}`} role={r} />
+                ))}
+              </div>
+            </div>
+
+            <Card className="space-y-2 p-4 text-sm">
+              {selected.robloxName ? (
+                <>
+                  <a className="flex items-center gap-2 text-emerald-tac underline underline-offset-4" href={`https://www.roblox.com/users/${selected.robloxId}/profile`} target="_blank" rel="noreferrer">
+                    <Gamepad2 className="size-4" aria-hidden />@{selected.robloxName}
+                    <ExternalLink className="size-3.5" aria-hidden />
+                  </a>
+                  <Badge tone={selected.trainingDone ? "ok" : "neutral"} icon={GraduationCap}>
+                    {selected.trainingDone ? "ฝึกจบแล้ว" : "ยังไม่พบว่าฝึกจบ"}
+                  </Badge>
+                </>
+              ) : (
+                <span className="text-mute">ยังไม่เชื่อมบัญชี Roblox</span>
+              )}
+            </Card>
+
+            <section>
+              <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <Shield className="size-4 text-olive" aria-hidden />
+                สังกัดที่ปลดล็อก ({TEAMS.filter((t) => selected.unlockedTeams.includes(t)).length}/{TEAMS.length})
+              </h4>
+              <ul className="space-y-1.5">
+                {TEAMS.filter((t) => selected.unlockedTeams.includes(t)).map((t) => (
+                  <li key={t} className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm" style={{ borderLeft: `3px solid ${TEAM_INFO[t]?.color}` }}>
+                    <LockOpen className="size-4 text-emerald-tac" aria-hidden />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+              {!TEAMS.some((t) => selected.unlockedTeams.includes(t)) && <p className="text-sm text-mute">ยังไม่มีสังกัดที่ปลดล็อก</p>}
+            </section>
+          </div>
+        </Drawer>
+      )}
+    </>
+  );
+}

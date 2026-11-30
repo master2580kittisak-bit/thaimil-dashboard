@@ -9,6 +9,9 @@ const ACTIONS: Record<string, string> = {
   "role.update": "แก้ไขบทบาท",
   "role.delete": "ลบบทบาท",
   "rank.change": "เปลี่ยนยศ",
+  "announcement.create": "โพสต์ประกาศ",
+  "announcement.update": "แก้ไขประกาศ",
+  "announcement.delete": "ลบประกาศ",
   "owner.bootstrap": "ตั้งเจ้าของเว็บคนแรก",
   "roblox.link": "เชื่อมบัญชี Roblox",
   "roblox.unlink": "ยกเลิกการเชื่อม Roblox",
@@ -38,7 +41,7 @@ export function formatLog(r: Row): string {
       ? `${STATUS[d.from!]} → ${STATUS[d.to!]}`
       : r.action === "rank.change"
         ? [`${d.from} → ${d.to}`, d.reason].filter(Boolean).join(" · ")
-        : [d.team, d.role, d.roblox && `Roblox: ${d.roblox}`, d.error].filter(Boolean).join(" · ");
+        : [d.title, d.team, d.role, d.roblox && `Roblox: ${d.roblox}`, d.error].filter(Boolean).join(" · ");
   const who = `${r.actor ?? "ระบบ"}${r.target ? ` → ${r.target}` : ""}`;
   return `**${ACTIONS[r.action] ?? r.action}** ${clean(info)}\n${clean(who)} · ${r.source}`.slice(0, 1900);
 }
