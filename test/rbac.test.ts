@@ -17,6 +17,8 @@ const config: Config = {
   ROBLOX_API_KEY: "",
   DISCORD_BOT_TOKEN: "",
   DISCORD_GUILD_ID: "",
+  DISCORD_PUBLIC_KEY: "",
+  CRON_SECRET: "",
   DISCORD_LOG_CHANNEL_ID: "",
   ROBLOX_UNIVERSE_ID: "1",
 };

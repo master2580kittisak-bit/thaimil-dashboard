@@ -93,7 +93,7 @@ export function Customize({ me, onChanged }: { me: Me; onChanged: () => void }) 
   function upload(kind: ImageKind, file: File | undefined) {
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return toast("รองรับเฉพาะ JPG, PNG หรือ WebP", "error");
-    if (file.size > MAX_UPLOAD_BYTES) return toast("ไฟล์ใหญ่เกิน 5 MB", "error");
+    if (file.size > MAX_UPLOAD_BYTES) return toast("ไฟล์ใหญ่เกิน 4 MB", "error");
     act(kind, `อัปโหลด${IMAGE_KINDS[kind].label}แล้ว`, async () => {
       const res = await fetch(`/api/me/images/${kind}`, { method: "PUT", headers: { "content-type": file.type }, body: file });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `อัปโหลดไม่สำเร็จ (${res.status})`);

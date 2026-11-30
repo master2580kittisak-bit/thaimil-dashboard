@@ -68,32 +68,41 @@ export function createNotifier(db: Db, botToken: string, channelId: string) {
     try {
       // ค้างเกิน 1 วันไม่ส่งแล้ว กันถล่มห้องตอนเพิ่งตั้งค่า
       await db.query("UPDATE audit_logs SET notified_at=now() WHERE notified_at IS NULL AND created_at < now() - interval '1 day'");
+      // จองแถวก่อนส่ง กันหลายอินสแตนซ์ส่งซ้ำ
+      const claimed = await db.query<{ id: number }>(
+        `UPDATE audit_logs SET notified_at=now()
+          WHERE id IN (SELECT id FROM audit_logs WHERE notified_at IS NULL ORDER BY id LIMIT 5 FOR UPDATE SKIP LOCKED)
+          RETURNING id`,
+      );
+      if (!claimed.length) return;
+      const ids = claimed.map((c) => c.id);
       const rows = await db.query<Row>(
         `SELECT l.id, l.action, l.source, l.detail, a.discord_name AS actor, t.discord_name AS target
            FROM audit_logs l
            LEFT JOIN users a ON a.id=l.actor_id
            LEFT JOIN users t ON t.id=l.target_user_id
-          WHERE l.notified_at IS NULL ORDER BY l.id LIMIT 5`,
+          WHERE l.id = ANY($1::int[]) ORDER BY l.id`,
+        [ids],
       );
-      for (const row of rows) {
+      const release = (rest: number[]) => db.query("UPDATE audit_logs SET notified_at=NULL WHERE id = ANY($1::int[])", [rest]);
+      for (const [index, row] of rows.entries()) {
         const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
           method: "POST",
           headers: { authorization: `Bot ${botToken}`, "content-type": "application/json" },
           body: JSON.stringify({ content: formatLog(row), allowed_mentions: { parse: [] } }),
           signal: AbortSignal.timeout(10_000),
-        });
-        if (res.ok) {
-          await db.query("UPDATE audit_logs SET notified_at=now() WHERE id=$1", [row.id]);
-          continue;
-        }
-        console.error(`Discord log: HTTP ${res.status}`);
-        // 429 รอรอบหน้า; อย่างอื่นลองได้ 5 ครั้งแล้วข้าม
-        if (res.status !== 429)
+        }).catch(() => null);
+        if (res?.ok) continue;
+        console.error(`Discord log: HTTP ${res?.status ?? "network"}`);
+        await release(rows.slice(index + 1).map((r) => r.id));
+        // 429/เน็ตหลุด รอรอบหน้า; อย่างอื่นลองได้ 5 ครั้งแล้วข้าม
+        if (res && res.status !== 429)
           await db.query(
             `UPDATE audit_logs SET notify_attempts=notify_attempts+1,
                     notified_at = CASE WHEN notify_attempts >= 4 THEN now() END WHERE id=$1`,
             [row.id],
           );
+        else await release([row.id]);
         break;
       }
     } catch (err) {

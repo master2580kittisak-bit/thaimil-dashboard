@@ -12,6 +12,10 @@ const schema = z.object({
   // ว่างได้: เว็บยังรันได้ แต่จะตรวจสถานะการฝึกไม่ได้
   // ว่างได้: ไม่ตรวจว่าอยู่ในเซิร์ฟเวอร์ Discord
   DISCORD_GUILD_ID: z.string().trim().regex(/^(\d{17,20})?$/, "ต้องเป็นตัวเลข Server ID").default(""),
+  // สำหรับรับคำสั่งบอทแบบ HTTP Interactions (ว่าง = ปิดคำสั่งบอท)
+  DISCORD_PUBLIC_KEY: z.string().trim().regex(/^([0-9a-fA-F]{64})?$/, "ต้องเป็น Public Key 64 ตัวอักษรฐานสิบหก").default(""),
+  // รหัสสำหรับ /api/cron (ว่าง = ปิด)
+  CRON_SECRET: z.string().trim().refine((v) => v === "" || v.length >= 16, "ต้องยาวอย่างน้อย 16 ตัวอักษร").default(""),
   // ว่างได้: ไม่ส่ง Log เข้า Discord
   DISCORD_BOT_TOKEN: z.string().trim().default(""),
   DISCORD_LOG_CHANNEL_ID: z.string().trim().regex(/^(\d{17,20})?$/, "ต้องเป็นตัวเลข Channel ID").default(""),

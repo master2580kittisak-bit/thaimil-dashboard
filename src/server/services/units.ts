@@ -203,6 +203,7 @@ export function createUnitWorker(db: Db, cloud: OpenCloud) {
   async function sync() {
     const [state] = await db.query<{ dirty: boolean }>("SELECT dirty FROM unit_sync");
     if (!state?.dirty) return;
+    await db.query("UPDATE unit_sync SET dirty=false");
     try {
       const teams = await db.query<{ name: string; en: string; description: string; color: string; asset_id: string | null }>(
         "SELECT name, en, description, color, asset_id FROM units WHERE status='approved' ORDER BY id",
@@ -219,10 +220,10 @@ export function createUnitWorker(db: Db, cloud: OpenCloud) {
         })),
       });
       await cloud.publish("CustomTeams", { reload: true });
-      await db.query("UPDATE unit_sync SET dirty=false, error=NULL, synced_at=now()");
+      await db.query("UPDATE unit_sync SET error=NULL, synced_at=now()");
     } catch (err) {
-      // คง dirty ไว้ รอบถัดไปลองใหม่
-      await db.query("UPDATE unit_sync SET error=$1", [err instanceof ActionError ? err.message : "ส่งเข้าแมพไม่สำเร็จ"]);
+      // ตั้งธงกลับ รอบถัดไปลองใหม่
+      await db.query("UPDATE unit_sync SET dirty=true, error=$1", [err instanceof ActionError ? err.message : "ส่งเข้าแมพไม่สำเร็จ"]);
     }
   }
 
@@ -230,8 +231,17 @@ export function createUnitWorker(db: Db, cloud: OpenCloud) {
   return function process(): Promise<void> {
     running ??= (async () => {
       try {
-        await emblems();
-        await sync();
+        // กันหลายอินสแตนซ์อัปโหลดรูปเดียวกันซ้ำ
+        const lock = await db.query(
+          "UPDATE unit_sync SET locked_until = now() + interval '2 minutes' WHERE locked_until IS NULL OR locked_until < now() RETURNING 1",
+        );
+        if (!lock.length) return;
+        try {
+          await emblems();
+          await sync();
+        } finally {
+          await db.query("UPDATE unit_sync SET locked_until = NULL");
+        }
       } finally {
         running = null;
       }

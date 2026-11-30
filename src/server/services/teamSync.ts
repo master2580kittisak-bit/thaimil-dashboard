@@ -76,8 +76,10 @@ export function createSyncer(db: Db, roblox: RobloxApi) {
 
   async function run(robloxId: string, team: string): Promise<void> {
     const [job] = await db.query<Job>(
-      `SELECT roblox_id,team_name,unlocked,user_id,stage,attempts,version FROM team_unlocks
-        WHERE roblox_id=$1 AND team_name=$2 AND next_run_at <= now()`,
+      // จองงาน 2 นาที: อินสแตนซ์อื่นจะไม่หยิบซ้ำ ถ้าตายกลางคันจะถูกลองใหม่เอง
+      `UPDATE team_unlocks SET next_run_at = now() + interval '2 minutes'
+        WHERE roblox_id=$1 AND team_name=$2 AND next_run_at <= now()
+        RETURNING roblox_id,team_name,unlocked,user_id,stage,attempts,version`,
       [robloxId, team],
     );
     if (!job) return;

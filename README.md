@@ -37,10 +37,10 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
 ## คำสั่งบอท
 `/เช็ก` `/ปลดล็อก` `/ล็อก` `/ประวัติ` ใช้บัญชีและสิทธิ์เดียวกับเว็บ (ผู้สั่งต้องเคยล็อกอินเว็บ) คำตอบเห็นเฉพาะคนสั่ง
 
-- บอทเปิดเองเมื่อมี `DISCORD_BOT_TOKEN`
+- รับผ่าน `/api/discord/interactions` (ตรวจลายเซ็นด้วย `DISCORD_PUBLIC_KEY`) ลงทะเบียนด้วย `npm run register-commands`
 - ต้องเชิญบอทด้วย scope `bot` และ `applications.commands`
 - ตั้ง `DISCORD_GUILD_ID` แล้วคำสั่งขึ้นทันทีและใช้ได้เฉพาะเซิร์ฟเวอร์นั้น (ไม่ตั้ง = ลงแบบ global อาจรอสักพัก)
-- อย่ารันในเครื่องกับ Railway ด้วย Token เดียวกันพร้อมกัน จะแย่งกันตอบ
+- อย่ารันเว็บในเครื่องค้างไว้พร้อมกับเว็บจริง สองฐานข้อมูลจะเขียนทับกันในแมพ
 
 ## ประกาศ ศูนย์ข้อมูล และทำเนียบ
 - ประกาศและศูนย์ข้อมูล: ทุกคนที่ล็อกอินอ่านได้ ผู้มีสิทธิ์ "โพสต์/แก้ไข/ปักหมุดประกาศ" เขียนได้ (ประเภท "สาระ" ไปอยู่ในศูนย์ข้อมูล)
@@ -91,19 +91,21 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
     npm run typecheck
     npm test
 
-## ขึ้น Railway
-1. สร้าง repo แบบ **Private** บน GitHub แล้ว `git remote add origin <url>` และ `git push -u origin master`
-2. Railway: New Project > PostgreSQL แล้วเพิ่ม service จาก GitHub repo
-3. service แอป > Settings > Networking > Generate Domain (target port 3000)
-4. Settings > Deploy > Healthcheck Path = `/healthz` และใช้ Replica เดียว (worker กับบอทออกแบบสำหรับตัวเดียว)
-5. Variables:
-   - `NODE_ENV=production`, `PORT=3000`
-   - `BASE_URL=https://<โดเมน>` (ไม่มี / ท้าย)
-   - `DATABASE_URL=${{Postgres.DATABASE_URL}}`
-   - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `OWNER_DISCORD_ID`
-   - `DISCORD_BOT_TOKEN`, `DISCORD_LOG_CHANNEL_ID`, `DISCORD_GUILD_ID`
-   - `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`
-6. Discord Developer Portal > OAuth2 > Redirects เพิ่ม `https://<โดเมน>/auth/discord/callback`
+## ขึ้น Vercel + Neon
+1. Vercel > Add New > Project > เลือก repo (Framework Preset: Other ค่าอื่นอ่านจาก `vercel.json`)
+2. Storage / Marketplace > Neon > สร้างฐานข้อมูลภูมิภาค Singapore แล้ว Connect กับโปรเจกต์ (ได้ `DATABASE_URL` อัตโนมัติ)
+3. Settings > Environment Variables (Production):
+   `BASE_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`,
+   `DISCORD_LOG_CHANNEL_ID`, `DISCORD_GUILD_ID`, `OWNER_DISCORD_ID`, `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`,
+   `CRON_SECRET`, `NODEJS_HELPERS=0`
+4. Redeploy แล้วที่ Discord Developer Portal:
+   - OAuth2 > Redirects: `https://<โดเมน>/auth/discord/callback`
+   - General Information > Interactions Endpoint URL: `https://<โดเมน>/api/discord/interactions`
+5. ในเครื่อง: `npm run register-commands` (ครั้งเดียว)
 
-Build/start ใช้ค่าเริ่มต้นจาก package.json (`npm run build`, `npm start`)
-ทดสอบบน Linux และ PostgreSQL จริงอัตโนมัติด้วย `.github/workflows/test.yml` ทุกครั้งที่ push
+### งานเบื้องหลังบน Vercel
+คำสั่งยิงเข้าแมพทันที งานค้าง/ตรวจซ้ำจะขยับเมื่อมีคนใช้เว็บ และ Cron วันละครั้ง
+ถ้าต้องการให้ตรวจถี่ขึ้น ใช้บริการ cron ภายนอกเรียก `GET /api/cron` พร้อมหัว `Authorization: Bearer <CRON_SECRET>`
+ทุก 15 นาที (ถี่กว่านั้นฐานข้อมูล Neon ฟรีอาจไม่ได้พักและใช้โควตาหมด)
+
+คำสั่งบอทรับผ่าน HTTP จึงใช้ได้เฉพาะเว็บที่ออนไลน์สาธารณะ ไม่ใช่ localhost

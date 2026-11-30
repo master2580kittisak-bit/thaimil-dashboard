@@ -1,5 +1,6 @@
 import { Check, ImagePlus, Send, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { MAX_UPLOAD_BYTES } from "../../src/server/services/profileOptions";
 import { api, type Me } from "./api";
 import { Badge, Button, Card, cx, Empty, inputClass, Modal, Notice, SectionTitle, SkeletonRows, useFeedback, type Tone } from "./components";
 import { time } from "./shared";
@@ -138,8 +139,14 @@ export function Units({ me, onChanged }: { me: Me; onChanged: () => void }) {
               <label className="text-sm">สีประจำหน่วย
                 <input type="color" className="mt-1 block h-10 w-20 rounded-lg border border-white/10 bg-transparent" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
               </label>
-              <label className="text-sm">ไฟล์ตรากรม (PNG/JPG ไม่เกิน 5 MB)
-                <input type="file" data-unit-emblem accept="image/jpeg,image/png,image/webp" className={cx(inputClass, "mt-1")} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <label className="text-sm">ไฟล์ตรากรม (PNG/JPG ไม่เกิน 4 MB)
+                <input type="file" data-unit-emblem accept="image/jpeg,image/png,image/webp" className={cx(inputClass, "mt-1")} onChange={(e) => {
+                  const picked = e.target.files?.[0] ?? null;
+                  if (picked && picked.size > MAX_UPLOAD_BYTES) {
+                    toast("ไฟล์ใหญ่เกิน 4 MB", "error");
+                    e.target.value = "";
+                  } else setFile(picked);
+                }} />
               </label>
               <Button type="submit" variant="primary" icon={Send} loading={busy} className="ml-auto">ส่งคำขอ</Button>
             </div>

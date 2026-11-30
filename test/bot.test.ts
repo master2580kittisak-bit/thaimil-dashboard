@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handleCommand, type BotRequest } from "../src/server/bot/commands.js";
-import { COMMANDS } from "../src/server/bot/index.js";
+import { COMMANDS } from "../src/server/bot/definitions.js";
 import { migrate, openDb, type Db } from "../src/server/db/index.js";
 import { upsertMember } from "../src/server/services/auth.js";
 import { seed } from "../src/server/services/permissions.js";

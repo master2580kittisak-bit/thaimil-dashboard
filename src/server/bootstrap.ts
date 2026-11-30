@@ -1,0 +1,45 @@
+/** ประกอบระบบทั้งหมด ใช้ร่วมกันทั้งเซิร์ฟเวอร์ในเครื่องและ Vercel */
+import { buildApp, type Deps } from "./app.js";
+import { loadConfig } from "./config.js";
+import { migrate, openDb } from "./db/index.js";
+import { discordOAuth } from "./services/auth.js";
+import { createNotifier } from "./services/discordLog.js";
+import { createJobs } from "./services/jobs.js";
+import { openCloud } from "./services/openCloud.js";
+import { seed } from "./services/permissions.js";
+import { robloxApi } from "./services/roblox.js";
+import { createSyncer } from "./services/teamSync.js";
+import { createUnitWorker } from "./services/units.js";
+
+export async function createServer(options: Pick<Deps, "background" | "autoJobs">) {
+  const config = loadConfig();
+  const db = await openDb(config.DATABASE_URL, ".data/pg");
+  await migrate(db);
+  await seed(db);
+
+  const roblox = robloxApi(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID);
+  const cloud = openCloud(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID);
+  const syncer = createSyncer(db, roblox);
+  const notify = createNotifier(db, config.DISCORD_BOT_TOKEN, config.DISCORD_LOG_CHANNEL_ID);
+  const processUnits = createUnitWorker(db, cloud);
+  const jobs = createJobs(db, syncer, processUnits, notify);
+
+  const app = await buildApp({
+    ...options,
+    db,
+    config,
+    roblox,
+    cloud,
+    syncer,
+    notify,
+    processUnits,
+    jobs,
+    discord: discordOAuth(
+      config.DISCORD_CLIENT_ID,
+      config.DISCORD_CLIENT_SECRET,
+      `${config.BASE_URL}/auth/discord/callback`,
+      config.DISCORD_GUILD_ID,
+    ),
+  });
+  return { app, db, config, jobs };
+}

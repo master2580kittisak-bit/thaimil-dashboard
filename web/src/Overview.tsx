@@ -59,7 +59,7 @@ export function Overview() {
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState<Date | null>(null);
 
-  // อัปเดตทุก 10 วินาที (เฉพาะตอนแท็บเปิดอยู่)
+  // อัปเดตทุก 1 นาที (เฉพาะตอนแท็บเปิดอยู่)
   useEffect(() => {
     const load = () =>
       api<Data>("/api/overview").then(
@@ -71,7 +71,7 @@ export function Overview() {
         (e) => setError(e.message),
       );
     load();
-    const timer = setInterval(() => !document.hidden && load(), 10_000);
+    const timer = setInterval(() => !document.hidden && load(), 60_000);
     return () => clearInterval(timer);
   }, []);
 

@@ -116,7 +116,8 @@ function SystemStatus() {
   useEffect(() => {
     const check = () => fetch("/healthz").then((r) => setOnline(r.ok), () => setOnline(false));
     check();
-    const timer = setInterval(check, 30_000);
+    // ถามไม่ถี่ และเฉพาะตอนดูหน้าอยู่ ฐานข้อมูล Neon จะได้พักได้
+    const timer = setInterval(() => !document.hidden && check(), 5 * 60_000);
     return () => clearInterval(timer);
   }, []);
   const [color, text] =

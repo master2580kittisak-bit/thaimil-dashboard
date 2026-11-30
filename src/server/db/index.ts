@@ -15,7 +15,15 @@ export interface Db extends Queryable {
 export async function openDb(url: string, dataDir?: string): Promise<Db> {
   if (url) {
     const { default: pg } = await import("pg");
-    const pool = new pg.Pool({ connectionString: url, max: 10 });
+    // บน serverless แต่ละอินสแตนซ์ใช้การเชื่อมต่อน้อยและคืนเร็ว (ใช้ URL แบบ pooled ของ Neon)
+    const serverless = !!process.env.VERCEL;
+    const pool = new pg.Pool({
+      // sslmode=require ของ Neon: ตรวจใบรับรองเต็มรูปแบบ
+      connectionString: url.replace("sslmode=require", "sslmode=verify-full"),
+      max: serverless ? 3 : 10,
+      idleTimeoutMillis: serverless ? 5_000 : 30_000,
+      connectionTimeoutMillis: 15_000,
+    });
     pool.on("error", (err) => console.error("pg pool:", err.message));
     const wrap = (c: { query(sql: string, params?: any[]): Promise<{ rows: any[] }> }): Queryable => ({
       query: async (sql, params) => (await c.query(sql, params as any[])).rows,
@@ -59,14 +67,16 @@ export async function openDb(url: string, dataDir?: string): Promise<Db> {
 const MIGRATIONS = fileURLToPath(new URL("../../../migrations/", import.meta.url));
 
 export async function migrate(db: Db): Promise<void> {
-  await db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)");
-  const done = new Set((await db.query<{ name: string }>("SELECT name FROM schema_migrations")).map((r) => r.name));
-  for (const name of (await readdir(MIGRATIONS)).filter((f) => f.endsWith(".sql")).sort()) {
-    if (done.has(name)) continue;
-    const sql = await readFile(MIGRATIONS + name, "utf8");
-    await db.tx(async (q) => {
-      await q.exec(sql);
+  const names = (await readdir(MIGRATIONS)).filter((f) => f.endsWith(".sql")).sort();
+  await db.tx(async (q) => {
+    // หลายอินสแตนซ์อาจเริ่มพร้อมกัน: ให้ migrate ได้ทีละตัว
+    await q.query("SELECT pg_advisory_xact_lock(727274)");
+    await q.exec("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)");
+    const done = new Set((await q.query<{ name: string }>("SELECT name FROM schema_migrations")).map((r) => r.name));
+    for (const name of names) {
+      if (done.has(name)) continue;
+      await q.exec(await readFile(MIGRATIONS + name, "utf8"));
       await q.query("INSERT INTO schema_migrations (name) VALUES ($1)", [name]);
-    });
-  }
+    }
+  });
 }
