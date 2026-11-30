@@ -1,12 +1,11 @@
 import { Clock, Gamepad2, GraduationCap, Image as ImageIcon, Lock, LockOpen, Shield } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-// รายชื่อสังกัดชุดเดียวกับเซิร์ฟเวอร์ (ไฟล์ค่าคงที่ล้วน) จะได้ไม่ต้องแก้สองที่
 import type { Block, ImageKind } from "../../src/server/services/profileOptions";
-import { TEAMS } from "../../src/server/services/teams";
 import type { Me } from "./api";
 import { Badge, Card, cx, Notice, SectionTitle } from "./components";
 import { Banner, Effects, Framed, imageUrl } from "./decor";
+import { teamNames } from "./teamInfo";
 import { RobloxLink } from "./RobloxLink";
 import { Avatar, Rank, RoleChip, StatusBadge, Timeline } from "./shared";
 
@@ -37,13 +36,13 @@ export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
       <>
         <SectionTitle
           icon={Shield}
-          aside={synced && <Badge tone="ok" icon={LockOpen}>ปลดล็อก {TEAMS.filter((t) => unlocked.has(t)).length}/{TEAMS.length}</Badge>}
+          aside={synced && <Badge tone="ok" icon={LockOpen}>ปลดล็อก {teamNames().filter((t) => unlocked.has(t)).length}/{teamNames().length}</Badge>}
         >
           สังกัดในแมพ
         </SectionTitle>
         {!synced && <p className="mb-3 text-sm text-mute">เชื่อมบัญชีและตรวจสถานะจากแมพเพื่อดูสังกัดที่ปลดล็อก</p>}
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {TEAMS.map((team) => {
+          {teamNames().map((team) => {
             const open = unlocked.has(team);
             const Icon = open ? LockOpen : Lock;
             return (

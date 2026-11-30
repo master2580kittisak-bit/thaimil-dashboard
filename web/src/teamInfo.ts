@@ -13,3 +13,13 @@ export const TEAM_INFO: Record<string, { en: string; color: string; desc: string
   กรมพระตำรวจราชองครักษ์: { en: "ROYAL GUARD POLICE", color: "#b83344", desc: "หน่วยตำรวจพิธีการและงานรักษาความปลอดภัย" },
   สำนักพระราชวัง: { en: "ROYAL PALACE OFFICE", color: "#f0b91e", desc: "เจ้าหน้าที่ฝ่ายพิธีการและงานในพระราชฐาน" },
 };
+
+const BASE = Object.keys(TEAM_INFO);
+let names = BASE;
+
+/** หน่วยใหม่ที่อนุมัติแล้ว (มาจาก /api/me) */
+export function setCustomTeams(custom: { name: string; en: string; description: string; color: string }[]) {
+  for (const t of custom) TEAM_INFO[t.name] = { en: t.en || "SPECIAL UNIT", color: t.color, desc: t.description };
+  names = [...BASE, ...custom.map((t) => t.name)];
+}
+export const teamNames = () => names;

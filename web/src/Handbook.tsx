@@ -1,10 +1,9 @@
 import { BookOpen, Compass, Medal, Shield } from "lucide-react";
 import { useEffect, useState } from "react";
-import { TEAMS } from "../../src/server/services/teams";
 import { api, type Me } from "./api";
 import { Button, Card, cx, Notice, SkeletonRows } from "./components";
 import { News } from "./News";
-import { TEAM_INFO } from "./teamInfo";
+import { TEAM_INFO, teamNames } from "./teamInfo";
 
 const STEPS = [
   ["เข้าแมพ", "เริ่มต้นเป็นประชาชน เลือกอุปกรณ์แล้วเข้าสู่เมนูเลือกสังกัด"],
@@ -90,7 +89,7 @@ export function Handbook({ me }: { me: Me }) {
       {tab === "ranks" && <RankTable />}
       {tab === "teams" && (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {TEAMS.map((name) => {
+          {teamNames().map((name) => {
             const info = TEAM_INFO[name];
             return (
               <li key={name}>

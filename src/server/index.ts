@@ -6,6 +6,8 @@ import { discordOAuth } from "./services/auth.js";
 import { robloxApi } from "./services/roblox.js";
 import { createNotifier } from "./services/discordLog.js";
 import { createSyncer } from "./services/teamSync.js";
+import { openCloud } from "./services/openCloud.js";
+import { createUnitWorker } from "./services/units.js";
 import { seed } from "./services/permissions.js";
 
 const config = loadConfig();
@@ -17,7 +19,12 @@ const roblox = robloxApi(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID);
 const syncer = createSyncer(db, roblox);
 const notify = createNotifier(db, config.DISCORD_BOT_TOKEN, config.DISCORD_LOG_CHANNEL_ID);
 
+const cloud = openCloud(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID);
+const processUnits = createUnitWorker(db, cloud);
+
 const app = await buildApp({
+  cloud,
+  processUnits,
   db,
   config,
   discord: discordOAuth(config.DISCORD_CLIENT_ID, config.DISCORD_CLIENT_SECRET, `${config.BASE_URL}/auth/discord/callback`, config.DISCORD_GUILD_ID),
@@ -34,6 +41,7 @@ const worker = setInterval(async () => {
   working = true;
   try {
     await syncer.runDue();
+    await processUnits();
     await notify();
   } catch (err) {
     app.log.error(err);

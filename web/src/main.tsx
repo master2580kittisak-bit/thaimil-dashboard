@@ -10,6 +10,7 @@ import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Activity } from "./Activity";
 import { api, ApiError, type Me } from "./api";
+import { Control } from "./Control";
 import { Customize } from "./Customize";
 import { FeedbackProvider, Skeleton } from "./components";
 import { Handbook } from "./Handbook";
@@ -24,6 +25,8 @@ import { Roles } from "./Roles";
 import { Roster } from "./Roster";
 import { Shell, visiblePages, type Page } from "./Shell";
 import { installClickSounds } from "./sound";
+import { setCustomTeams } from "./teamInfo";
+import { Units } from "./Units";
 
 function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
@@ -33,7 +36,10 @@ function App() {
   const [page, setPage] = useState<Page>("profile");
 
   const load = useCallback(() => {
-    api<Me>("/api/me").then(setMe, (e) => {
+    api<Me>("/api/me").then((data) => {
+      setCustomTeams(data.customTeams);
+      setMe(data);
+    }, (e) => {
       setMe(null);
       if (!(e instanceof ApiError && e.status === 401)) setError(e.message);
     });
@@ -61,6 +67,8 @@ function App() {
       {current === "handbook" && <Handbook me={me} />}
       {current === "roster" && <Roster />}
       {current === "regiments" && <Regiments me={me} />}
+      {current === "units" && <Units me={me} onChanged={load} />}
+      {current === "control" && <Control />}
       {current === "overview" && <Overview />}
       {current === "members" && <Members me={me} onChanged={load} />}
       {current === "roles" && <Roles me={me} onChanged={load} />}

@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { TEAMS } from "../../src/server/services/teams";
+import { teamNames } from "./teamInfo";
 import { api } from "./api";
 import { Badge, Card, cx, Empty, Notice, SectionTitle, Skeleton } from "./components";
 
@@ -126,7 +126,7 @@ export function Overview() {
       <div className="grid gap-x-5 lg:grid-cols-2">
         <section>
           <SectionTitle icon={Shield}>ปลดล็อกแต่ละสังกัด</SectionTitle>
-          <Bars rows={TEAMS.map((t) => [t, teamCount.get(t) ?? 0])} total={c.linked} />
+          <Bars rows={teamNames().map((t) => [t, teamCount.get(t) ?? 0])} total={c.linked} />
           <p className="mt-2 text-xs text-mute">เทียบกับสมาชิกที่เชื่อม Roblox จากข้อมูลล่าสุดที่เว็บทราบ</p>
         </section>
         <section>

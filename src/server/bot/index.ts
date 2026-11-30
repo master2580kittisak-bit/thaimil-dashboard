@@ -9,7 +9,7 @@ import {
 } from "discord.js";
 import type { Db } from "../db/index.js";
 import type { TeamSyncer } from "../services/teamSync.js";
-import { TEAMS } from "../services/teams.js";
+import { teamNames } from "../services/teamRegistry.js";
 import { handleCommand, type BotRequest } from "./commands.js";
 
 const member = (required: boolean) => ({
@@ -23,7 +23,7 @@ const team = {
   name: "สังกัด",
   description: "สังกัดในแมพ",
   required: true,
-  choices: TEAMS.map((name) => ({ name, value: name })),
+  autocomplete: true as const,
 };
 const contexts = [InteractionContextType.Guild]; // ใช้ใน DM ไม่ได้
 
@@ -57,6 +57,12 @@ export async function startBot({ token, guildId, db, syncer, notify }: BotOption
   });
 
   client.on(Events.InteractionCreate, async (interaction) => {
+    if (interaction.isAutocomplete()) {
+      const typed = interaction.options.getFocused().toLowerCase();
+      const names = (await teamNames(db).catch(() => [])).filter((n) => n.toLowerCase().includes(typed)).slice(0, 25);
+      await interaction.respond(names.map((name) => ({ name, value: name }))).catch(() => {});
+      return;
+    }
     if (!interaction.isChatInputCommand()) return;
     try {
       // เห็นคำตอบเฉพาะคนสั่ง และต้องตอบรับภายใน 3 วินาที

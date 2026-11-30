@@ -3,7 +3,7 @@ import { can, loadAccess, outranks } from "./access.js";
 import { audit, type Source } from "./audit.js";
 import { ActionError } from "./errors.js";
 import type { RobloxApi } from "./roblox.js";
-import { TEAMS } from "./teams.js";
+import { assertTeam } from "./teamRegistry.js";
 
 /**
  * หลังเขียนสำเร็จจะตรวจซ้ำตามช่วงนี้ (วินาที): เซิร์ฟเวอร์เกมเซฟข้อมูลจาก session ทับได้
@@ -21,8 +21,8 @@ export function requestTeam(
   unlocked: boolean,
   source: Source = "web",
 ): Promise<{ robloxId: string }> {
-  if (!(TEAMS as readonly string[]).includes(team)) throw new ActionError(400, "ไม่มีสังกัดนี้");
   return db.tx(async (q) => {
+    await assertTeam(q, team);
     const actor = await loadAccess(q, actorId);
     const target = await loadAccess(q, targetId);
     if (!target) throw new ActionError(404, "ไม่พบสมาชิก");

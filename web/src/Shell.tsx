@@ -1,6 +1,8 @@
 import {
   Activity as ActivityIcon,
   BookOpen,
+  FilePlus2,
+  Gamepad2,
   Flag,
   Palette,
   Contact,
@@ -22,9 +24,9 @@ import { Button, cx, Drawer, useFeedback } from "./components";
 import { Avatar } from "./shared";
 import { play, setSoundEnabled, soundEnabled } from "./sound";
 
-export type Page = "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+export type Page = "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
 
-interface PageInfo { id: Page; label: string; icon: LucideIcon; group: "ทั่วไป" | "หลังบ้าน"; needs: string[]; activeOnly?: boolean }
+interface PageInfo { id: Page; label: string; icon: LucideIcon; group: "ทั่วไป" | "หลังบ้าน"; needs: string[]; activeOnly?: boolean; ownerOnly?: boolean }
 
 const PAGES: PageInfo[] = [
   { id: "profile", label: "โปรไฟล์", icon: UserRound, group: "ทั่วไป", needs: [] },
@@ -33,6 +35,8 @@ const PAGES: PageInfo[] = [
   { id: "handbook", label: "ศูนย์ข้อมูล", icon: BookOpen, group: "ทั่วไป", needs: ["page.profile"] },
   { id: "roster", label: "ทำเนียบกำลังพล", icon: Contact, group: "ทั่วไป", needs: ["page.roster"] },
   { id: "regiments", label: "ศูนย์บัญชาการกรม", icon: Flag, group: "ทั่วไป", needs: ["page.roster"] },
+  { id: "units", label: "ตั้งหน่วยใหม่", icon: FilePlus2, group: "ทั่วไป", needs: ["page.roster"] },
+  { id: "control", label: "ควบคุมเกม", icon: Gamepad2, group: "หลังบ้าน", needs: [], ownerOnly: true },
   { id: "overview", label: "ภาพรวม", icon: LayoutDashboard, group: "หลังบ้าน", needs: ["page.admin"] },
   { id: "members", label: "สมาชิก", icon: Users, group: "หลังบ้าน", needs: ["page.members", "member.view"] },
   { id: "activity", label: "ความเคลื่อนไหว", icon: ActivityIcon, group: "หลังบ้าน", needs: ["page.members", "member.view", "member.activity"] },
@@ -41,7 +45,7 @@ const PAGES: PageInfo[] = [
 ];
 
 /** ซ่อนเมนูตามสิทธิ์ การตรวจจริงอยู่ที่เซิร์ฟเวอร์ */
-export const visiblePages = (me: Me) => PAGES.filter((p) => (!p.activeOnly || me.user.status === "active") && p.needs.every((n) => me.permissions.includes(n)));
+export const visiblePages = (me: Me) => PAGES.filter((p) => (!p.activeOnly || me.user.status === "active") && (!p.ownerOnly || me.isOwner) && p.needs.every((n) => me.permissions.includes(n)));
 
 function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p: Page) => void }) {
   const { toast } = useFeedback();

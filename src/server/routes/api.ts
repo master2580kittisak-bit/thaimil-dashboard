@@ -9,7 +9,11 @@ import { ALL_PERMISSIONS, PERMISSIONS, type Permission } from "../services/permi
 import { CATEGORIES, deleteAnnouncement, listAnnouncements, listRoster, saveAnnouncement } from "../services/community.js";
 import { createRole, deleteRole, updateRole } from "../services/roles.js";
 import { requestTeam, type TeamSyncer } from "../services/teamSync.js";
-import { TEAMS } from "../services/teams.js";
+import { assertTeam, customTeams, teamNames } from "../services/teamRegistry.js";
+import { createGameControl } from "../services/gameControl.js";
+import type { OpenCloud } from "../services/openCloud.js";
+import { createUnitWorker } from "../services/units.js";
+import { unitAndGameRoutes } from "./units.js";
 import { SESSION_COOKIE } from "./auth.js";
 import { logActivity, touch } from "../services/activity.js";
 import { ownProfile } from "../services/profile.js";
@@ -17,13 +21,15 @@ import { profileRoutes } from "./profile.js";
 import { regimentRoutes } from "./regiments.js";
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
+// ตรวจกับรายชื่อจริงอีกชั้นด้วย assertTeam
+const teamName = z.string().min(1).max(60);
 const announcementBody = z.object({
   title: z.string().trim().min(1).max(120),
   body: z.string().trim().min(1).max(4000),
   category: z.enum(CATEGORIES),
   pinned: z.boolean(),
   eventAt: z.iso.datetime().nullable().default(null),
-  team: z.enum(TEAMS).nullable().default(null),
+  team: teamName.nullable().default(null),
 });
 const roleBody = z.object({
   name: z.string().trim().min(1).max(40),
@@ -32,7 +38,7 @@ const roleBody = z.object({
   permissions: z.array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]])).max(ALL_PERMISSIONS.length),
 });
 
-export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer }) {
+export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud }) {
   const { db, config, roblox, syncer, notify } = deps;
   async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
     const token = req.cookies[SESSION_COOKIE];
@@ -51,10 +57,16 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
 
   profileRoutes(app, deps, authed);
   regimentRoutes(app, deps, authed);
+  unitAndGameRoutes(app, db, authed, deps.processUnits ?? createUnitWorker(db, deps.cloud), deps.game ?? createGameControl(db, deps.cloud, roblox));
+
+  async function checkTeam<T extends string | null | undefined>(team: T): Promise<T> {
+    if (team) await assertTeam(db, team);
+    return team;
+  }
 
   app.get("/api/teams", async (req) => {
     await authed(req, "page.members");
-    return { teams: TEAMS };
+    return { teams: await teamNames(db) };
   });
 
   app.post<{ Params: { userId: string } }>(
@@ -62,7 +74,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
     { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
     async (req) => {
       const actor = await authed(req);
-      const body = z.object({ team: z.enum(TEAMS), unlocked: z.boolean() }).parse(req.body);
+      const body = z.object({ team: teamName, unlocked: z.boolean() }).parse(req.body);
       const { robloxId } = await requestTeam(db, actor.userId, id.parse(req.params.userId), body.team, body.unlocked);
       await syncer.run(robloxId, body.team);
       const [job] = await db.query(
@@ -112,6 +124,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
       pendingLink: account ? null : (pendingLink ?? null),
       history,
       profile: await ownProfile(db, access.userId),
+      customTeams: await customTeams(db),
     };
   });
 
@@ -191,14 +204,15 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
 
   app.post<{ Params: { userId: string } }>("/api/members/:userId/roles", async (req) => {
     const actor = await authed(req);
-    const body = z.object({ roleId: id, team: z.enum(TEAMS).optional() }).parse(req.body);
+    const body = z.object({ roleId: id, team: teamName.optional() }).parse(req.body);
+    await checkTeam(body.team);
     await assignRole(db, actor.userId, id.parse(req.params.userId), body.roleId, "web", body.team);
     return { ok: true };
   });
 
   app.delete<{ Params: { userId: string; roleId: string } }>("/api/members/:userId/roles/:roleId", async (req) => {
     const actor = await authed(req);
-    const { team } = z.object({ team: z.enum(TEAMS).optional() }).parse(req.query);
+    const { team } = z.object({ team: teamName.optional() }).parse(req.query);
     await removeRole(db, actor.userId, id.parse(req.params.userId), id.parse(req.params.roleId), "web", team);
     return { ok: true };
   });
@@ -272,7 +286,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
   // ---------- ประกาศ / ศูนย์ข้อมูล / ทำเนียบ ----------
   // อ่านได้ทุกคนที่ล็อกอินและไม่ถูกระงับ (รวมคนรอเปิดใช้งาน เพื่อให้ทหารใหม่อ่านคู่มือได้)
   app.get<{ Querystring: { team?: string } }>("/api/announcements", async (req) => {
-    const team = z.enum(TEAMS).optional().parse(req.query.team);
+    const team = await checkTeam(teamName.optional().parse(req.query.team));
     // ประกาศประจำกรมเปิดให้เฉพาะคนที่ดูทำเนียบได้ (สมาชิกที่เปิดใช้งานแล้ว)
     await authed(req, team ? "page.roster" : "page.profile");
     return { announcements: await listAnnouncements(db, team ?? null) };
@@ -280,12 +294,16 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
 
   app.post("/api/announcements", async (req) => {
     const actor = await authed(req);
-    return { ok: true, id: await saveAnnouncement(db, actor.userId, null, announcementBody.parse(req.body)) };
+    const body = announcementBody.parse(req.body);
+    await checkTeam(body.team);
+    return { ok: true, id: await saveAnnouncement(db, actor.userId, null, body) };
   });
 
   app.put<{ Params: { id: string } }>("/api/announcements/:id", async (req) => {
     const actor = await authed(req);
-    await saveAnnouncement(db, actor.userId, id.parse(req.params.id), announcementBody.parse(req.body));
+    const body = announcementBody.parse(req.body);
+    await checkTeam(body.team);
+    await saveAnnouncement(db, actor.userId, id.parse(req.params.id), body);
     return { ok: true };
   });
 

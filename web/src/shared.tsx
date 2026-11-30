@@ -99,6 +99,15 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "roblox.sync": ["ตรวจสถานะจากแมพ", RefreshCw, "text-olive"],
   "regiment.assign": ["กำหนดสังกัดหลัก", Shield, "text-olive"],
   "regiment.emblem": ["เปลี่ยนตรากรม", ImageIcon, "text-olive"],
+  "unit.request": ["ขอตั้งหน่วยใหม่", ShieldPlus, "text-gold"],
+  "unit.cancel": ["ยกเลิกคำขอตั้งหน่วย", Shield, "text-mute"],
+  "unit.approve": ["อนุมัติหน่วยใหม่", ShieldPlus, "text-emerald-tac"],
+  "unit.reject": ["ปฏิเสธคำขอตั้งหน่วย", Shield, "text-danger"],
+  "unit.remove": ["ยุบหน่วย", Shield, "text-danger"],
+  "unit.emblem": ["เปลี่ยนตราหน่วยในเกม", ImageIcon, "text-olive"],
+  "game.command": ["คำสั่งเกมจากเว็บ", Bot, "text-gold"],
+  "game.ban": ["แบนผู้เล่น", Ban, "text-danger"],
+  "game.unban": ["ปลดแบนผู้เล่น", UserCheck, "text-emerald-tac"],
   "owner.bootstrap": ["ตั้งเจ้าของเว็บคนแรก", Crown, "text-gold"],
   "roblox.link": ["เชื่อมบัญชี Roblox", Link2, "text-emerald-tac"],
   "roblox.unlink": ["ยกเลิกการเชื่อม Roblox", Unlink, "text-danger"],
@@ -122,7 +131,7 @@ export const describe = (l: Log) =>
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
     : l.action === "rank.change"
       ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason].filter(Boolean).join(" · ")
-      : [l.detail.title, l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
+      : [l.detail.command, l.detail.item, l.detail.result, l.detail.title, l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
 
 export const time = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
 

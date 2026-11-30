@@ -15,6 +15,7 @@ export interface Me {
   pendingLink: { username: string; robloxId: string; code: string; expiresAt: string } | null;
   history: Log[];
   profile: ProfileLook;
+  customTeams: { id: number; name: string; en: string; description: string; color: string }[];
 }
 export interface ProfileLook {
   frame: Frame;

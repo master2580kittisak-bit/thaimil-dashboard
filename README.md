@@ -61,6 +61,21 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
 - ปรับสิทธิ์ทั้งสองตำแหน่งได้ในหน้าบทบาท
 - ตรากรมอัปโหลดบนเว็บ (สิทธิ์ "ตั้งค่าระบบ") เพราะ asset ในแมพเป็นแบบส่วนตัว
 
+## ตั้งหน่วยใหม่
+สมาชิกที่ใช้งานได้ยื่นคำขอ (ค้างได้คนละ 1) ผู้มีสิทธิ์อนุมัติ (อนุมัติของตัวเองไม่ได้) แล้วระบบจะ
+อัปตราขึ้น Roblox (Assets API ในนามเจ้าของ API Key) เขียน `GLOBAL_CUSTOM_TEAMS` และส่ง `CustomTeams`
+สคริปต์ `TeamSelect.CustomTeams` ในแมพกรองข้อความแล้วสร้างทีมให้ (สูงสุด 13 หน่วย)
+
+## ควบคุมเกม (เฉพาะเจ้าของเว็บ)
+คำสั่งแบบ !menu / !g ส่งผ่าน `WEBCMD_<id>` + หัวข้อ `WebCommand` ให้ `Server.WebControl` ในแมพ
+การแบนใช้ Open Cloud User Restrictions โดยตรง
+
+## สิทธิ์ API Key ทั้งหมด
+- universe-datastores: Read, Create, Update
+- messaging-service: Publish
+- assets: Read, Write
+- universe.user-restriction: Read, Write
+
 ## การซิงก์สังกัด
 กดจากเว็บ -> เขียน `PlayerData.UnlockedTeams` -> ส่ง `TeamUnlock` -> ตรวจซ้ำที่ 1 นาที, 10 นาที, 1 ชม., 6 ชม., 24 ชม.
 ระหว่าง 24 ชม. นั้นค่าจากเว็บเป็นหลัก ถ้าในแมพต่างออกไปจะถูกเขียนกลับ

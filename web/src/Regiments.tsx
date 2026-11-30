@@ -1,11 +1,10 @@
 import { ArrowLeft, Crown, ImagePlus, Lock, LockOpen, Medal, Megaphone, Search, Shield, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { TEAMS } from "../../src/server/services/teams";
 import { api, type Me } from "./api";
 import { Badge, Button, Card, cx, Empty, inputClass, Modal, Notice, SectionTitle, Skeleton, SkeletonRows, useFeedback } from "./components";
 import { News } from "./News";
 import { Rank } from "./shared";
-import { TEAM_INFO } from "./teamInfo";
+import { TEAM_INFO, teamNames } from "./teamInfo";
 
 interface Person { id: number; name: string; avatarUrl: string | null; rank: string | null; rankOrder: number; robloxName: string | null }
 type Leader = Person | null;
@@ -251,7 +250,7 @@ export function Regiments({ me }: { me: Me }) {
 
   if (selected) return <RegimentPage me={me} team={selected} onBack={() => setSelected(null)} />;
 
-  const shown = TEAMS.filter((t) => `${t} ${TEAM_INFO[t]?.en}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const shown = teamNames().filter((t) => `${t} ${TEAM_INFO[t]?.en}`.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <>
       <label className="relative block">

@@ -1,12 +1,11 @@
 import { ChevronRight, Crown, ExternalLink, Gamepad2, GraduationCap, LockOpen, Medal, Search, Shield, Star } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Block } from "../../src/server/services/profileOptions";
-import { TEAMS } from "../../src/server/services/teams";
 import { api, type RosterEntry } from "./api";
 import { Badge, Card, cx, Drawer, Empty, inputClass, Notice, SkeletonRows } from "./components";
 import { Banner, Effects, Framed, imageUrl } from "./decor";
 import { Rank, RoleChip } from "./shared";
-import { TEAM_INFO } from "./teamInfo";
+import { TEAM_INFO, teamNames } from "./teamInfo";
 
 // ลำดับยศ (ranks.sort_order): 14+ นายพล, 11-13 นายพัน
 const GENERAL = 14;
@@ -48,7 +47,7 @@ function Leader({ p, onOpen }: { p: RosterEntry; onOpen: () => void }) {
 /** โปรไฟล์ตามที่เจ้าของตกแต่งไว้ (ประวัติเป็นของส่วนตัว ไม่แสดงให้คนอื่น) */
 function ProfileView({ p }: { p: RosterEntry }) {
   const url = (kind: "banner" | "cover" | "background") => (p.images[kind] ? imageUrl(p.id, kind, p.images[kind]) : undefined);
-  const unlocked = TEAMS.filter((t) => p.unlockedTeams.includes(t));
+  const unlocked = teamNames().filter((t) => p.unlockedTeams.includes(t));
 
   const blocks: Record<Block, ReactNode> = {
     history: null,
@@ -78,7 +77,7 @@ function ProfileView({ p }: { p: RosterEntry }) {
       <section>
         <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold">
           <Shield className="size-4 text-olive" aria-hidden />
-          สังกัดที่ปลดล็อก ({unlocked.length}/{TEAMS.length})
+          สังกัดที่ปลดล็อก ({unlocked.length}/{teamNames().length})
         </h4>
         <ul className="space-y-1.5">
           {unlocked.map((t) => (
@@ -154,7 +153,7 @@ export function Roster() {
         </label>
         <select className={cx(inputClass, "!w-auto")} aria-label="กรองตามสังกัดที่ปลดล็อก" value={team} onChange={(e) => setTeam(e.target.value)}>
           <option value="">ทุกสังกัด</option>
-          {TEAMS.map((t) => (
+          {teamNames().map((t) => (
             <option key={t} value={t}>{t}</option>
           ))}
         </select>

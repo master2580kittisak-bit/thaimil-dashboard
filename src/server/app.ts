@@ -10,6 +10,8 @@ import type { Db } from "./db/index.js";
 import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
 import type { DiscordOAuth } from "./services/auth.js";
+import type { GameControl } from "./services/gameControl.js";
+import { openCloud, type OpenCloud } from "./services/openCloud.js";
 import type { RobloxApi } from "./services/roblox.js";
 import { createSyncer, type TeamSyncer } from "./services/teamSync.js";
 
@@ -20,6 +22,9 @@ export interface Deps {
   roblox: RobloxApi;
   syncer?: TeamSyncer;
   notify?: () => Promise<void>;
+  cloud?: OpenCloud;
+  processUnits?: () => Promise<void>;
+  game?: GameControl;
 }
 
 export async function buildApp(deps: Deps) {
@@ -65,7 +70,11 @@ export async function buildApp(deps: Deps) {
     return { ok: true };
   });
   authRoutes(app, deps);
-  apiRoutes(app, { ...deps, syncer: deps.syncer ?? createSyncer(deps.db, deps.roblox) });
+  apiRoutes(app, {
+    ...deps,
+    syncer: deps.syncer ?? createSyncer(deps.db, deps.roblox),
+    cloud: deps.cloud ?? openCloud(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID),
+  });
 
   const webDir = fileURLToPath(new URL("../../dist/web/", import.meta.url));
   if (existsSync(webDir)) await app.register(fastifyStatic, { root: webDir });
