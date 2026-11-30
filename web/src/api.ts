@@ -1,0 +1,25 @@
+export interface Role { id: number; key: string | null; name: string; level: number; color: string; permissions?: string[] }
+export interface Member { id: number; discordId: string; name: string; avatar: string | null; status: "pending" | "active" | "suspended"; rank: string | null; roles: Role[] }
+export interface Me {
+  user: Omit<Member, "roles"> & { createdAt: string };
+  roles: (Role & { teamScope: string })[];
+  permissions: string[];
+  level: number;
+  isOwner: boolean;
+}
+export interface Log { id: number; source: string; action: string; detail: Record<string, string>; createdAt: string; actor: string | null; target: string | null }
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+export async function api<T = { ok: true }>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { "content-type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.error ?? `ผิดพลาด (${res.status})`);
+  return data as T;
+}

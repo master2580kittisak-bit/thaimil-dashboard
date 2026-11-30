@@ -1,0 +1,30 @@
+:root { color-scheme: dark; --bg:#14170f; --card:#1e2317; --line:#39422b; --text:#ecefe2; --muted:#9aa386; --accent:#8a9a4b; --danger:#c0563b; --warn:#d9a520; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif; }
+header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); }
+nav { display:flex; flex-wrap:wrap; gap:8px; margin-right:auto; }
+main { max-width:900px; margin:0 auto; padding:16px; }
+main.center { min-height:90vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+button, select, input, .button { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 12px; }
+button, select, .button { cursor:pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible, .button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.button { background:var(--accent); color:#12150c; font-weight:700; text-decoration:none; padding:10px 20px; }
+.tab.on { background:var(--accent); color:#12150c; font-weight:700; }
+.danger { border-color:var(--danger); }
+input[type=search] { width:100%; }
+.list { list-style:none; padding:0; display:grid; gap:8px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+.member { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start; }
+.info { flex:1; min-width:180px; overflow-wrap:anywhere; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; }
+.avatar { width:48px; height:48px; border-radius:50%; background:var(--line); display:grid; place-items:center; font-weight:700; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+.chip { display:inline-flex; align-items:center; gap:4px; border:2px solid; border-radius:99px; padding:0 10px; font-size:14px; }
+.x { border:0; background:none; padding:0 2px; }
+.muted { color:var(--muted); font-size:14px; }
+.status { font-size:13px; border-radius:6px; padding:1px 8px; border:1px solid var(--line); }
+.status.pending { color:var(--warn); }
+.status.suspended { color:var(--danger); }
+.status.active { color:#9fc26a; }
+.error { color:#ff9a80; }
+.notice { color:var(--warn); }

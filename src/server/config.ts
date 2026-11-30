@@ -1,0 +1,30 @@
+import { existsSync } from "node:fs";
+import { z } from "zod";
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  PORT: z.coerce.number().int().default(3000),
+  BASE_URL: z.url().transform((u) => u.replace(/\/+$/, "")),
+  DATABASE_URL: z.string().default(""),
+  DISCORD_CLIENT_ID: z.string().min(1),
+  DISCORD_CLIENT_SECRET: z.string().min(1),
+  OWNER_DISCORD_ID: z.string().regex(/^\d{17,20}$/, "ต้องเป็นตัวเลข User ID ของ Discord"),
+});
+
+export type Config = z.infer<typeof schema>;
+
+export function loadConfig(): Config {
+  if (existsSync(".env")) process.loadEnvFile(".env");
+  const parsed = schema.safeParse(process.env);
+  if (!parsed.success) {
+    // แสดงเฉพาะชื่อตัวแปร ไม่พิมพ์ค่า
+    const lines = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`);
+    throw new Error(`ค่าใน .env ไม่ครบหรือไม่ถูกต้อง:\n${lines.join("\n")}`);
+  }
+  const cfg = parsed.data;
+  if (cfg.NODE_ENV === "production") {
+    if (!cfg.DATABASE_URL) throw new Error("production ต้องตั้ง DATABASE_URL");
+    if (!cfg.BASE_URL.startsWith("https://")) throw new Error("production ต้องใช้ BASE_URL แบบ https");
+  }
+  return cfg;
+}
