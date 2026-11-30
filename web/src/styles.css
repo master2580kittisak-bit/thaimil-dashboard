@@ -1,46 +1,61 @@
-:root { color-scheme: dark; --bg:#14170f; --card:#1e2317; --line:#39422b; --text:#ecefe2; --muted:#9aa386; --accent:#8a9a4b; --danger:#c0563b; --warn:#d9a520; }
-* { box-sizing: border-box; }
-body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif; }
-header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); }
-nav { display:flex; flex-wrap:wrap; gap:8px; margin-right:auto; }
-main { max-width:900px; margin:0 auto; padding:16px; }
-main.center { min-height:90vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
-button, select, input, .button { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 12px; }
-button, select, .button { cursor:pointer; }
-button:focus-visible, select:focus-visible, input:focus-visible, .button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-.button { background:var(--accent); color:#12150c; font-weight:700; text-decoration:none; padding:10px 20px; }
-.tab.on { background:var(--accent); color:#12150c; font-weight:700; }
-.danger { border-color:var(--danger); }
-input[type=search] { width:100%; }
-.list { list-style:none; padding:0; display:grid; gap:8px; }
-.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
-.member { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start; }
-.info { flex:1; min-width:180px; overflow-wrap:anywhere; }
-.actions { display:flex; flex-wrap:wrap; gap:8px; }
-.avatar { width:48px; height:48px; border-radius:50%; background:var(--line); display:grid; place-items:center; font-weight:700; }
-.chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
-.chip { display:inline-flex; align-items:center; gap:4px; border:2px solid; border-radius:99px; padding:0 10px; font-size:14px; }
-.x { border:0; background:none; padding:0 2px; }
-.muted { color:var(--muted); font-size:14px; }
-.status { font-size:13px; border-radius:6px; padding:1px 8px; border:1px solid var(--line); }
-.status.pending { color:var(--warn); }
-.status.suspended { color:var(--danger); }
-.status.active { color:#9fc26a; }
-.error { color:#ff9a80; }
-.notice { color:var(--warn); }
-input[type=text] { flex:1; min-width:180px; }
-.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-.code { display:block; font:700 18px/1.8 ui-monospace, Consolas, monospace; background:var(--bg); border:1px dashed var(--accent); border-radius:8px; padding:8px 12px; user-select:all; overflow-wrap:anywhere; }
-a { color:#c5d681; }
-a.button { color:#12150c; }
-details { flex-basis:100%; }
-summary { cursor:pointer; }
-.teams { list-style:none; padding:0; margin:8px 0 0; display:grid; gap:6px; }
-.teams li { display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-top:1px solid var(--line); padding-top:6px; }
-.teams .name { flex:1; min-width:160px; }
-.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; }
-.stat b { display:block; font-size:28px; line-height:1.3; }
-.bar { display:flex; justify-content:space-between; gap:8px; }
-.field { display:grid; gap:4px; margin-bottom:10px; }
-.checks { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:4px; margin-bottom:10px; }
-button:disabled { opacity:.5; cursor:default; }
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #0a0e0d;
+  --color-panel: #121816;
+  --color-raised: #18201d;
+  --color-ink: #e8efe9;
+  --color-mute: #8d9c94;
+  --color-olive: #7fae63;
+  --color-emerald-tac: #34d399;
+  --color-gold: #d4af37;
+  --color-danger: #f0705a;
+  --font-sans: "IBM Plex Sans Thai", "Leelawadee UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --shadow-glow: 0 0 0 1px rgb(255 255 255 / 0.02), 0 12px 40px -18px rgb(52 211 153 / 0.22);
+  --animate-rise: rise 0.28s ease-out both;
+  --animate-slide: slide 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-sweep: sweep 9s linear infinite;
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes slide { from { transform: translateX(var(--slide-from, 100%)); } }
+  @keyframes sweep { to { transform: rotate(360deg); } }
+}
+
+:root { color-scheme: dark; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgb(52 211 153 / 0.09), transparent 60%),
+    radial-gradient(700px 500px at -10% 110%, rgb(212 175 55 / 0.06), transparent 60%),
+    var(--color-obsidian);
+  background-attachment: fixed;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+}
+button:not(:disabled), summary, select, label[for] { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--color-emerald-tac); outline-offset: 2px; }
+option { background: var(--color-panel); color: var(--color-ink); }
+
+/* <dialog> ใช้ทำ Modal และ Drawer: ได้กับดักโฟกัสและปุ่ม Esc จากเบราว์เซอร์ */
+@layer base {
+  dialog { color: var(--color-ink); border: 0; padding: 0; background: transparent; max-width: none; max-height: none; }
+  dialog::backdrop { background: rgb(3 6 5 / 0.72); backdrop-filter: blur(3px); }
+}
+
+.radar {
+  background-image:
+    linear-gradient(rgb(127 174 99 / 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(127 174 99 / 0.09) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(circle at center, black 15%, transparent 72%);
+}
+.radar-rings {
+  background: repeating-radial-gradient(circle, transparent 0 88px, rgb(52 211 153 / 0.13) 89px 90px);
+  mask-image: radial-gradient(circle, black 20%, transparent 70%);
+}
+.radar-beam { background: conic-gradient(from 0deg, rgb(52 211 153 / 0.2), transparent 70deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,122 @@
+/** ชิ้นส่วนเฉพาะของระบบ: รูปโปรไฟล์ สถานะ ป้ายบทบาท ไทม์ไลน์ */
+import {
+  Ban,
+  CircleCheck,
+  Crown,
+  Hourglass,
+  Link2,
+  Lock,
+  LockOpen,
+  Medal,
+  RefreshCw,
+  Shield,
+  ShieldPlus,
+  TriangleAlert,
+  Unlink,
+  UserCheck,
+  UserPlus,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import type { Log, Member, Role } from "./api";
+import { Badge, cx, Empty, type Tone } from "./components";
+
+export const STATUS = { pending: "รอเปิดใช้งาน", active: "ใช้งานได้", suspended: "ถูกระงับ" } as const;
+const STATUS_STYLE: Record<Member["status"], [Tone, LucideIcon]> = {
+  pending: ["warn", Hourglass],
+  active: ["ok", CircleCheck],
+  suspended: ["danger", Ban],
+};
+
+export function StatusBadge({ s }: { s: Member["status"] }) {
+  const [tone, icon] = STATUS_STYLE[s];
+  return <Badge tone={tone} icon={icon}>{STATUS[s]}</Badge>;
+}
+
+export function Avatar({ m, className = "size-10" }: { m: Pick<Member, "discordId" | "avatar" | "name">; className?: string }) {
+  const base = cx("shrink-0 rounded-full ring-1 ring-white/15", className);
+  return m.avatar ? (
+    <img className={base} src={`https://cdn.discordapp.com/avatars/${m.discordId}/${m.avatar}.png?size=128`} alt="" />
+  ) : (
+    <span className={cx(base, "grid place-items-center bg-gradient-to-br from-olive/40 to-raised font-semibold")}>
+      {m.name.slice(0, 1)}
+    </span>
+  );
+}
+
+export const Rank = ({ name }: { name: string | null }) => (
+  <span className="inline-flex items-center gap-1 text-sm font-medium text-gold">
+    <Medal className="size-4" aria-hidden />
+    {name ?? "ไม่มียศ"}
+  </span>
+);
+
+export function RoleChip({ role, onRemove }: { role: Role; onRemove?: () => void }) {
+  const Icon = role.key === "owner" ? Crown : Shield;
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
+      style={{ borderColor: `${role.color}80`, background: `${role.color}1f` }}
+    >
+      <Icon className="size-3.5" style={{ color: role.color }} aria-hidden />
+      {role.name}
+      {role.teamScope ? ` (${role.teamScope})` : ""}
+      {onRemove && (
+        <button type="button" className="-mr-1 rounded-full p-0.5 text-mute hover:bg-white/10 hover:text-ink" aria-label={`ถอดบทบาท ${role.name}`} onClick={onRemove}>
+          <X className="size-3" aria-hidden />
+        </button>
+      )}
+    </span>
+  );
+}
+
+// ---------- ประวัติ ----------
+export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
+  "member.register": ["ลงทะเบียน", UserPlus, "text-emerald-tac"],
+  "member.status": ["เปลี่ยนสถานะ", UserCheck, "text-olive"],
+  "role.assign": ["มอบบทบาท", ShieldPlus, "text-gold"],
+  "role.remove": ["ถอดบทบาท", Shield, "text-mute"],
+  "role.create": ["สร้างบทบาท", ShieldPlus, "text-gold"],
+  "role.update": ["แก้ไขบทบาท", Shield, "text-gold"],
+  "role.delete": ["ลบบทบาท", Shield, "text-danger"],
+  "rank.change": ["เปลี่ยนยศ", Medal, "text-gold"],
+  "owner.bootstrap": ["ตั้งเจ้าของเว็บคนแรก", Crown, "text-gold"],
+  "roblox.link": ["เชื่อมบัญชี Roblox", Link2, "text-emerald-tac"],
+  "roblox.unlink": ["ยกเลิกการเชื่อม Roblox", Unlink, "text-danger"],
+  "team.unlock": ["ปลดล็อกสังกัด", LockOpen, "text-emerald-tac"],
+  "team.lock": ["ล็อกสังกัด", Lock, "text-danger"],
+  "team.resync": ["ซิงก์สังกัดซ้ำ (ค่าในแมพไม่ตรง)", RefreshCw, "text-gold"],
+  "team.sync_failed": ["ซิงก์เข้าแมพไม่สำเร็จ", TriangleAlert, "text-danger"],
+};
+
+export const describe = (l: Log) =>
+  l.action === "member.status"
+    ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
+    : l.action === "rank.change"
+      ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason].filter(Boolean).join(" · ")
+      : [l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
+
+export const time = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
+
+export function Timeline({ logs }: { logs: Log[] }) {
+  if (!logs.length) return <Empty>ยังไม่มีประวัติ</Empty>;
+  return (
+    <ol className="relative ml-4 border-l border-white/10">
+      {logs.map((l) => {
+        const [label, Icon, color] = ACTIONS[l.action] ?? [l.action, Shield, "text-mute"];
+        return (
+          <li key={l.id} className="relative pb-5 pl-7 last:pb-0">
+            <span className="absolute -left-4 grid size-8 place-items-center rounded-full border border-white/10 bg-raised">
+              <Icon className={cx("size-4", color)} aria-hidden />
+            </span>
+            <div className="text-sm font-medium">{label}</div>
+            {describe(l) && <div className="break-words text-sm text-mute">{describe(l)}</div>}
+            <div className="mt-0.5 font-mono text-xs text-mute/80">
+              {time(l.createdAt)} · {l.actor ?? "ระบบ"} · {l.source}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

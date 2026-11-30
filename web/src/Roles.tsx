@@ -1,15 +1,19 @@
+import { Crown, Pencil, Plus, Save, Search, Shield, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, type Me, type Role } from "./api";
-import { Chip } from "./ui";
+import { Badge, Button, Card, cx, Empty, inputClass, Modal, Notice, SkeletonRows, Switch, useFeedback } from "./components";
 
 interface Permission { key: string; label: string; category: string }
 interface Draft { id: number | null; key: string | null; name: string; level: number; color: string; permissions: string[] }
 
 export function Roles({ me, onChanged }: { me: Me; onChanged: () => void }) {
-  const [roles, setRoles] = useState<Role[]>([]);
+  const [roles, setRoles] = useState<Role[] | null>(null);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { toast, confirm } = useFeedback();
 
   const load = useCallback(async () => {
     const [r, p] = await Promise.all([
@@ -28,103 +32,137 @@ export function Roles({ me, onChanged }: { me: Me; onChanged: () => void }) {
   const held = (p: string) => me.isOwner || me.permissions.includes(p);
   const label = (key: string) => permissions.find((p) => p.key === key)?.label ?? key;
 
-  async function act(action: () => Promise<unknown>) {
-    setError("");
+  async function act(done: string, action: () => Promise<unknown>) {
+    setBusy(true);
     try {
       await action();
+      toast(done);
       setDraft(null);
       await load();
       onChanged();
     } catch (e) {
-      setError((e as Error).message);
+      toast((e as Error).message, "error");
     }
+    setBusy(false);
   }
 
   function save(e: FormEvent) {
     e.preventDefault();
     if (!draft) return;
     const { id, key: _key, ...body } = draft;
-    act(() => api(id === null ? "/api/roles" : `/api/roles/${id}`, id === null ? "POST" : "PUT", body));
+    act("บันทึกบทบาทแล้ว", () => api(id === null ? "/api/roles" : `/api/roles/${id}`, id === null ? "POST" : "PUT", body));
   }
 
+  async function remove(r: Role) {
+    const ok = await confirm({ title: "ลบบทบาท", body: `ลบบทบาท "${r.name}"? สมาชิกที่มีบทบาทนี้จะถูกถอดออก`, danger: true, confirmLabel: "ลบ" });
+    if (ok !== null) act("ลบบทบาทแล้ว", () => api(`/api/roles/${r.id}`, "DELETE"));
+  }
+
+  const shown = roles?.filter((r) => r.name.toLowerCase().includes(search.trim().toLowerCase()));
+
   return (
-    <section>
-      <h2>บทบาทและสิทธิ์</h2>
-      <button onClick={() => setDraft({ id: null, key: null, name: "", level: 100, color: "#7f9cc0", permissions: ["page.profile"] })}>
-        + สร้างบทบาทใหม่
-      </button>
-      {error && <p className="error" role="alert">{error}</p>}
+    <>
+      <div className="flex flex-wrap gap-2">
+        <label className="relative min-w-52 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-mute" aria-hidden />
+          <input type="search" className={cx(inputClass, "pl-9")} aria-label="ค้นหาบทบาท" placeholder="ค้นหาบทบาท" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <Button
+          variant="primary"
+          icon={Plus}
+          onClick={() => setDraft({ id: null, key: null, name: "", level: 100, color: "#7f9cc0", permissions: ["page.profile"] })}
+        >
+          สร้างบทบาทใหม่
+        </Button>
+      </div>
+      {error && <Notice tone="danger">{error}</Notice>}
+
+      <div className="mt-4">
+        {!shown ? (
+          !error && <SkeletonRows rows={3} />
+        ) : !shown.length ? (
+          <Empty>ไม่พบบทบาท</Empty>
+        ) : (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {shown.map((r) => {
+              const Icon = r.key === "owner" ? Crown : Shield;
+              return (
+                <li key={r.id}>
+                  <Card className="flex h-full flex-col p-4">
+                    <div className="flex items-center gap-3">
+                      <span className="grid size-10 place-items-center rounded-xl border" style={{ borderColor: `${r.color}66`, background: `${r.color}1f` }}>
+                        <Icon className="size-5" style={{ color: r.color }} aria-hidden />
+                      </span>
+                      <div className="mr-auto min-w-0">
+                        <div className="truncate font-semibold">{r.name}</div>
+                        <div className="font-mono text-xs text-mute">ลำดับ {r.level}</div>
+                      </div>
+                      {editable(r) && (
+                        <Button
+                          variant="ghost"
+                          icon={Pencil}
+                          aria-label={`แก้ไข ${r.name}`}
+                          onClick={() => setDraft({ id: r.id, key: r.key, name: r.name, level: r.level, color: r.color, permissions: r.permissions ?? [] })}
+                        />
+                      )}
+                      {editable(r) && !r.key && <Button variant="ghost" icon={Trash2} aria-label={`ลบ ${r.name}`} className="hover:!text-danger" onClick={() => remove(r)} />}
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {r.permissions?.length ? r.permissions.map((p) => <Badge key={p}>{label(p)}</Badge>) : <span className="text-xs text-mute">ยังไม่มีสิทธิ์</span>}
+                    </div>
+                  </Card>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
       {draft && (
-        <form className="card" onSubmit={save}>
-          <h3>{draft.id === null ? "บทบาทใหม่" : `แก้ไข: ${draft.name}`}</h3>
-          <label className="field">
-            ชื่อบทบาท
-            <input type="text" required maxLength={40} disabled={!!draft.key} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          </label>
-          <label className="field">
-            ลำดับ (0-999 ยิ่งมากยิ่งสูง จัดการได้เฉพาะคนที่ลำดับต่ำกว่า)
-            <input type="number" required min={0} max={999} disabled={!!draft.key} value={draft.level} onChange={(e) => setDraft({ ...draft, level: Number(e.target.value) })} />
-          </label>
-          <label className="field">
-            สี
-            <input type="color" value={draft.color} onChange={(e) => setDraft({ ...draft, color: e.target.value })} />
-          </label>
-          {["หน้า", "คำสั่ง"].map((category) => (
-            <fieldset key={category}>
-              <legend>{category}</legend>
-              <div className="checks">
-                {permissions.filter((p) => p.category === category).map((p) => (
-                  <label key={p.key}>
-                    <input
-                      type="checkbox"
-                      disabled={!held(p.key)}
-                      checked={draft.permissions.includes(p.key)}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          permissions: e.target.checked ? [...draft.permissions, p.key] : draft.permissions.filter((x) => x !== p.key),
-                        })
-                      }
-                    />{" "}
-                    {p.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
-          <div className="row">
-            <button>บันทึก</button>
-            <button type="button" onClick={() => setDraft(null)}>ยกเลิก</button>
-          </div>
-        </form>
-      )}
-
-      <ul className="list">
-        {roles.map((r) => (
-          <li key={r.id} className="card">
-            <div className="row">
-              <Chip role={r} /> <span className="muted">ลำดับ {r.level}</span>
-              {editable(r) && (
-                <button
-                  onClick={() => setDraft({ id: r.id, key: r.key, name: r.name, level: r.level, color: r.color, permissions: r.permissions ?? [] })}
-                >
-                  แก้ไข
-                </button>
-              )}
-              {editable(r) && !r.key && (
-                <button
-                  className="danger"
-                  onClick={() => confirm(`ลบบทบาท "${r.name}"? สมาชิกที่มีบทบาทนี้จะถูกถอดออก`) && act(() => api(`/api/roles/${r.id}`, "DELETE"))}
-                >
-                  ลบ
-                </button>
-              )}
+        <Modal wide title={draft.id === null ? "บทบาทใหม่" : `แก้ไข: ${draft.name}`} onClose={() => setDraft(null)}>
+          <form className="space-y-4" onSubmit={save}>
+            <div className="grid gap-3 sm:grid-cols-[1fr_7rem_4rem]">
+              <label className="text-sm">
+                ชื่อบทบาท
+                <input className={cx(inputClass, "mt-1")} required maxLength={40} disabled={!!draft.key} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              </label>
+              <label className="text-sm">
+                ลำดับ
+                <input type="number" className={cx(inputClass, "mt-1 font-mono")} required min={0} max={999} disabled={!!draft.key} value={draft.level} onChange={(e) => setDraft({ ...draft, level: Number(e.target.value) })} />
+              </label>
+              <label className="text-sm">
+                สี
+                <input type="color" className="mt-1 block h-9.5 w-full rounded-lg border border-white/10 bg-transparent" value={draft.color} onChange={(e) => setDraft({ ...draft, color: e.target.value })} />
+              </label>
             </div>
-            <div className="muted">{r.permissions?.map(label).join(" · ") || "ยังไม่มีสิทธิ์"}</div>
-          </li>
-        ))}
-      </ul>
-    </section>
+            <p className="text-xs text-mute">ลำดับ 0-999 ยิ่งมากยิ่งสูง จัดการได้เฉพาะคนที่ลำดับต่ำกว่า</p>
+            {["หน้า", "คำสั่ง"].map((category) => (
+              <fieldset key={category}>
+                <legend className="mb-2 text-sm font-semibold">{category}</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {permissions.filter((p) => p.category === category).map((p) => (
+                    <div key={p.key} className={cx("flex items-center gap-3 rounded-lg border border-white/10 px-3 py-2", !held(p.key) && "opacity-50")}>
+                      <span className="flex-1 text-sm">{p.label}</span>
+                      <Switch
+                        label={p.label}
+                        disabled={!held(p.key)}
+                        checked={draft.permissions.includes(p.key)}
+                        onChange={(on) =>
+                          setDraft({ ...draft, permissions: on ? [...draft.permissions, p.key] : draft.permissions.filter((x) => x !== p.key) })
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setDraft(null)}>ยกเลิก</Button>
+              <Button type="submit" variant="primary" icon={Save} loading={busy}>บันทึก</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </>
   );
 }
