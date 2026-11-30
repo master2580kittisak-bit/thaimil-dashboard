@@ -28,3 +28,8 @@ input[type=search] { width:100%; }
 .status.active { color:#9fc26a; }
 .error { color:#ff9a80; }
 .notice { color:var(--warn); }
+input[type=text] { flex:1; min-width:180px; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.code { display:block; font:700 18px/1.8 ui-monospace, Consolas, monospace; background:var(--bg); border:1px dashed var(--accent); border-radius:8px; padding:8px 12px; user-select:all; overflow-wrap:anywhere; }
+a { color:#c5d681; }
+a.button { color:#12150c; }

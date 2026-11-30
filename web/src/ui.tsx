@@ -1,4 +1,4 @@
-import type { Member, Role } from "./api";
+import type { Log, Member, Role } from "./api";
 
 export const STATUS = { pending: "รอเปิดใช้งาน", active: "ใช้งานได้", suspended: "ถูกระงับ" } as const;
 
@@ -17,4 +17,32 @@ export const Chip = ({ role, onRemove }: { role: Role; onRemove?: () => void }) 
     {role.name}
     {onRemove && <button className="x" aria-label={`ถอดบทบาท ${role.name}`} onClick={onRemove}>×</button>}
   </span>
+);
+
+const ACTIONS: Record<string, string> = {
+  "member.register": "ลงทะเบียน",
+  "member.status": "เปลี่ยนสถานะ",
+  "role.assign": "มอบบทบาท",
+  "role.remove": "ถอดบทบาท",
+  "owner.bootstrap": "ตั้งเจ้าของเว็บคนแรก",
+  "roblox.link": "เชื่อมบัญชี Roblox",
+  "roblox.unlink": "ยกเลิกการเชื่อม Roblox",
+};
+
+const describe = (l: Log) =>
+  l.action === "member.status"
+    ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
+    : (l.detail.role ?? l.detail.roblox ?? "");
+
+export const LogList = ({ logs }: { logs: Log[] }) => (
+  <ul className="list">
+    {logs.map((l) => (
+      <li key={l.id} className="card">
+        <strong>{ACTIONS[l.action] ?? l.action}</strong> {describe(l)}
+        <div className="muted">
+          {l.actor ?? "ระบบ"}{l.target ? ` → ${l.target}` : ""} · {l.source} · {new Date(l.createdAt).toLocaleString("th-TH")}
+        </div>
+      </li>
+    ))}
+  </ul>
 );

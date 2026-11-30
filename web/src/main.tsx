@@ -3,12 +3,13 @@ import { createRoot } from "react-dom/client";
 import { api, ApiError, type Me } from "./api";
 import { Logs } from "./Logs";
 import { Members } from "./Members";
-import { Avatar, Chip, Status } from "./ui";
+import { RobloxLink } from "./RobloxLink";
+import { Avatar, Chip, LogList, Status } from "./ui";
 import "./styles.css";
 
 type Page = "profile" | "members" | "logs";
 
-function Profile({ me }: { me: Me }) {
+function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
   const u = me.user;
   return (
     <section>
@@ -22,8 +23,13 @@ function Profile({ me }: { me: Me }) {
           <div className="chips">{me.roles.map((r) => <Chip key={`${r.id}${r.teamScope}`} role={r} />)}</div>
         </div>
       </div>
-      {u.status === "pending" && <p className="notice">บัญชีของคุณรอการเปิดใช้งานจากทีมงาน</p>}
+      {u.status === "pending" && (
+        <p className="notice">บัญชีรอเปิดใช้งาน: เชื่อมบัญชี Roblox และฝึกทหารพื้นฐานในแมพให้จบ หรือรอทีมงานเปิดให้</p>
+      )}
       {u.status === "suspended" && <p className="error">บัญชีของคุณถูกระงับ กรุณาติดต่อทีมงาน</p>}
+      {u.status !== "suspended" && <RobloxLink me={me} onChanged={onChanged} />}
+      <h3>ประวัติของคุณ</h3>
+      <LogList logs={me.history} />
     </section>
   );
 }
@@ -74,7 +80,7 @@ function App() {
         <button onClick={() => api("/auth/logout", "POST").then(() => location.assign("/"))}>ออกจากระบบ</button>
       </header>
       <main>
-        {current === "profile" && <Profile me={me} />}
+        {current === "profile" && <Profile me={me} onChanged={load} />}
         {current === "members" && <Members me={me} onChanged={load} />}
         {current === "logs" && <Logs />}
       </main>

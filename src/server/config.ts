@@ -9,6 +9,9 @@ const schema = z.object({
   DISCORD_CLIENT_ID: z.string().min(1),
   DISCORD_CLIENT_SECRET: z.string().min(1),
   OWNER_DISCORD_ID: z.string().regex(/^\d{17,20}$/, "ต้องเป็นตัวเลข User ID ของ Discord"),
+  // ว่างได้: เว็บยังรันได้ แต่จะตรวจสถานะการฝึกไม่ได้
+  ROBLOX_API_KEY: z.string().trim().default(""),
+  ROBLOX_UNIVERSE_ID: z.string().regex(/^\d+$/).default("10774632477"),
 });
 
 export type Config = z.infer<typeof schema>;

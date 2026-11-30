@@ -3,6 +3,7 @@ import { buildApp } from "../src/server/app.js";
 import type { Config } from "../src/server/config.js";
 import { migrate, openDb, type Db } from "../src/server/db/index.js";
 import { can, loadAccess } from "../src/server/services/access.js";
+import { robloxApi } from "../src/server/services/roblox.js";
 import { seed } from "../src/server/services/permissions.js";
 
 const config: Config = {
@@ -13,6 +14,8 @@ const config: Config = {
   DISCORD_CLIENT_ID: "x",
   DISCORD_CLIENT_SECRET: "x",
   OWNER_DISCORD_ID: "100000000000000001",
+  ROBLOX_API_KEY: "",
+  ROBLOX_UNIVERSE_ID: "1",
 };
 
 let db: Db;
@@ -46,6 +49,7 @@ describe("ล็อกอินและสิทธิ์", () => {
     app = await buildApp({
       db,
       config,
+      roblox: robloxApi("", "1"),
       // Discord ปลอม: code = Discord ID ของคนที่ล็อกอิน
       discord: {
         authorizeUrl: (state) => `https://discord.test/?state=${state}`,

@@ -52,6 +52,9 @@ export function Members({ me, onChanged }: { me: Me; onChanged: () => void }) {
             <div className="info">
               <strong>{m.name}</strong> <Status s={m.status} />
               <div className="muted">{m.rank ?? "ไม่มียศ"} · {m.discordId}</div>
+              <div className="muted">
+                {m.robloxName ? `Roblox: ${m.robloxName} · ${m.trainingDone ? "ฝึกจบแล้ว" : "ยังไม่พบว่าฝึกจบ"}` : "ยังไม่เชื่อม Roblox"}
+              </div>
               <div className="chips">
                 {m.roles.map((r) => (
                   <Chip
@@ -82,6 +85,9 @@ export function Members({ me, onChanged }: { me: Me; onChanged: () => void }) {
                       <option key={r.id} value={r.id}>{r.name}</option>
                     ))}
                   </select>
+                )}
+                {m.robloxName && has("member.suspend") && (
+                  <button onClick={() => run(`ยกเลิกการเชื่อม Roblox (${m.robloxName}) ของ ${m.name}?`, () => api(`/api/members/${m.id}/roblox`, "DELETE"))}>ยกเลิกเชื่อม Roblox</button>
                 )}
                 {m.id !== me.user.id && m.status !== "active" && has("member.activate") && (
                   <button onClick={() => run(`เปิดใช้งาน ${m.name}?`, () => api(`/api/members/${m.id}/status`, "PATCH", { status: "active" }))}>เปิดใช้งาน</button>

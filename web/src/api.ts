@@ -1,11 +1,14 @@
 export interface Role { id: number; key: string | null; name: string; level: number; color: string; permissions?: string[] }
-export interface Member { id: number; discordId: string; name: string; avatar: string | null; status: "pending" | "active" | "suspended"; rank: string | null; roles: Role[] }
+export interface Member { id: number; discordId: string; name: string; avatar: string | null; status: "pending" | "active" | "suspended"; rank: string | null; roles: Role[]; robloxName?: string | null; trainingDone?: boolean | null }
 export interface Me {
   user: Omit<Member, "roles"> & { createdAt: string };
   roles: (Role & { teamScope: string })[];
   permissions: string[];
   level: number;
   isOwner: boolean;
+  roblox: { robloxId: string; username: string; displayName: string; trainingDone: boolean; unlockedTeams: string[]; syncedAt: string | null } | null;
+  pendingLink: { username: string; robloxId: string; code: string; expiresAt: string } | null;
+  history: Log[];
 }
 export interface Log { id: number; source: string; action: string; detail: Record<string, string>; createdAt: string; actor: string | null; target: string | null }
 

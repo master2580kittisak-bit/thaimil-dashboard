@@ -10,11 +10,13 @@ import type { Db } from "./db/index.js";
 import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
 import type { DiscordOAuth } from "./services/auth.js";
+import type { RobloxApi } from "./services/roblox.js";
 
 export interface Deps {
   db: Db;
   config: Config;
   discord: DiscordOAuth;
+  roblox: RobloxApi;
 }
 
 export async function buildApp(deps: Deps) {

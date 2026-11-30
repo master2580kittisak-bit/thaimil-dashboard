@@ -1,14 +1,12 @@
 import type { Db, Queryable } from "../db/index.js";
 import { can, loadAccess, outranks, type Access, type Status } from "./access.js";
 import { audit, type Source } from "./audit.js";
+import { ActionError } from "./errors.js";
 import type { Permission } from "./permissions.js";
 
+export { ActionError };
+
 /** ใช้ร่วมกันทั้งเว็บและบอท (เฟส 5): ตรวจสิทธิ์ + ทำงาน + บันทึก Log ใน transaction เดียว */
-export class ActionError extends Error {
-  constructor(public statusCode: number, message: string) {
-    super(message);
-  }
-}
 
 const deny = (message: string) => new ActionError(403, message);
 
