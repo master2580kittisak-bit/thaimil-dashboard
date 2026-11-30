@@ -91,20 +91,19 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
     npm run typecheck
     npm test
 
-## ขึ้น Railway (ไม่ต้องใช้ GitHub)
-    npx @railway/cli login
-    npx @railway/cli init
-    npx @railway/cli add --database postgres
-    npx @railway/cli up
-
-จากนั้นในหน้าเว็บ Railway ของ service แอป:
-1. Settings > Networking > Generate Domain
-2. Variables:
-   - `NODE_ENV` = `production`
-   - `BASE_URL` = `https://<โดเมนที่ได้>`
-   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
+## ขึ้น Railway
+1. สร้าง repo แบบ **Private** บน GitHub แล้ว `git remote add origin <url>` และ `git push -u origin master`
+2. Railway: New Project > PostgreSQL แล้วเพิ่ม service จาก GitHub repo
+3. service แอป > Settings > Networking > Generate Domain (target port 3000)
+4. Settings > Deploy > Healthcheck Path = `/healthz` และใช้ Replica เดียว (worker กับบอทออกแบบสำหรับตัวเดียว)
+5. Variables:
+   - `NODE_ENV=production`, `PORT=3000`
+   - `BASE_URL=https://<โดเมน>` (ไม่มี / ท้าย)
+   - `DATABASE_URL=${{Postgres.DATABASE_URL}}`
    - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `OWNER_DISCORD_ID`
-   - `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`
    - `DISCORD_BOT_TOKEN`, `DISCORD_LOG_CHANNEL_ID`, `DISCORD_GUILD_ID`
-3. Discord > OAuth2 > Redirects เพิ่ม `https://<โดเมน>/auth/discord/callback`
-4. Deploy ใหม่ (`npx @railway/cli up`)
+   - `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`
+6. Discord Developer Portal > OAuth2 > Redirects เพิ่ม `https://<โดเมน>/auth/discord/callback`
+
+Build/start ใช้ค่าเริ่มต้นจาก package.json (`npm run build`, `npm start`)
+ทดสอบบน Linux และ PostgreSQL จริงอัตโนมัติด้วย `.github/workflows/test.yml` ทุกครั้งที่ push

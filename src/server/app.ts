@@ -40,7 +40,12 @@ export async function buildApp(deps: Deps) {
   });
 
   await app.register(cookie);
-  await app.register(rateLimit, { max: 300, timeWindow: "1 minute" });
+  await app.register(rateLimit, {
+    max: 300,
+    timeWindow: "1 minute",
+    // บน Railway IP จริงของผู้ใช้อยู่ใน X-Real-IP (ตัว proxy ของ Railway เป็นคนใส่)
+    keyGenerator: (req) => (config.NODE_ENV === "production" && String(req.headers["x-real-ip"] ?? "")) || req.ip,
+  });
 
   const origin = new URL(config.BASE_URL).origin;
   app.addHook("onRequest", async (req, reply) => {
@@ -51,6 +56,7 @@ export async function buildApp(deps: Deps) {
       "content-security-policy":
         "default-src 'self'; img-src 'self' https://cdn.discordapp.com data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
     });
+    if (config.NODE_ENV === "production") reply.header("strict-transport-security", "max-age=31536000");
     if (req.url.startsWith("/api/") || req.url.startsWith("/auth/")) reply.header("cache-control", "no-store");
     // กัน CSRF: คำสั่งที่แก้ข้อมูลต้องมาจากหน้าเว็บของเราเท่านั้น
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin !== origin) {
