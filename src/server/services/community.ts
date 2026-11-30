@@ -72,9 +72,12 @@ export function deleteAnnouncement(db: Db, actorId: number, id: number) {
 export function listRoster(db: Db) {
   return db.query(
     `SELECT u.id, u.discord_name AS name,
-            CASE WHEN u.avatar IS NULL THEN NULL
+            CASE WHEN u.avatar IS NULL OR u.avatar_hidden THEN NULL
                  ELSE 'https://cdn.discordapp.com/avatars/' || u.discord_id || '/' || u.avatar || '.png?size=128' END AS "avatarUrl",
             r.name AS rank, COALESCE(r.sort_order, 0) AS "rankOrder",
+            COALESCE(ps.frame,'none') AS frame, COALESCE(ps.effect,'none') AS effect,
+            COALESCE(ps.layout, '["cover","roblox","teams","history"]') AS layout,
+            COALESCE((SELECT json_object_agg(kind, floor(extract(epoch FROM updated_at)*1000)) FROM profile_images WHERE user_id=u.id), '{}') AS images,
             rb.username AS "robloxName", rb.roblox_id AS "robloxId", rb.training_done AS "trainingDone",
             COALESCE(rb.unlocked_teams, '[]') AS "unlockedTeams",
             COALESCE((SELECT json_agg(json_build_object('id',ro.id,'key',ro.key,'name',ro.name,'level',ro.level,'color',ro.color,'teamScope',ur.team_scope)
@@ -84,6 +87,7 @@ export function listRoster(db: Db) {
        FROM users u
        LEFT JOIN ranks r ON r.id=u.rank_id
        LEFT JOIN roblox_accounts rb ON rb.user_id=u.id
+       LEFT JOIN profile_settings ps ON ps.user_id=u.id
       WHERE u.status='active'
       ORDER BY "rankOrder" DESC,
                (SELECT COALESCE(max(ro.level), 0) FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id WHERE ur.user_id=u.id) DESC,

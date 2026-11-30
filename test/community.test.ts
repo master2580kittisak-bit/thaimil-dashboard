@@ -93,7 +93,7 @@ describe("ประกาศและทำเนียบ", () => {
     const roster = res.json().roster;
     expect(roster.map((p: any) => [p.id, p.rank])).toEqual([[member.id, "พลเอก"], [owner.id, "พลทหาร"]]);
     expect(Object.keys(roster[0]).sort()).toEqual(
-      ["avatarUrl", "id", "name", "rank", "rankOrder", "robloxId", "robloxName", "roles", "trainingDone", "unlockedTeams"],
+      ["avatarUrl", "effect", "frame", "id", "images", "layout", "name", "rank", "rankOrder", "robloxId", "robloxName", "roles", "trainingDone", "unlockedTeams"],
     );
     expect(roster[1].avatarUrl).toContain("/100000000000000001/abc.png");
   });

@@ -8,7 +8,9 @@ import "./styles.css";
 
 import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Activity } from "./Activity";
 import { api, ApiError, type Me } from "./api";
+import { Customize } from "./Customize";
 import { FeedbackProvider, Skeleton } from "./components";
 import { Handbook } from "./Handbook";
 import { Login } from "./Login";
@@ -52,6 +54,8 @@ function App() {
   return (
     <Shell me={me} page={current} onNavigate={setPage}>
       {current === "profile" && <Profile me={me} onChanged={load} />}
+      {current === "customize" && <Customize me={me} onChanged={load} />}
+      {current === "activity" && <Activity />}
       {current === "news" && <News me={me} categories={["news", "event"]} />}
       {current === "handbook" && <Handbook me={me} />}
       {current === "roster" && <Roster />}

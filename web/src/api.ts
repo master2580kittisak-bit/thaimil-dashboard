@@ -1,5 +1,7 @@
+import type { Block, Effect, Frame, ImageKind } from "../../src/server/services/profileOptions";
+
 export interface Role { id: number; key: string | null; name: string; level: number; color: string; permissions?: string[]; teamScope?: string }
-export interface Member { id: number; discordId: string; name: string; avatar: string | null; status: "pending" | "active" | "suspended"; rank: string | null; rankId?: number | null; inGuild?: boolean | null; roles: Role[]; robloxName?: string | null; trainingDone?: boolean | null; unlockedTeams?: string[]; teamJobs?: { team: string; unlocked: boolean; status: "pending" | "synced" | "failed"; error: string | null }[] }
+export interface Member { id: number; discordId: string; name: string; avatar: string | null; status: "pending" | "active" | "suspended"; rank: string | null; rankId?: number | null; inGuild?: boolean | null; avatarHidden?: boolean; images?: ProfileLook["images"]; roles: Role[]; robloxName?: string | null; trainingDone?: boolean | null; unlockedTeams?: string[]; teamJobs?: { team: string; unlocked: boolean; status: "pending" | "synced" | "failed"; error: string | null }[] }
 export interface Me {
   user: Omit<Member, "roles"> & { createdAt: string };
   roles: (Role & { teamScope: string })[];
@@ -12,8 +14,15 @@ export interface Me {
   roblox: { robloxId: string; username: string; displayName: string; trainingDone: boolean; unlockedTeams: string[]; syncedAt: string | null } | null;
   pendingLink: { username: string; robloxId: string; code: string; expiresAt: string } | null;
   history: Log[];
+  profile: ProfileLook;
 }
-export interface Log { id: number; source: string; action: string; detail: Record<string, string>; createdAt: string; actor: string | null; target: string | null }
+export interface ProfileLook {
+  frame: Frame;
+  effect: Effect;
+  layout: Block[];
+  images: Partial<Record<ImageKind, number>>;
+}
+export interface Log { id: number | string; source: string; action: string; detail: Record<string, string>; createdAt: string; actor: string | null; target: string | null }
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -41,7 +50,7 @@ export interface Announcement {
   updatedAt: string;
   author: string | null;
 }
-export interface RosterEntry {
+export interface RosterEntry extends ProfileLook {
   id: number;
   name: string;
   avatarUrl: string | null;

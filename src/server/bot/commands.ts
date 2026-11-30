@@ -1,5 +1,6 @@
 import type { Db } from "../db/index.js";
 import { can, loadAccess, type Access } from "../services/access.js";
+import { logActivity } from "../services/activity.js";
 import { clean, formatLog } from "../services/discordLog.js";
 import { ActionError } from "../services/errors.js";
 import { requestTeam, type TeamSyncer } from "../services/teamSync.js";
@@ -64,10 +65,14 @@ async function history(db: Db, targetId: number): Promise<string> {
 }
 
 export async function handleCommand(db: Db, syncer: TeamSyncer, req: BotRequest): Promise<string> {
+  // บันทึกการใช้คำสั่งของสมาชิกที่ลงทะเบียนแล้ว รวมถึงครั้งที่ถูกปฏิเสธ
+  let userId: number | undefined;
+  let failure = "";
   try {
     const actorId = await userByDiscord(db, req.actorDiscordId);
     const actor: Access | null = actorId ? await loadAccess(db, actorId) : null;
     if (!actor) return "คุณยังไม่ได้ลงทะเบียน กรุณาเข้าสู่ระบบบนเว็บก่อน";
+    userId = actor.userId;
 
     const self = !req.targetDiscordId || req.targetDiscordId === req.actorDiscordId;
     // ตรวจสิทธิ์ดูคนอื่นก่อนค้นหา: คนไม่มีสิทธิ์จะไม่รู้ว่าใครสมัครเว็บแล้วบ้าง
@@ -91,8 +96,12 @@ export async function handleCommand(db: Db, syncer: TeamSyncer, req: BotRequest)
       ? `บันทึกคำสั่งแล้ว แต่ยังส่งเข้าแมพไม่ได้ ระบบจะลองใหม่เอง: ${job.last_error}`
       : `${unlocked ? "ปลดล็อก" : "ล็อก"} "${team}" เรียบร้อย`;
   } catch (err) {
-    if (err instanceof ActionError) return err.message;
-    console.error("bot command:", (err as Error).message);
-    return "เกิดข้อผิดพลาดในระบบ";
+    failure = err instanceof ActionError ? err.message : "เกิดข้อผิดพลาดในระบบ";
+    if (!(err instanceof ActionError)) console.error("bot command:", (err as Error).message);
+    return failure;
+  } finally {
+    if (userId)
+      await logActivity(db, userId, "bot.command", { command: req.command, ...(req.team && { team: req.team }), ...(failure && { error: failure }) }, "bot")
+        .catch((err) => console.error("bot activity:", (err as Error).message));
   }
 }

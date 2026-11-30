@@ -1,8 +1,10 @@
 import { ChevronRight, Crown, ExternalLink, Gamepad2, GraduationCap, LockOpen, Medal, Search, Shield, Star } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import type { Block } from "../../src/server/services/profileOptions";
 import { TEAMS } from "../../src/server/services/teams";
 import { api, type RosterEntry } from "./api";
 import { Badge, Card, cx, Drawer, Empty, inputClass, Notice, SkeletonRows } from "./components";
+import { Banner, Effects, Framed, imageUrl } from "./decor";
 import { Rank, RoleChip } from "./shared";
 import { TEAM_INFO } from "./teamInfo";
 
@@ -40,6 +42,86 @@ function Leader({ p, onOpen }: { p: RosterEntry; onOpen: () => void }) {
       <Rank name={p.rank} />
       <span className="max-w-full truncate font-mono text-xs text-mute">{p.robloxName ? `@${p.robloxName}` : "ยังไม่เชื่อม Roblox"}</span>
     </button>
+  );
+}
+
+/** โปรไฟล์ตามที่เจ้าของตกแต่งไว้ (ประวัติเป็นของส่วนตัว ไม่แสดงให้คนอื่น) */
+function ProfileView({ p }: { p: RosterEntry }) {
+  const url = (kind: "banner" | "cover" | "background") => (p.images[kind] ? imageUrl(p.id, kind, p.images[kind]) : undefined);
+  const unlocked = TEAMS.filter((t) => p.unlockedTeams.includes(t));
+
+  const blocks: Record<Block, ReactNode> = {
+    history: null,
+    cover: url("cover") && (
+      <Card className="overflow-hidden">
+        <Banner src={url("cover")} className="max-h-48" />
+      </Card>
+    ),
+    roblox: (
+      <Card className="space-y-2 p-4 text-sm">
+        {p.robloxName ? (
+          <>
+            <a className="flex items-center gap-2 text-emerald-tac underline underline-offset-4" href={`https://www.roblox.com/users/${p.robloxId}/profile`} target="_blank" rel="noreferrer">
+              <Gamepad2 className="size-4" aria-hidden />@{p.robloxName}
+              <ExternalLink className="size-3.5" aria-hidden />
+            </a>
+            <Badge tone={p.trainingDone ? "ok" : "neutral"} icon={GraduationCap}>
+              {p.trainingDone ? "ฝึกจบแล้ว" : "ยังไม่พบว่าฝึกจบ"}
+            </Badge>
+          </>
+        ) : (
+          <span className="text-mute">ยังไม่เชื่อมบัญชี Roblox</span>
+        )}
+      </Card>
+    ),
+    teams: (
+      <section>
+        <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+          <Shield className="size-4 text-olive" aria-hidden />
+          สังกัดที่ปลดล็อก ({unlocked.length}/{TEAMS.length})
+        </h4>
+        <ul className="space-y-1.5">
+          {unlocked.map((t) => (
+            <li key={t} className="flex items-center gap-2 rounded-lg border border-white/10 bg-panel/80 px-3 py-2 text-sm" style={{ borderLeft: `3px solid ${TEAM_INFO[t]?.color}` }}>
+              <LockOpen className="size-4 text-emerald-tac" aria-hidden />
+              {t}
+            </li>
+          ))}
+        </ul>
+        {!unlocked.length && <p className="text-sm text-mute">ยังไม่มีสังกัดที่ปลดล็อก</p>}
+      </section>
+    ),
+  };
+
+  return (
+    <div className="relative isolate min-h-full">
+      {url("background") && (
+        <div className="absolute inset-0 -z-10" aria-hidden>
+          <img src={url("background")} alt="" className="size-full object-cover opacity-30" />
+        </div>
+      )}
+      <div className="relative">
+        <Banner src={url("banner")} className="h-32" />
+        <Effects effect={p.effect} />
+      </div>
+      <div className="relative -mt-14 space-y-5 p-5">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <Framed frame={p.frame}>
+            <Portrait p={p} className={cx("size-24 text-3xl", p.frame === "none" && (p.rankOrder >= FIELD ? "ring-2 ring-gold/70" : "ring-2 ring-white/20"))} />
+          </Framed>
+          <h3 className="break-all text-xl font-bold">{p.name}</h3>
+          <Rank name={p.rank} />
+          <div className="flex flex-wrap justify-center gap-1.5">
+            {p.roles.map((role) => (
+              <RoleChip key={`${role.id}:${role.teamScope}`} role={role} />
+            ))}
+          </div>
+        </div>
+        {p.layout.map((block) => (
+          <Fragment key={block}>{blocks[block]}</Fragment>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -132,51 +214,7 @@ export function Roster() {
 
       {selected && (
         <Drawer title="ประวัติกำลังพล" onClose={() => setSelected(null)}>
-          <div className="radar h-24" aria-hidden />
-          <div className="-mt-14 space-y-5 p-5">
-            <div className="flex flex-col items-center gap-2 text-center">
-              <Portrait p={selected} className={cx("size-24 text-3xl ring-2", selected.rankOrder >= FIELD ? "ring-gold/70" : "ring-white/20")} />
-              <h3 className="break-all text-xl font-bold">{selected.name}</h3>
-              <Rank name={selected.rank} />
-              <div className="flex flex-wrap justify-center gap-1.5">
-                {selected.roles.map((r) => (
-                  <RoleChip key={`${r.id}:${r.teamScope}`} role={r} />
-                ))}
-              </div>
-            </div>
-
-            <Card className="space-y-2 p-4 text-sm">
-              {selected.robloxName ? (
-                <>
-                  <a className="flex items-center gap-2 text-emerald-tac underline underline-offset-4" href={`https://www.roblox.com/users/${selected.robloxId}/profile`} target="_blank" rel="noreferrer">
-                    <Gamepad2 className="size-4" aria-hidden />@{selected.robloxName}
-                    <ExternalLink className="size-3.5" aria-hidden />
-                  </a>
-                  <Badge tone={selected.trainingDone ? "ok" : "neutral"} icon={GraduationCap}>
-                    {selected.trainingDone ? "ฝึกจบแล้ว" : "ยังไม่พบว่าฝึกจบ"}
-                  </Badge>
-                </>
-              ) : (
-                <span className="text-mute">ยังไม่เชื่อมบัญชี Roblox</span>
-              )}
-            </Card>
-
-            <section>
-              <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-                <Shield className="size-4 text-olive" aria-hidden />
-                สังกัดที่ปลดล็อก ({TEAMS.filter((t) => selected.unlockedTeams.includes(t)).length}/{TEAMS.length})
-              </h4>
-              <ul className="space-y-1.5">
-                {TEAMS.filter((t) => selected.unlockedTeams.includes(t)).map((t) => (
-                  <li key={t} className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm" style={{ borderLeft: `3px solid ${TEAM_INFO[t]?.color}` }}>
-                    <LockOpen className="size-4 text-emerald-tac" aria-hidden />
-                    {t}
-                  </li>
-                ))}
-              </ul>
-              {!TEAMS.some((t) => selected.unlockedTeams.includes(t)) && <p className="text-sm text-mute">ยังไม่มีสังกัดที่ปลดล็อก</p>}
-            </section>
-          </div>
+          <ProfileView p={selected} />
         </Drawer>
       )}
     </>

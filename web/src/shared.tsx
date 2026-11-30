@@ -4,6 +4,11 @@ import {
   CircleCheck,
   Crown,
   Hourglass,
+  Image as ImageIcon,
+  LogIn,
+  LogOut,
+  Bot,
+  Palette,
   Link2,
   Megaphone,
   Lock,
@@ -84,6 +89,14 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "announcement.create": ["โพสต์ประกาศ", Megaphone, "text-emerald-tac"],
   "announcement.update": ["แก้ไขประกาศ", Megaphone, "text-olive"],
   "announcement.delete": ["ลบประกาศ", Megaphone, "text-danger"],
+  "profile.image_removed": ["ลบรูปที่ไม่เหมาะสม", ImageIcon, "text-danger"],
+  "profile.avatar_restored": ["คืนรูปโปรไฟล์", ImageIcon, "text-olive"],
+  "profile.image": ["อัปเดตรูปโปรไฟล์", ImageIcon, "text-olive"],
+  "profile.update": ["แต่งโปรไฟล์", Palette, "text-olive"],
+  "auth.login": ["เข้าสู่ระบบ", LogIn, "text-emerald-tac"],
+  "auth.logout": ["ออกจากระบบ", LogOut, "text-mute"],
+  "bot.command": ["ใช้คำสั่งบอท", Bot, "text-gold"],
+  "roblox.sync": ["ตรวจสถานะจากแมพ", RefreshCw, "text-olive"],
   "owner.bootstrap": ["ตั้งเจ้าของเว็บคนแรก", Crown, "text-gold"],
   "roblox.link": ["เชื่อมบัญชี Roblox", Link2, "text-emerald-tac"],
   "roblox.unlink": ["ยกเลิกการเชื่อม Roblox", Unlink, "text-danger"],
@@ -93,8 +106,15 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "team.sync_failed": ["ซิงก์เข้าแมพไม่สำเร็จ", TriangleAlert, "text-danger"],
 };
 
+/** กิจกรรมที่ไม่อยู่ใน Log หลังบ้าน (ดูได้ในหน้าความเคลื่อนไหว) */
+export const ACTIVITY_ONLY = new Set(["profile.image", "profile.update", "auth.login", "auth.logout", "bot.command", "roblox.sync"]);
+
 export const describe = (l: Log) =>
-  l.action === "member.status"
+  l.action === "bot.command"
+    ? [`/${l.detail.command}`, l.detail.team, l.detail.error].filter(Boolean).join(" · ")
+    : l.action.startsWith("profile.")
+      ? [l.detail.image, l.detail.removed ? "ลบออก" : "", l.detail.reason].filter(Boolean).join(" · ")
+      : l.action === "member.status"
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
     : l.action === "rank.change"
       ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason].filter(Boolean).join(" · ")

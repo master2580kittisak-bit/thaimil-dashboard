@@ -11,6 +11,9 @@ import { createRole, deleteRole, updateRole } from "../services/roles.js";
 import { requestTeam, type TeamSyncer } from "../services/teamSync.js";
 import { TEAMS } from "../services/teams.js";
 import { SESSION_COOKIE } from "./auth.js";
+import { logActivity, touch } from "../services/activity.js";
+import { ownProfile } from "../services/profile.js";
+import { profileRoutes } from "./profile.js";
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
 const announcementBody = z.object({
@@ -27,12 +30,14 @@ const roleBody = z.object({
   permissions: z.array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]])).max(ALL_PERMISSIONS.length),
 });
 
-export function apiRoutes(app: FastifyInstance, { db, config, roblox, syncer, notify }: Deps & { syncer: TeamSyncer }) {
+export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer }) {
+  const { db, config, roblox, syncer, notify } = deps;
   async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
     const token = req.cookies[SESSION_COOKIE];
     const userId = token ? await sessionUser(db, token) : null;
     const access = userId ? await loadAccess(db, userId) : null;
     if (!access) throw new ActionError(401, "กรุณาเข้าสู่ระบบ");
+    await touch(db, access.userId);
     if (!perms.every((p) => can(access, p))) throw new ActionError(403, "คุณไม่มีสิทธิ์เข้าส่วนนี้");
     return access;
   }
@@ -41,6 +46,8 @@ export function apiRoutes(app: FastifyInstance, { db, config, roblox, syncer, no
   app.addHook("onResponse", async (req, reply) => {
     if (req.method !== "GET" && req.url.startsWith("/api/") && reply.statusCode < 400) void notify?.();
   });
+
+  profileRoutes(app, deps, authed);
 
   app.get("/api/teams", async (req) => {
     await authed(req, "page.members");
@@ -66,7 +73,8 @@ export function apiRoutes(app: FastifyInstance, { db, config, roblox, syncer, no
   app.get("/api/me", async (req) => {
     const access = await authed(req);
     const [user] = await db.query(
-      `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name, u.avatar, u.status, r.name AS rank,
+      `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name,
+              CASE WHEN u.avatar_hidden THEN NULL ELSE u.avatar END AS avatar, u.status, r.name AS rank,
               u.created_at AS "createdAt", u.in_guild AS "inGuild"
          FROM users u LEFT JOIN ranks r ON r.id=u.rank_id WHERE u.id=$1`,
       [access.userId],
@@ -100,6 +108,7 @@ export function apiRoutes(app: FastifyInstance, { db, config, roblox, syncer, no
       roblox: account ?? null,
       pendingLink: account ? null : (pendingLink ?? null),
       history,
+      profile: await ownProfile(db, access.userId),
     };
   });
 
@@ -128,6 +137,7 @@ export function apiRoutes(app: FastifyInstance, { db, config, roblox, syncer, no
   app.post("/api/me/roblox/sync", limit, async (req) => {
     const me = await authed(req, "page.profile");
     await syncPlayer(db, roblox, me.userId, !!config.DISCORD_GUILD_ID);
+    await logActivity(db, me.userId, "roblox.sync");
     return { ok: true };
   });
 
@@ -141,7 +151,10 @@ export function apiRoutes(app: FastifyInstance, { db, config, roblox, syncer, no
     await authed(req, "page.members", "member.view");
     const search = z.string().max(80).default("").parse(req.query.q).replace(/[\\%_]/g, "\\$&");
     const members = await db.query(
-      `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name, u.avatar, u.status, r.name AS rank, u.rank_id AS "rankId", u.in_guild AS "inGuild",
+      `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name,
+              CASE WHEN u.avatar_hidden THEN NULL ELSE u.avatar END AS avatar, u.avatar_hidden AS "avatarHidden",
+              COALESCE((SELECT json_object_agg(kind, floor(extract(epoch FROM updated_at)*1000)) FROM profile_images WHERE user_id=u.id), '{}') AS images,
+              u.status, r.name AS rank, u.rank_id AS "rankId", u.in_guild AS "inGuild",
               rb.username AS "robloxName", rb.training_done AS "trainingDone",
               COALESCE(rb.unlocked_teams, '[]') AS "unlockedTeams",
               COALESCE((SELECT json_agg(json_build_object('team',tu.team_name,'unlocked',tu.unlocked,'status',tu.status,'error',tu.last_error))

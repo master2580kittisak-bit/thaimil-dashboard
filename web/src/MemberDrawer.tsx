@@ -2,6 +2,7 @@ import { Ban, Medal, RefreshCw, Shield, ShieldPlus, TriangleAlert, Unlink, UserC
 import { useState } from "react";
 import { api, type Me, type Member, type Role } from "./api";
 import { Badge, Button, cx, Drawer, inputClass, Switch, useFeedback, type ConfirmOptions } from "./components";
+import { Moderation } from "./Moderation";
 import { Avatar, Rank, RoleChip, StatusBadge } from "./shared";
 
 interface Props {
@@ -210,6 +211,8 @@ export function MemberDrawer({ me, member: m, roles, teams, ranks, onClose, relo
             </p>
           </section>
         )}
+
+        {manage && has("profile.moderate") && <Moderation member={m} busy={busy} ask={ask} />}
 
         {manage && (
           <section className="flex flex-wrap gap-2 border-t border-white/10 pt-4">

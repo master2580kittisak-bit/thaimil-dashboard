@@ -2,7 +2,7 @@ import { Bot, Cpu, Globe, RefreshCw, Search, Shield } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, type Log } from "./api";
 import { Badge, Button, Card, cx, Empty, inputClass, Notice, SkeletonRows } from "./components";
-import { ACTIONS, describe, time } from "./shared";
+import { ACTIONS, ACTIVITY_ONLY, describe, time } from "./shared";
 
 const SOURCES = { web: ["เว็บ", Globe], bot: ["บอท", Bot], system: ["ระบบ", Cpu] } as const;
 
@@ -42,7 +42,7 @@ export function Logs() {
         </label>
         <select className={cx(inputClass, "!w-auto")} aria-label="กรองตามการกระทำ" value={action} onChange={(e) => setAction(e.target.value)}>
           <option value="">ทุกการกระทำ</option>
-          {Object.entries(ACTIONS).map(([key, [label]]) => (
+          {Object.entries(ACTIONS).filter(([key]) => !ACTIVITY_ONLY.has(key)).map(([key, [label]]) => (
             <option key={key} value={key}>{label}</option>
           ))}
         </select>
