@@ -21,6 +21,8 @@ const schema = z.object({
   // ว่างได้: ไม่ส่ง Log เข้า Discord
   DISCORD_BOT_TOKEN: z.string().trim().default(""),
   DISCORD_LOG_CHANNEL_ID: z.string().trim().regex(/^(\d{17,20})?$/, "ต้องเป็นตัวเลข Channel ID").default(""),
+  // ห้องแจ้งเตือนเลื่อนยศและความประพฤติ (ไม่ใช่ความลับ)
+  DISCORD_RANK_CHANNEL_ID: z.string().trim().regex(/^(\d{17,20})?$/, "ต้องเป็นตัวเลข Channel ID").default("1562967943086735493"),
   ROBLOX_GROUP_ID: z.string().regex(/^\d+$/).default("1073699718"),
   // คีย์ของบัญชีที่จัดการกลุ่ม ใช้กับ Group API เท่านั้น (ว่าง = ใช้ ROBLOX_API_KEY)
   // ROBLOX_API_KEY ใช้กับแมพ/Universe

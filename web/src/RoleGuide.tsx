@@ -1,7 +1,7 @@
 /** สรุปหน้าเดียว: บทบาทไหนทำอะไรได้ (อ่านจากค่าจริงในระบบ เจ้าของปรับสิทธิ์แล้วตารางเปลี่ยนตาม) */
 import { Check, Medal, Minus, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
-import { canCreateUnit, GROUP_RANK_LEVEL, TEAM_ANY_LEVEL, TEAM_SELF_LEVEL, UNIT_CREATE_LEVEL } from "../../src/server/services/levels";
+import { canCreateUnit, GROUP_RANK_LEVEL, TEAM_ANY_LEVEL, TEAM_SELF_LEVEL, STAFF_LEVEL, UNIT_CREATE_LEVEL } from "../../src/server/services/levels";
 import { api, type Me, type Role } from "./api";
 import { Badge, Card, cx, Notice, SkeletonRows } from "./components";
 
@@ -15,6 +15,7 @@ const has = (r: GuideRole, ...keys: string[]) => keys.some((k) => r.permissions.
 
 const ROWS: { label: string; perms?: string[]; rule?: (r: GuideRole) => boolean }[] = [
   { label: "สร้างหน่วยงานใหม่", rule: (r) => canCreateUnit({ isOwner: r.key === "owner", level: r.key === "chief" ? 0 : r.level }) },
+  { label: "ให้คะแนน / หักความประพฤติ (500+)", rule: (r) => r.key === "owner" || r.level >= STAFF_LEVEL },
   { label: "อนุมัติหน่วยงานใหม่", perms: ["unit.approve"] },
   { label: "ดูทำเนียบและหน้ากรม", perms: ["page.roster"] },
   { label: "ดูรายชื่อสมาชิก (หลังบ้าน)", perms: ["member.view"] },
@@ -48,6 +49,7 @@ const SUMMARY: Record<string, string> = {
   board: "ดูแลสมาชิก บทบาท และอนุมัติหน่วย",
   commander: "คุมได้ทุกกรม มีคนเดียว",
   chief: "คุมเฉพาะกรมตัวเอง กรมละคน",
+  trainer: "เห็นหลังบ้านครูฝึก",
   member: "สมาชิกทั่วไปที่เปิดใช้งานแล้ว",
 };
 

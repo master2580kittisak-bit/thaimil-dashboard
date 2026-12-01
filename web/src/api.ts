@@ -3,6 +3,7 @@ import type { Block, Effect, Frame, ImageKind } from "../../src/server/services/
 export interface Role { id: number; key: string | null; name: string; level: number; color: string; permissions?: string[]; teamScope?: string }
 export interface Member { id: number; discordId: string; name: string; avatar: string | null; status: "pending" | "active" | "suspended"; rank: string | null; rankId?: number | null; inGuild?: boolean | null; primaryTeam?: string | null; avatarHidden?: boolean; rankFromGroup?: boolean; images?: ProfileLook["images"]; roles: Role[]; robloxName?: string | null; trainingDone?: boolean | null; unlockedTeams?: string[]; teamJobs?: { team: string; unlocked: boolean; status: "pending" | "synced" | "failed"; error: string | null }[] }
 export interface Me {
+  trainer: { view: boolean; staff: boolean; editSteps: boolean; override: boolean };
   user: Omit<Member, "roles"> & { createdAt: string };
   roles: (Role & { teamScope: string })[];
   permissions: string[];

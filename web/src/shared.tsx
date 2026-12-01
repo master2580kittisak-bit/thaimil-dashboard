@@ -118,6 +118,11 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "game.unban": ["ปลดแบนผู้เล่น", UserCheck, "text-emerald-tac"],
   "group.rank": ["ปรับยศในกลุ่ม Roblox", Medal, "text-gold"],
   "group.merge": ["รวมยศ/บทบาทตามกลุ่ม", RefreshCw, "text-olive"],
+  "points.award": ["ได้คะแนนเลื่อนยศ", Medal, "text-emerald-tac"],
+  "points.promote": ["เลื่อนยศอัตโนมัติ", Medal, "text-gold"],
+  "points.step": ["ตั้งเกณฑ์คะแนน", Medal, "text-olive"],
+  "conduct.deduct": ["ถูกหักความประพฤติ", TriangleAlert, "text-danger"],
+  "conduct.revoke": ["คืนคะแนนความประพฤติ", CircleCheck, "text-emerald-tac"],
   "group.refresh": ["รีเฟรชยศจากกลุ่ม", RefreshCw, "text-olive"],
   "owner.bootstrap": ["ตั้งเจ้าของเว็บคนแรก", Crown, "text-gold"],
   "roblox.link": ["เชื่อมบัญชี Roblox", Link2, "text-emerald-tac"],
@@ -140,9 +145,9 @@ export const describe = (l: Log) =>
         ? `${l.detail.from} → ${l.detail.to}`
         : l.action === "member.status"
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
-    : l.action === "rank.change" || l.action === "group.rank"
+    : l.action === "rank.change" || l.action === "group.rank" || l.action === "points.promote"
       ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason, l.detail.error].filter(Boolean).join(" · ")
-      : [l.detail.command, l.detail.item, l.detail.result, l.detail.title, l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
+      : [l.detail.command, l.detail.result, l.detail.item, l.detail.result, l.detail.title, l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
 
 export const time = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
 

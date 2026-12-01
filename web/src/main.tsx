@@ -19,6 +19,7 @@ import { Logs } from "./Logs";
 import { Members } from "./Members";
 import { News } from "./News";
 import { Overview } from "./Overview";
+import { MyPoints, Scoreboard, TrainerDesk } from "./Points";
 import { Profile } from "./Profile";
 import { Regiments } from "./Regiments";
 import { Roles } from "./Roles";
@@ -72,6 +73,9 @@ function App() {
   const current = visiblePages(me).some((p) => p.id === page) ? page : "profile";
   return (
     <Shell me={me} page={current} onNavigate={setPage}>
+      {current === "points" && <MyPoints />}
+      {current === "scores" && <Scoreboard />}
+      {current === "trainer" && <TrainerDesk me={me} />}
       {current === "profile" && <Profile me={me} onChanged={load} />}
       {current === "customize" && <Customize me={me} onChanged={load} />}
       {current === "activity" && <Activity />}

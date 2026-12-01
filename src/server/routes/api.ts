@@ -10,6 +10,8 @@ import { CATEGORIES, deleteAnnouncement, listAnnouncements, listRoster, saveAnno
 import { createRole, deleteRole, updateRole } from "../services/roles.js";
 import { requestTeam, type TeamSyncer } from "../services/teamSync.js";
 import { assertTeam, customTeams, teamNames } from "../services/teamRegistry.js";
+import type { Points } from "../services/points.js";
+import { pointsRoutes } from "./points.js";
 import type { GroupService } from "../services/group.js";
 import { createGameControl } from "../services/gameControl.js";
 import type { OpenCloud } from "../services/openCloud.js";
@@ -39,7 +41,7 @@ const roleBody = z.object({
   permissions: z.array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]])).max(ALL_PERMISSIONS.length),
 });
 
-export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService; systemCheck: NonNullable<Deps["systemCheck"]> }) {
+export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService; points: Points; systemCheck: NonNullable<Deps["systemCheck"]> }) {
   const { db, config, roblox, syncer, notify } = deps;
   async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
     const token = req.cookies[SESSION_COOKIE];
@@ -58,6 +60,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
 
   profileRoutes(app, deps, authed);
   regimentRoutes(app, deps, authed);
+  pointsRoutes(app, deps.points, authed);
   unitAndGameRoutes(app, db, authed, deps.processUnits ?? createUnitWorker(db, deps.cloud), deps.game ?? createGameControl(db, deps.cloud, roblox));
 
   async function checkTeam<T extends string | null | undefined>(team: T): Promise<T> {
@@ -114,6 +117,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
       [access.userId],
     );
     return {
+      trainer: await deps.points.trainerInfo(access.userId),
       user,
       roles: access.roles,
       permissions: [...access.global],

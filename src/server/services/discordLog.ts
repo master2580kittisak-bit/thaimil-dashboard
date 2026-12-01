@@ -20,6 +20,11 @@ const ACTIONS: Record<string, string> = {
   "game.ban": "แบนผู้เล่น",
   "game.unban": "ปลดแบนผู้เล่น",
   "rank.change": "เปลี่ยนยศ",
+  "points.award": "ให้คะแนนเลื่อนยศ",
+  "points.promote": "เลื่อนยศอัตโนมัติ",
+  "points.step": "ตั้งเกณฑ์คะแนน",
+  "conduct.deduct": "หักคะแนนความประพฤติ",
+  "conduct.revoke": "ยกเลิกการหักคะแนน",
   "group.rank": "ปรับยศในกลุ่ม Roblox",
   "group.merge": "รวมยศ/บทบาทตามชื่อกลุ่ม",
   "group.refresh": "รีเฟรชยศจากกลุ่ม Roblox",
@@ -55,7 +60,7 @@ export function formatLog(r: Row): string {
   const info =
     r.action === "member.status"
       ? `${STATUS[d.from!]} → ${STATUS[d.to!]}`
-      : r.action === "rank.change" || r.action === "regiment.assign" || r.action === "group.rank"
+      : r.action === "rank.change" || r.action === "regiment.assign" || r.action === "group.rank" || r.action === "points.promote"
         ? [`${d.from} → ${d.to}`, d.reason, d.roblox && `Roblox: ${d.roblox}`, d.error].filter(Boolean).join(" · ")
         : [d.command, d.item, d.result, d.image, d.reason, d.title, d.team, d.role, d.roblox && `Roblox: ${d.roblox}`, d.error].filter(Boolean).join(" · ");
   const who = `${r.actor ?? "ระบบ"}${r.target ? ` → ${r.target}` : ""}`;

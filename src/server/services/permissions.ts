@@ -48,6 +48,7 @@ const SYSTEM_ROLES: { key: string; name: string; level: number; color: string; p
     color: "#7fae63",
     perms: ["page.profile", "page.members", "member.view", "team.unlock", "team.lock", "regiment.announce"],
   },
+  { key: "trainer", name: "ครูฝึก", level: 100, color: "#4cc9ff", perms: ["page.profile", "page.roster"] },
   { key: "member", name: "สมาชิก", level: 0, color: "#8a8f7a", perms: ["page.profile", "page.roster"] },
 ];
 

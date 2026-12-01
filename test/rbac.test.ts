@@ -22,6 +22,7 @@ const config: Config = {
   GAME_LINK_SECRET: "",
   DISCORD_LOG_CHANNEL_ID: "",
   ROBLOX_UNIVERSE_ID: "1",
+  DISCORD_RANK_CHANNEL_ID: "",
   ROBLOX_GROUP_ID: "1073699718",
   ROBLOX_GROUP_API_KEY: "",
 };
@@ -136,7 +137,7 @@ describe("ล็อกอินและสิทธิ์", () => {
   it("ค้นหาสมาชิกได้ และตัวอักษรพิเศษไม่กลายเป็น wildcard", async () => {
     expect((await owner.call("GET", "/api/members?q=user2")).json().members).toHaveLength(1);
     expect((await owner.call("GET", "/api/members?q=%25")).json().members).toHaveLength(0);
-    expect((await owner.call("GET", "/api/roles")).json().roles).toHaveLength(5);
+    expect((await owner.call("GET", "/api/roles")).json().roles).toHaveLength(6);
   });
 
   it("ออกจากระบบแล้ว session ใช้ไม่ได้", async () => {

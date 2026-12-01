@@ -26,6 +26,7 @@ async function keysUsed(mapKey: string, groupKey: string) {
     GAME_LINK_SECRET: "",
     ROBLOX_API_KEY: mapKey,
     ROBLOX_UNIVERSE_ID: "555",
+    DISCORD_RANK_CHANNEL_ID: "",
     ROBLOX_GROUP_ID: "1073699718",
     ROBLOX_GROUP_API_KEY: groupKey,
   };

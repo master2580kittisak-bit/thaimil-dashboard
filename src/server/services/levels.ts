@@ -12,6 +12,24 @@ export const TEAM_ANY_LEVEL = 900;
 /** ผู้บัญชาการสูงสุดขึ้นไป: ปลดล็อก/ล็อกสังกัดของตัวเองได้ */
 export const TEAM_SELF_LEVEL = 800;
 
+/** ครูฝึก/สั่งงาน/ตรวจงาน: บอร์ดผู้ใช้เรียกว่า "500+" (เจ้ากรมนับทั้งเว็บสำหรับเรื่องเหล่านี้) */
+export const STAFF_LEVEL = 500;
+export const staffLevel = (a: { status: string; level: number; roles: { key: string | null }[] }) =>
+  a.status !== "active" ? 0 : Math.max(a.level, a.roles.some((r) => r.key === "chief") ? STAFF_LEVEL : 0);
+export const TRAINER_TEAM = "กรมยุทธศึกษาทหารบก";
+/** ยกเลิกการหักคะแนน / แก้คะแนนติดลบ */
+export const OVERRIDE_LEVEL = 800;
+/** ตั้งเกณฑ์คะแนนเลื่อนยศ */
+export const STEP_EDIT_LEVEL = 900;
+export const CONDUCT_MAX = 100;
+export const CONDUCT_BLOCK = 50;
+export const MAX_AWARD = 500;
+/** ค่าตั้งต้น: 120 คะแนนต่อขั้น เลื่อนอัตโนมัติได้ถึง OR-9 (OR-1 = 0 คือยศเริ่มต้น) */
+export const defaultThreshold = (code: string | null) => {
+  const n = /^OR-([1-9])$/.exec(code ?? "")?.[1];
+  return n ? 120 * (Number(n) - 1) : null;
+};
+
 export const canCreateUnit = (who: { isOwner: boolean; level: number }) => who.isOwner || who.level >= UNIT_CREATE_LEVEL;
 
 export const UNIT_CREATE_DENIED = `สร้างหน่วยงานใหม่ได้เฉพาะเจ้าของเว็บ หรือบทบาทลำดับ ${UNIT_CREATE_LEVEL} ขึ้นไป (ผู้บัญชาการสูงสุดขึ้นไป)`;

@@ -8,6 +8,9 @@ import {
   Contact,
   LayoutDashboard,
   LogOut,
+  ClipboardCheck,
+  Medal,
+  TrendingUp,
   Megaphone,
   Menu,
   ScrollText,
@@ -26,24 +29,30 @@ import { Avatar } from "./shared";
 import { VersionBadge } from "./VersionBadge";
 import { play, setSoundEnabled, soundEnabled } from "./sound";
 
-export type Page = "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+export type Page = "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
 
-interface PageInfo { id: Page; label: string; icon: LucideIcon; group: "ทั่วไป" | "หลังบ้าน"; needs: string[]; activeOnly?: boolean; ownerOnly?: boolean; show?: (me: Me) => boolean }
+const GROUPS = ["ของฉัน", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
+type Group = (typeof GROUPS)[number];
+
+interface PageInfo { id: Page; label: string; icon: LucideIcon; group: Group; needs: string[]; activeOnly?: boolean; ownerOnly?: boolean; show?: (me: Me) => boolean }
 
 const PAGES: PageInfo[] = [
-  { id: "profile", label: "โปรไฟล์", icon: UserRound, group: "ทั่วไป", needs: [] },
-  { id: "customize", label: "แต่งโปรไฟล์", icon: Palette, group: "ทั่วไป", needs: [], activeOnly: true },
-  { id: "news", label: "ประกาศ", icon: Megaphone, group: "ทั่วไป", needs: ["page.profile"] },
-  { id: "handbook", label: "ศูนย์ข้อมูล", icon: BookOpen, group: "ทั่วไป", needs: ["page.profile"] },
-  { id: "roster", label: "ทำเนียบกำลังพล", icon: Contact, group: "ทั่วไป", needs: ["page.roster"] },
-  { id: "regiments", label: "ศูนย์บัญชาการกรม", icon: Flag, group: "ทั่วไป", needs: ["page.roster"] },
-  { id: "units", label: "หน่วยงานใหม่", icon: FilePlus2, group: "ทั่วไป", needs: ["page.roster"], show: (me) => canCreateUnit(me) || me.permissions.includes("unit.approve") },
-  { id: "control", label: "ควบคุมเกม", icon: Gamepad2, group: "หลังบ้าน", needs: [], ownerOnly: true },
-  { id: "overview", label: "ภาพรวม", icon: LayoutDashboard, group: "หลังบ้าน", needs: ["page.admin"] },
-  { id: "members", label: "สมาชิก", icon: Users, group: "หลังบ้าน", needs: ["page.members", "member.view"] },
-  { id: "activity", label: "ความเคลื่อนไหว", icon: ActivityIcon, group: "หลังบ้าน", needs: ["page.members", "member.view", "member.activity"] },
-  { id: "roles", label: "บทบาท", icon: ShieldCheck, group: "หลังบ้าน", needs: ["page.admin", "role.manage"] },
-  { id: "logs", label: "Log", icon: ScrollText, group: "หลังบ้าน", needs: ["page.logs", "log.view"] },
+  { id: "profile", label: "โปรไฟล์", icon: UserRound, group: "ของฉัน", needs: [] },
+  { id: "points", label: "คะแนนและยศ", icon: TrendingUp, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
+  { id: "customize", label: "แต่งโปรไฟล์", icon: Palette, group: "ของฉัน", needs: [], activeOnly: true },
+  { id: "news", label: "ประกาศ", icon: Megaphone, group: "ข่าวสาร", needs: ["page.profile"] },
+  { id: "handbook", label: "ศูนย์ข้อมูล", icon: BookOpen, group: "ข่าวสาร", needs: ["page.profile"] },
+  { id: "roster", label: "ทำเนียบกำลังพล", icon: Contact, group: "กำลังพล", needs: ["page.roster"] },
+  { id: "scores", label: "ตารางคะแนน", icon: Medal, group: "กำลังพล", needs: ["page.roster"] },
+  { id: "regiments", label: "ศูนย์บัญชาการกรม", icon: Flag, group: "กำลังพล", needs: ["page.roster"] },
+  { id: "trainer", label: "คะแนนและความประพฤติ", icon: ClipboardCheck, group: "ครูฝึก", needs: [], show: (me) => me.trainer.view },
+  { id: "overview", label: "ภาพรวม", icon: LayoutDashboard, group: "ผู้บังคับบัญชา", needs: ["page.admin"] },
+  { id: "members", label: "สมาชิก", icon: Users, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view"] },
+  { id: "activity", label: "ความเคลื่อนไหว", icon: ActivityIcon, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view", "member.activity"] },
+  { id: "roles", label: "บทบาท", icon: ShieldCheck, group: "ระบบ", needs: ["page.admin", "role.manage"] },
+  { id: "units", label: "หน่วยงานใหม่", icon: FilePlus2, group: "ระบบ", needs: ["page.roster"], show: (me) => canCreateUnit(me) || me.permissions.includes("unit.approve") },
+  { id: "control", label: "ควบคุมเกม", icon: Gamepad2, group: "ระบบ", needs: [], ownerOnly: true },
+  { id: "logs", label: "Log", icon: ScrollText, group: "ระบบ", needs: ["page.logs", "log.view"] },
 ];
 
 /** ซ่อนเมนูตามสิทธิ์ การตรวจจริงอยู่ที่เซิร์ฟเวอร์ */
@@ -66,7 +75,7 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3" aria-label="เมนูหลัก">
-        {(["ทั่วไป", "หลังบ้าน"] as const).map((group) => {
+        {GROUPS.map((group) => {
           const items = pages.filter((p) => p.group === group);
           if (!items.length) return null;
           return (
@@ -118,8 +127,8 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
 }
 
 /** แถบเมนูล่างบนมือถือ: หน้าที่ใช้บ่อย 4 อย่าง + ปุ่มเปิดเมนูทั้งหมด */
-const TAB_ORDER: Page[] = ["profile", "members", "news", "roster", "overview", "regiments", "handbook"];
-const TAB_LABEL: Partial<Record<Page, string>> = { roster: "ทำเนียบ", regiments: "กรม", handbook: "ข้อมูล" };
+const TAB_ORDER: Page[] = ["profile", "points", "news", "members", "roster", "overview", "regiments", "handbook"];
+const TAB_LABEL: Partial<Record<Page, string>> = { points: "คะแนน", roster: "ทำเนียบ", regiments: "กรม", handbook: "ข้อมูล" };
 
 function BottomNav({ me, page, onNavigate, onMore }: { me: Me; page: Page; onNavigate: (p: Page) => void; onMore: () => void }) {
   const allowed = visiblePages(me);

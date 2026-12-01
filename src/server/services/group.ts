@@ -10,6 +10,7 @@ const OWNER_RANK = 255;
 const STALE_MS = 6 * 3600_000;
 
 /** รหัสยศในชื่อบทบาท เช่น "[OR-3] Lance Corporal | สิบตรี" -> "OR-3" */
+export const rankCode = (name: string) => code(name);
 const code = (name: string) => /^\[(O[RF]-[0-9A-Z]+)\]/.exec(name.trim())?.[1] ?? null;
 
 /**
@@ -129,6 +130,23 @@ export async function applyMembership(q: Queryable, userId: number, membership: 
 }
 
 export function createGroupService(db: Db, api: GroupApi) {
+  /** ให้ยศใหม่ก่อนค่อยถอดยศทหารเก่า: ถ้าล้มกลางทางจะไม่เหลือคนไร้ยศ */
+  async function swap(targetId: number, membership: Membership, roles: GroupRole[], next: GroupRole) {
+    const old = membership.roleIds
+      .map((id) => roles.find((r) => r.id === id))
+      .filter((r): r is GroupRole => !!r && r.id !== next.id && isLadder(r));
+    const had = membership.roleIds.includes(next.id);
+    if (had && !old.length) throw new ActionError(409, "สมาชิกอยู่ยศนี้แล้ว");
+    if (!had) await api.assignRole(membership.id, next.id);
+    const failed: GroupRole[] = [];
+    for (const r of old) await api.unassignRole(membership.id, r.id).catch(() => failed.push(r));
+
+    const roleIds = [...membership.roleIds.filter((id) => !old.some((r) => r.id === id && !failed.includes(r))), next.id];
+    await applyMembership(db, targetId, { ...membership, roleIds });
+    const warning = failed.length ? `ให้ยศใหม่แล้ว แต่ถอดยศเดิมไม่สำเร็จ: ${failed.map((r) => r.name).join(", ")} กรุณาถอดในกลุ่ม` : null;
+    return { old, warning };
+  }
+
   async function fetchRoles(): Promise<GroupRole[]> {
     const roles = await api.listRoles();
     if (!roles.length) throw new ActionError(502, "ไม่พบบทบาทในกลุ่ม ตรวจ ROBLOX_GROUP_ID");
@@ -235,6 +253,32 @@ export function createGroupService(db: Db, api: GroupApi) {
       };
     },
 
+    /**
+     * เลื่อนยศโดยระบบคะแนน: ขึ้นได้ทีละขั้นจากยศที่คาดไว้เท่านั้น
+     * ถ้ายศจริงในกลุ่มเปลี่ยนไปแล้ว จะอัปเดตเว็บให้ตรงแทนการปรับ
+     */
+    async promote(targetId: number, fromRoleId: string, toRoleId: string) {
+      const linked = await account(targetId);
+      if (!linked) throw new ActionError(409, "ยังไม่ได้เชื่อมบัญชี Roblox");
+      const roles = await fetchRoles();
+      const next = roles.find((r) => r.id === toRoleId);
+      const from = roles.find((r) => r.id === fromRoleId);
+      if (!next || !from || next.rank >= OWNER_RANK || !isLadder(next) || next.rank <= from.rank)
+        throw new ActionError(409, "ยศในกลุ่มเปลี่ยนไป กรุณากดรีเฟรชยศจากกลุ่ม");
+      if (!/^OR-[2-9]$/.test(rankCode(next.name) ?? "")) throw new ActionError(403, "ยศนี้เลื่อนอัตโนมัติไม่ได้");
+      const membership = await api.getMembership(linked.roblox_id);
+      if (!membership) throw new ActionError(409, `${linked.username} ยังไม่ได้เข้ากลุ่ม Roblox`);
+      const held = roles.filter((r) => membership.roleIds.includes(r.id));
+      if (held.some((r) => r.rank >= OWNER_RANK)) throw new ActionError(403, "ปรับยศเจ้าของกลุ่มไม่ได้");
+      const current = held.filter(isLadder).sort((a, b) => b.rank - a.rank)[0];
+      if (current?.id !== fromRoleId) {
+        await applyMembership(db, targetId, membership);
+        return { changed: false as const, warning: null };
+      }
+      const { warning } = await swap(targetId, membership, roles, next);
+      return { changed: true as const, warning };
+    },
+
     async changeRank(actorId: number, targetId: number, roleId: string) {
       const actor = await requireChanger(actorId);
       const target = await loadAccess(db, targetId);
@@ -266,20 +310,7 @@ export function createGroupService(db: Db, api: GroupApi) {
         if (next.rank >= myRank) throw new ActionError(403, "ตั้งได้เฉพาะยศที่ต่ำกว่ายศในกลุ่มของคุณ");
       }
 
-      const old = membership.roleIds
-        .map((id) => roles.find((r) => r.id === id))
-        .filter((r): r is GroupRole => !!r && r.id !== next.id && isLadder(r));
-      const had = membership.roleIds.includes(next.id);
-      if (had && !old.length) throw new ActionError(409, "สมาชิกอยู่ยศนี้แล้ว");
-
-      // ให้ยศใหม่ก่อนค่อยถอดยศเก่า: ถ้าล้มกลางทางจะไม่เหลือคนไร้ยศ
-      if (!had) await api.assignRole(membership.id, next.id);
-      const failed: GroupRole[] = [];
-      for (const r of old) await api.unassignRole(membership.id, r.id).catch(() => failed.push(r));
-
-      const roleIds = [...membership.roleIds.filter((id) => !old.some((r) => r.id === id && !failed.includes(r))), next.id];
-      await applyMembership(db, targetId, { ...membership, roleIds });
-      const warning = failed.length ? `ให้ยศใหม่แล้ว แต่ถอดยศเดิมไม่สำเร็จ: ${failed.map((r) => r.name).join(", ")} กรุณาถอดในกลุ่ม` : null;
+      const { old, warning } = await swap(targetId, membership, roles, next);
       await audit(db, {
         actorId,
         source: "web",
