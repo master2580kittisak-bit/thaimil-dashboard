@@ -24,6 +24,7 @@ const config: Config = {
   DISCORD_BOT_TOKEN: "",
   DISCORD_LOG_CHANNEL_ID: "",
   DISCORD_GUILD_ID: "900000000000000009",
+  DISCORD_TRAINING_CHANNEL_ID: "",
   DISCORD_PUBLIC_KEY: publicHex,
   CRON_SECRET: "cron-secret-for-tests",
   GAME_LINK_SECRET: "",

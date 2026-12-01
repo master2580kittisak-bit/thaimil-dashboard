@@ -153,3 +153,10 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
 ทุก 15 นาที (ถี่กว่านั้นฐานข้อมูล Neon ฟรีอาจไม่ได้พักและใช้โควตาหมด)
 
 คำสั่งบอทรับผ่าน HTTP จึงใช้ได้เฉพาะเว็บที่ออนไลน์สาธารณะ ไม่ใช่ localhost
+
+## การฝึกและประกาศใน Discord (เฟส 3)
+1. คลิกขวาห้องประกาศฝึกใน Discord > Copy Channel ID แล้วตั้ง `DISCORD_TRAINING_CHANNEL_ID` (บน Vercel: Settings > Environment Variables แล้ว Redeploy)
+2. ให้บอทมีสิทธิ์ View Channel, Send Messages, Embed Links ในห้องนั้น
+3. ต้องตั้ง `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY` และ Discord Developer Portal > General Information > Interactions Endpoint URL = `https://<โดเมน>/api/discord/interactions` (ใช้กับปุ่มสมัคร/ถอนตัว ไม่ต้อง register คำสั่งใหม่)
+4. เจ้าของเว็บเปิด "ตรวจระบบ" ข้อ "ห้องประกาศฝึกใน Discord" ต้องผ่าน
+5. ไม่ตั้งห้อง = ใช้การฝึกบนเว็บได้ครบ แค่ไม่มีข้อความใน Discord

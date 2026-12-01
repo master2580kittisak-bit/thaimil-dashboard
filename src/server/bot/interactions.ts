@@ -5,10 +5,14 @@ import type { Db } from "../db/index.js";
 import { teamNames } from "../services/teamRegistry.js";
 import type { TeamSyncer } from "../services/teamSync.js";
 import { handleCommand, type BotRequest } from "./commands.js";
+import type { TrainingService } from "../services/training.js";
+import { applicationModal, handleTrainingClick, modalValues, parseCustomId } from "./trainingButtons.js";
 
 export const INTERACTIONS_PATH = "/api/discord/interactions";
 const PING = 1;
 const COMMAND = 2;
+const COMPONENT = 3;
+const MODAL_SUBMIT = 5;
 const AUTOCOMPLETE = 4;
 const EPHEMERAL = 64;
 
@@ -25,6 +29,7 @@ export function validSignature(key: KeyObject, signature: string, timestamp: str
 export interface InteractionDeps {
   db: Db;
   syncer: TeamSyncer;
+  training: TrainingService;
   publicKeyHex: string;
   guildId: string;
   appId: string;
@@ -77,21 +82,27 @@ export function interactionRoutes(app: FastifyInstance, deps: InteractionDeps) {
         return { type: 8, data: { choices: names.map((name) => ({ name, value: name })) } };
       }
 
-      if (i.type !== COMMAND) return reply.code(400).send({ error: "unsupported" });
+      const click = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parseCustomId(i.data?.custom_id) : null;
+      if (i.type !== COMMAND && !click) return reply.code(400).send({ error: "unsupported" });
       if (deps.guildId && i.guild_id !== deps.guildId)
         return { type: 4, data: { content: "บอทนี้ใช้ได้เฉพาะในเซิร์ฟเวอร์ของชีวิตทหารไทย", flags: EPHEMERAL } };
+      if (click?.action === "apply" && i.type === COMPONENT) return applicationModal(click.trainingId);
+      if (click && (click.action === "withdraw") !== (i.type === COMPONENT)) return reply.code(400).send({ error: "unsupported" });
+      const actorDiscordId = String(i.member?.user?.id ?? i.user?.id ?? "");
 
       // ต้องตอบภายใน 3 วินาที: ตอบ "กำลังคิด" ก่อน แล้วค่อยแก้ข้อความเมื่อทำเสร็จ
       const sent = new Promise<void>((resolve) => reply.raw.once("finish", () => resolve()));
       deps.background(
         sent
           .then(async () => {
-            const content = await handleCommand(deps.db, deps.syncer, {
-              command: i.data.name as BotRequest["command"],
-              actorDiscordId: String(i.member?.user?.id ?? i.user?.id ?? ""),
-              targetDiscordId: option("สมาชิก"),
-              team: option("สังกัด"),
-            });
+            const content = click
+              ? await handleTrainingClick(deps.db, deps.training, click, actorDiscordId, modalValues(i.data.components))
+              : await handleCommand(deps.db, deps.syncer, {
+                  command: i.data.name as BotRequest["command"],
+                  actorDiscordId,
+                  targetDiscordId: option("สมาชิก"),
+                  team: option("สังกัด"),
+                });
             await editReply(deps.appId, i.token, content);
             await deps.afterCommand();
           })

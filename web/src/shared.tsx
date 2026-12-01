@@ -118,6 +118,18 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "game.unban": ["ปลดแบนผู้เล่น", UserCheck, "text-emerald-tac"],
   "group.rank": ["ปรับยศในกลุ่ม Roblox", Medal, "text-gold"],
   "group.merge": ["รวมยศ/บทบาทตามกลุ่ม", RefreshCw, "text-olive"],
+  "course.create": ["สร้างหลักสูตร", Medal, "text-sky-tac"],
+  "course.update": ["แก้ไขหลักสูตร", Medal, "text-olive"],
+  "training.create": ["ประกาศฝึก", Megaphone, "text-sky-tac"],
+  "training.cancel": ["ยกเลิกการฝึก", Ban, "text-mute"],
+  "training.close": ["ปิดการฝึก", CircleCheck, "text-olive"],
+  "training.approve": ["ผลการฝึกผ่าน", CircleCheck, "text-emerald-tac"],
+  "training.reject": ["ผลการฝึกไม่ผ่าน", TriangleAlert, "text-danger"],
+  "training.pass": ["ผ่านการฝึก", Medal, "text-emerald-tac"],
+  "training.apply": ["สมัครฝึก", UserPlus, "text-sky-tac"],
+  "training.withdraw": ["ถอนตัวจากการฝึก", Ban, "text-mute"],
+  "training.trainer_join": ["เข้าคุมฝึก", ShieldPlus, "text-gold"],
+  "training.trainer_leave": ["ออกจากการคุมฝึก", Shield, "text-mute"],
   "assignment.create": ["สั่งงาน", Medal, "text-sky-tac"],
   "assignment.cancel": ["ยกเลิกงาน", Ban, "text-mute"],
   "assignment.approve": ["งานผ่าน", CircleCheck, "text-emerald-tac"],
@@ -138,7 +150,7 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
 };
 
 /** กิจกรรมที่ไม่อยู่ใน Log หลังบ้าน (ดูได้ในหน้าความเคลื่อนไหว) */
-export const ACTIVITY_ONLY = new Set(["profile.image", "profile.update", "auth.login", "auth.logout", "bot.command", "roblox.sync"]);
+export const ACTIVITY_ONLY = new Set(["profile.image", "profile.update", "auth.login", "auth.logout", "bot.command", "roblox.sync", "training.apply", "training.withdraw", "training.trainer_join", "training.trainer_leave"]);
 
 export const describe = (l: Log) =>
   l.action === "bot.command"
@@ -149,7 +161,7 @@ export const describe = (l: Log) =>
         ? `${l.detail.from} → ${l.detail.to}`
         : l.action === "member.status"
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
-    : l.action.startsWith("assignment.")
+    : l.action.startsWith("assignment.") || l.action.startsWith("training.") || l.action.startsWith("course.")
       ? [l.detail.title, l.detail.result, l.detail.reason].filter(Boolean).join(" · ")
     : l.action === "rank.change" || l.action === "group.rank" || l.action === "points.promote"
       ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason, l.detail.error].filter(Boolean).join(" · ")

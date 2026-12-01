@@ -25,6 +25,8 @@ import { createAssignments } from "./services/assignments.js";
 import { createPoints, discordAlerter, type Alerter } from "./services/points.js";
 import { createSystemCheck } from "./services/systemCheck.js";
 import { createSyncer, type TeamSyncer } from "./services/teamSync.js";
+import { createTraining } from "./services/training.js";
+import { createTrainingBoard, type TrainingBoard } from "./services/trainingBoard.js";
 
 export interface Deps {
   db: Db;
@@ -40,6 +42,8 @@ export interface Deps {
   jobs?: Jobs;
   systemCheck?: ReturnType<typeof createSystemCheck>;
   alert?: Alerter;
+  /** ข้อความประกาศฝึกใน Discord */
+  board?: TrainingBoard;
   /** ทำงานต่อหลังตอบผู้ใช้แล้ว (บน Vercel คือ waitUntil) */
   background?: (task: Promise<unknown>) => void;
   /** true = ให้คำขอของผู้ใช้ช่วยขยับงานค้าง (ใช้เมื่อไม่มีตัวจับเวลารันค้าง) */
@@ -108,7 +112,16 @@ export async function buildApp(deps: Deps) {
   const syncer = deps.syncer ?? createSyncer(deps.db, deps.roblox);
   const cloud = deps.cloud ?? openCloud(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID);
   const processUnits = deps.processUnits ?? createUnitWorker(deps.db, cloud);
-  const jobs = deps.jobs ?? createJobs(deps.db, syncer, processUnits, deps.notify ?? (async () => {}));
+  const board =
+    deps.board ??
+    createTrainingBoard(deps.db, { botToken: config.DISCORD_BOT_TOKEN, channelId: config.DISCORD_TRAINING_CHANNEL_ID, baseUrl: config.BASE_URL });
+  const jobs = deps.jobs ?? createJobs(deps.db, syncer, processUnits, deps.notify ?? (async () => {}), () => board.runDue());
+  const robloxGroup = deps.groupApi ?? groupApi(config.ROBLOX_GROUP_API_KEY || config.ROBLOX_API_KEY, config.ROBLOX_GROUP_ID);
+  const group = createGroupService(deps.db, robloxGroup);
+  const alert = deps.alert ?? discordAlerter(config.DISCORD_BOT_TOKEN, config.DISCORD_RANK_CHANNEL_ID);
+  const points = createPoints(deps.db, group, alert);
+  const assignments = createAssignments(deps.db, points, alert);
+  const training = createTraining(deps.db, points, alert, board);
   const background = deps.background ?? ((task: Promise<unknown>) => void task.catch((err) => app.log.error(err)));
 
   if (deps.autoJobs) {
@@ -133,6 +146,7 @@ export async function buildApp(deps: Deps) {
   interactionRoutes(app, {
     db: deps.db,
     syncer,
+    training,
     publicKeyHex: config.DISCORD_PUBLIC_KEY,
     guildId: config.DISCORD_GUILD_ID,
     appId: config.DISCORD_CLIENT_ID,
@@ -156,11 +170,6 @@ export async function buildApp(deps: Deps) {
     },
   );
 
-  const robloxGroup = deps.groupApi ?? groupApi(config.ROBLOX_GROUP_API_KEY || config.ROBLOX_API_KEY, config.ROBLOX_GROUP_ID);
-  const group = createGroupService(deps.db, robloxGroup);
-  const alert = deps.alert ?? discordAlerter(config.DISCORD_BOT_TOKEN, config.DISCORD_RANK_CHANNEL_ID);
-  const points = createPoints(deps.db, group, alert);
-  const assignments = createAssignments(deps.db, points, alert);
   const systemCheck = deps.systemCheck ?? createSystemCheck(deps.db, config, robloxGroup, cloud);
   if (deps.autoGroupSync) {
     // รอซิงก์ก่อนตอบ หน้าแรกหลังอัปเดตจึงเห็นชื่อยศใหม่เลย (ไม่รวม cron ส่วน Discord มีเวลาจำกัดและใช้ POST)
@@ -170,7 +179,7 @@ export async function buildApp(deps: Deps) {
     });
   }
   authRoutes(app, deps);
-  apiRoutes(app, { ...deps, points, assignments, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
+  apiRoutes(app, { ...deps, points, assignments, training, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 
   const webDir = fileURLToPath(new URL("../../dist/web/", import.meta.url));
   // บน Vercel ไฟล์หน้าเว็บเสิร์ฟจาก CDN และห้ามโหลด @fastify/static:

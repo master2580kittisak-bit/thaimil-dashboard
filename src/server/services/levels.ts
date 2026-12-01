@@ -39,6 +39,18 @@ export const defaultThreshold = (code: string | null) => {
   return n ? 120 * (Number(n) - 1) : null;
 };
 
-export const canCreateUnit = (who: { isOwner: boolean; level: number }) => who.isOwner || who.level >= UNIT_CREATE_LEVEL;
+// ---------- การฝึก ----------
+/** ตรวจผลการฝึกและให้คะแนน: บอร์ดบริหารและผู้บัญชาการ */
+export const TRAINING_REVIEW_LEVEL = 800;
+export const MAX_TRAINEES = 100;
+export const MAX_TRAINING_IMAGES = 3;
+export const MAX_TRAINING_DAYS = 14;
+/** เช็กชื่อได้ก่อนเวลาเริ่มกี่นาที */
+export const ATTENDANCE_EARLY_MINUTES = 30;
+export const ARMY_TEAM = "กองทัพบก";
+/** ผู้สมัครที่เข้าสถานะ "นักเรียน": ยศพลทหาร หรือสังกัดหลักกองทัพบก */
+export const isStudentApplicant = (tier: string | null, team: string | null) => tier === "private" || team === ARMY_TEAM;
+
+export const canCreateUnit =(who: { isOwner: boolean; level: number }) => who.isOwner || who.level >= UNIT_CREATE_LEVEL;
 
 export const UNIT_CREATE_DENIED = `สร้างหน่วยงานใหม่ได้เฉพาะเจ้าของเว็บ หรือบทบาทลำดับ ${UNIT_CREATE_LEVEL} ขึ้นไป (ผู้บัญชาการสูงสุดขึ้นไป)`;

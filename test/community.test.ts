@@ -16,6 +16,7 @@ const config: Config = {
   DISCORD_BOT_TOKEN: "",
   DISCORD_LOG_CHANNEL_ID: "",
   DISCORD_GUILD_ID: "",
+  DISCORD_TRAINING_CHANNEL_ID: "",
   DISCORD_PUBLIC_KEY: "",
   CRON_SECRET: "",
   GAME_LINK_SECRET: "",
@@ -99,7 +100,7 @@ describe("ประกาศและทำเนียบ", () => {
     const roster = res.json().roster;
     expect(roster.map((p: any) => [p.id, p.rank])).toEqual([[member.id, "พลเอก"], [owner.id, "พลทหาร"]]);
     expect(Object.keys(roster[0]).sort()).toEqual(
-      ["avatarUrl", "effect", "frame", "id", "images", "layout", "name", "primaryTeam", "rank", "rankOrder", "rankTier", "robloxId", "robloxName", "roles", "trainingDone", "unlockedTeams"],
+      ["avatarUrl", "effect", "frame", "id", "images", "layout", "name", "primaryTeam", "rank", "rankOrder", "rankTier", "robloxId", "robloxName", "roles", "student", "trainingDone", "unlockedTeams"],
     );
     expect(roster[1].avatarUrl).toContain("/100000000000000001/abc.png");
   });

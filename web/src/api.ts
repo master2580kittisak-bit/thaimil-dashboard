@@ -16,6 +16,8 @@ export interface Me {
   pendingLink: { username: string; robloxId: string; code: string; expiresAt: string } | null;
   history: Log[];
   profile: ProfileLook;
+  /** ชื่อหลักสูตรถ้ากำลังเป็นนักเรียนเตรียมฝึก */
+  student: string | null;
   customTeams: { id: number; name: string; en: string; description: string; color: string }[];
 }
 export interface ProfileLook {
@@ -55,6 +57,7 @@ export interface Announcement {
 }
 export interface RosterEntry extends ProfileLook {
   primaryTeam: string | null;
+  student: string | null;
   id: number;
   name: string;
   avatarUrl: string | null;

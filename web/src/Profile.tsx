@@ -113,6 +113,7 @@ export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
               ))}
             </div>
             <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+              {me.student && <Badge tone="warn" icon={GraduationCap}>นักเรียนเตรียมฝึก {me.student}</Badge>}
               <Badge tone={roblox ? "ok" : "neutral"} icon={Gamepad2}>{roblox ? `Roblox: ${roblox.username}` : "ยังไม่เชื่อม Roblox"}</Badge>
               <Badge tone={synced && roblox!.trainingDone ? "ok" : "warn"} icon={GraduationCap}>
                 {!synced ? "ยังไม่ได้ตรวจการฝึก" : roblox!.trainingDone ? "ฝึกจบแล้ว" : "ยังไม่พบว่าฝึกจบ"}

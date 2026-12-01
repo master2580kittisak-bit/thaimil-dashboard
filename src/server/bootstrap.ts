@@ -9,6 +9,7 @@ import { openCloud } from "./services/openCloud.js";
 import { seed } from "./services/permissions.js";
 import { robloxApi } from "./services/roblox.js";
 import { createSyncer } from "./services/teamSync.js";
+import { createTrainingBoard } from "./services/trainingBoard.js";
 import { createUnitWorker } from "./services/units.js";
 
 export async function createServer(options: Pick<Deps, "background" | "autoJobs">) {
@@ -22,7 +23,8 @@ export async function createServer(options: Pick<Deps, "background" | "autoJobs"
   const syncer = createSyncer(db, roblox);
   const notify = createNotifier(db, config.DISCORD_BOT_TOKEN, config.DISCORD_LOG_CHANNEL_ID);
   const processUnits = createUnitWorker(db, cloud);
-  const jobs = createJobs(db, syncer, processUnits, notify);
+  const board = createTrainingBoard(db, { botToken: config.DISCORD_BOT_TOKEN, channelId: config.DISCORD_TRAINING_CHANNEL_ID, baseUrl: config.BASE_URL });
+  const jobs = createJobs(db, syncer, processUnits, notify, () => board.runDue());
 
   const app = await buildApp({
     ...options,
@@ -35,6 +37,7 @@ export async function createServer(options: Pick<Deps, "background" | "autoJobs"
     notify,
     processUnits,
     jobs,
+    board,
     discord: discordOAuth(
       config.DISCORD_CLIENT_ID,
       config.DISCORD_CLIENT_SECRET,

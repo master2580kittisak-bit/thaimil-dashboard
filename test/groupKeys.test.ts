@@ -21,6 +21,7 @@ async function keysUsed(mapKey: string, groupKey: string) {
     DISCORD_BOT_TOKEN: "",
     DISCORD_LOG_CHANNEL_ID: "",
     DISCORD_GUILD_ID: "",
+    DISCORD_TRAINING_CHANNEL_ID: "",
     DISCORD_PUBLIC_KEY: "",
     CRON_SECRET: "",
     GAME_LINK_SECRET: "",

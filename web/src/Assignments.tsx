@@ -1,10 +1,11 @@
 /** งานที่มอบหมาย: งานของฉัน, สั่งงาน และตรวจงาน */
-import { CalendarClock, Check, ClipboardList, ImagePlus, ListChecks, Send, Undo2, X } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { CalendarClock, Check, ClipboardList, ListChecks, Send, Undo2, X } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { MAX_AWARD, MAX_TASK_IMAGES } from "../../src/server/services/levels";
-import { api, ApiError } from "./api";
+import { api } from "./api";
 import { Badge, Button, Card, cx, Drawer, Empty, inputClass, Notice, SectionTitle, SkeletonRows, useFeedback, type Tone } from "./components";
 import { Avatar, Rank, time } from "./shared";
+import { AddImages, Images, uploadImages, useList } from "./upload";
 
 type Status = "pending" | "submitted" | "approved" | "returned";
 const STATUS: Record<Status, [string, Tone]> = {
@@ -68,59 +69,6 @@ interface Options { members: Person[]; teams: string[]; ranks: { id: number; nam
 const overdue = (iso: string) => new Date(iso).getTime() < Date.now();
 const imageUrl = (id: number) => `/api/assignments/images/${id}`;
 
-function useList<T>(path: string) {
-  const [items, setItems] = useState<T[] | null>(null);
-  const [error, setError] = useState("");
-  const load = useCallback(
-    () =>
-      api<{ items: T[] }>(path).then(
-        (r) => {
-          setItems(r.items);
-          setError("");
-        },
-        (e) => setError(e.message),
-      ),
-    [path],
-  );
-  useEffect(() => {
-    load();
-  }, [load]);
-  return { items, error, load };
-}
-
-/** รูปจากมือถือมักใหญ่เกินที่เซิร์ฟเวอร์รับ จึงย่อในเครื่องก่อน */
-async function shrink(file: File): Promise<Blob> {
-  if (file.size <= 1_500_000) return file;
-  const bitmap = await createImageBitmap(file).catch(() => null);
-  if (!bitmap) return file;
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? file), "image/jpeg", 0.85));
-}
-
-function Images({ ids, onRemove }: { ids: number[]; onRemove?: (id: number) => void }) {
-  if (!ids.length) return null;
-  return (
-    <div className="flex flex-wrap gap-2">
-      {ids.map((id) => (
-        <div key={id} className="relative z-10">
-          <a href={imageUrl(id)} target="_blank" rel="noreferrer" title="เปิดรูปเต็ม">
-            <img src={imageUrl(id)} alt="รูปหลักฐาน" loading="lazy" className="size-24 rounded-xl object-cover ring-1 ring-white/10" />
-          </a>
-          {onRemove && (
-            <button type="button" aria-label="ลบรูป" onClick={() => onRemove(id)} className="absolute -right-2 -top-2 grid size-8 place-items-center rounded-full border border-white/15 bg-raised">
-              <X className="size-4" aria-hidden />
-            </button>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
 
 const Due = ({ at, warn }: { at: string; warn?: boolean }) => (
   <span className={cx("inline-flex items-center gap-1", warn && overdue(at) && "text-danger")}>
@@ -149,14 +97,7 @@ function TaskDrawer({ task, onClose, onChanged }: { task: MyTask; onClose: () =>
     setBusy(false);
   }
 
-  const upload = (files: File[]) =>
-    run(async () => {
-      for (const file of files.slice(0, MAX_TASK_IMAGES - task.images.length)) {
-        const body = await shrink(file);
-        const res = await fetch(`/api/assignments/work/${task.id}/images`, { method: "POST", headers: { "content-type": body.type }, body });
-        if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).error ?? `อัปรูปไม่สำเร็จ (${res.status})`);
-      }
-    });
+  const upload = (files: File[]) => run(() => uploadImages(`/api/assignments/work/${task.id}/images`, files));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -186,25 +127,8 @@ function TaskDrawer({ task, onClose, onChanged }: { task: MyTask; onClose: () =>
               รายละเอียดหลักฐาน
               <textarea required minLength={3} maxLength={2000} rows={5} value={note} onChange={(e) => setNote(e.target.value)} className={cx(inputClass, "mt-1")} placeholder="ทำอะไรไปบ้าง ที่ไหน เมื่อไร" />
             </label>
-            <Images ids={task.images} onRemove={(id) => run(() => api(`/api/assignments/images/${id}`, "DELETE"))} />
-            {task.images.length < MAX_TASK_IMAGES && (
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-white/15 px-3.5 text-sm text-mute">
-                <ImagePlus className="size-4 shrink-0" aria-hidden />
-                แนบรูป ({task.images.length}/{MAX_TASK_IMAGES})
-                <input
-                  type="file"
-                  multiple
-                  accept="image/png,image/jpeg,image/webp"
-                  className="sr-only"
-                  disabled={busy}
-                  onChange={(e) => {
-                    const files = [...(e.target.files ?? [])];
-                    e.target.value = "";
-                    if (files.length) upload(files);
-                  }}
-                />
-              </label>
-            )}
+            <Images ids={task.images} url={imageUrl} onRemove={(id) => run(() => api(`/api/assignments/images/${id}`, "DELETE"))} />
+            <AddImages count={task.images.length} max={MAX_TASK_IMAGES} busy={busy} onPick={upload} />
             <Button type="submit" variant="primary" icon={Send} loading={busy} className="w-full">
               {task.status === "returned" ? "ส่งงานอีกครั้ง" : "ส่งงาน"}
             </Button>
@@ -217,7 +141,7 @@ function TaskDrawer({ task, onClose, onChanged }: { task: MyTask; onClose: () =>
                 <p className="whitespace-pre-wrap break-words text-sm">{task.note}</p>
               </>
             )}
-            <Images ids={task.images} />
+            <Images ids={task.images} url={imageUrl} />
           </>
         )}
       </div>
@@ -527,7 +451,7 @@ export function ReviewDesk() {
             </details>
           </div>
           <p className="whitespace-pre-wrap break-words rounded-xl bg-white/[0.04] p-3 text-sm">{item.note}</p>
-          <Images ids={item.images} />
+          <Images ids={item.images} url={imageUrl} />
           <div className="flex flex-wrap items-center gap-2 text-xs text-mute">
             ส่งเมื่อ {time(item.submittedAt)} · <Due at={item.dueAt} />
             {item.late && <Badge tone="danger">ส่งช้า</Badge>}

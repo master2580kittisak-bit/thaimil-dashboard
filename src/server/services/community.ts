@@ -100,6 +100,9 @@ export function listRoster(db: Db) {
             COALESCE((SELECT json_object_agg(kind, floor(extract(epoch FROM updated_at)*1000)) FROM profile_images WHERE user_id=u.id), '{}') AS images,
             rb.username AS "robloxName", rb.roblox_id AS "robloxId", rb.training_done AS "trainingDone",
             COALESCE(rb.unlocked_teams, '[]') AS "unlockedTeams", u.primary_team AS "primaryTeam",
+              (SELECT c.name FROM training_applications a JOIN trainings t ON t.id=a.training_id JOIN courses c ON c.id=t.course_id
+                WHERE a.user_id=u.id AND a.status='applied' AND a.is_student AND a.attendance IS NULL AND t.status='open' AND t.ends_at > now() - interval '1 day'
+                ORDER BY t.starts_at LIMIT 1) AS student,
             COALESCE((SELECT json_agg(json_build_object('id',ro.id,'key',ro.key,'name',ro.name,'level',ro.level,'color',ro.color,'teamScope',ur.team_scope)
                                       ORDER BY ro.level DESC)
                         FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id

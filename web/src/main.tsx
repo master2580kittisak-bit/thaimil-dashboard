@@ -26,6 +26,7 @@ import { Regiments } from "./Regiments";
 import { Roles } from "./Roles";
 import { Roster } from "./Roster";
 import { Shell, visiblePages, type Page } from "./Shell";
+import { Courses, MyTrainings, TrainingBoardPage, TrainingDesk, TrainingReview } from "./Training";
 import { installClickSounds } from "./sound";
 import { setCustomTeams } from "./teamInfo";
 import { Units } from "./Units";
@@ -35,7 +36,8 @@ function App() {
   const [error, setError] = useState(
     new URLSearchParams(location.search).has("error") ? "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่" : "",
   );
-  const [page, setPage] = useState<Page>("profile");
+  // ?page= ใช้กับลิงก์จาก Discord หน้าที่ไม่มีสิทธิ์จะตกไปหน้าโปรไฟล์เอง
+  const [page, setPage] = useState<Page>((new URLSearchParams(location.search).get("page") as Page) || "profile");
 
   const load = useCallback(() => {
     api<Me>("/api/me").then((data) => {
@@ -74,6 +76,11 @@ function App() {
   const current = visiblePages(me).some((p) => p.id === page) ? page : "profile";
   return (
     <Shell me={me} page={current} onNavigate={setPage}>
+      {current === "trainings" && <TrainingBoardPage />}
+      {current === "mytrainings" && <MyTrainings />}
+      {current === "traindesk" && <TrainingDesk />}
+      {current === "courses" && <Courses />}
+      {current === "trainreview" && <TrainingReview />}
       {current === "tasks" && <MyTasks />}
       {current === "assign" && <AssignDesk />}
       {current === "review" && <ReviewDesk />}

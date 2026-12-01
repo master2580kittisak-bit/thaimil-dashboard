@@ -164,6 +164,15 @@ export function createSystemCheck(db: Db, config: Config, api: GroupApi, cloud: 
       : fail("เกมไม่ตอบ: ต้องเผยแพร่แมพ ตั้ง Secret ในเกม และมีเซิร์ฟเวอร์เปิดอยู่อย่างน้อย 1");
   }
 
+  async function trainingChannel(): Promise<Result> {
+    if (!config.DISCORD_TRAINING_CHANNEL_ID) return warn("ยังไม่ได้ตั้ง DISCORD_TRAINING_CHANNEL_ID: ประกาศฝึกจะอยู่บนเว็บอย่างเดียว");
+    if (!config.DISCORD_BOT_TOKEN) return fail("ต้องตั้ง DISCORD_BOT_TOKEN");
+    if (!config.DISCORD_PUBLIC_KEY) return fail("ต้องตั้ง DISCORD_PUBLIC_KEY ปุ่มสมัครใน Discord จึงจะใช้ได้");
+    const channel = await discordGet<{ name?: string; guild_id?: string }>(config.DISCORD_BOT_TOKEN, `/channels/${config.DISCORD_TRAINING_CHANNEL_ID}`);
+    if (config.DISCORD_GUILD_ID && channel.guild_id !== config.DISCORD_GUILD_ID) return fail("ห้องนี้ไม่ได้อยู่ในเซิร์ฟเวอร์ที่ตั้งไว้");
+    return ok(`บอทมองเห็นห้อง #${channel.name ?? "?"} (สิทธิ์ส่งข้อความให้ลองประกาศฝึกจริง 1 ครั้ง)`);
+  }
+
   const message = (err: unknown) => {
     if (err instanceof ActionError) return err.message;
     console.error("system check:", (err as Error).message);
@@ -179,6 +188,7 @@ export function createSystemCheck(db: Db, config: Config, api: GroupApi, cloud: 
       single("group.read", "อ่านยศในกลุ่ม Roblox", groupRead),
       single("group.write", "ปรับยศในกลุ่ม Roblox", groupWrite),
       discordBot(),
+      single("discord.training", "ห้องประกาศฝึกใน Discord", trainingChannel),
       single("game.link", "เชื่อมเกมกับเว็บ", gameLink),
     ]);
     return { checks: checks.flat(), botInvite: botInviteUrl(config.DISCORD_CLIENT_ID, config.DISCORD_GUILD_ID) };
