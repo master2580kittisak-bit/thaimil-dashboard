@@ -10,6 +10,7 @@ import { CATEGORIES, deleteAnnouncement, listAnnouncements, listRoster, saveAnno
 import { createRole, deleteRole, updateRole } from "../services/roles.js";
 import { requestTeam, type TeamSyncer } from "../services/teamSync.js";
 import { assertTeam, customTeams, teamNames } from "../services/teamRegistry.js";
+import type { GroupService } from "../services/group.js";
 import { createGameControl } from "../services/gameControl.js";
 import type { OpenCloud } from "../services/openCloud.js";
 import { createUnitWorker } from "../services/units.js";
@@ -38,7 +39,7 @@ const roleBody = z.object({
   permissions: z.array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]])).max(ALL_PERMISSIONS.length),
 });
 
-export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud }) {
+export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService }) {
   const { db, config, roblox, syncer, notify } = deps;
   async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
     const token = req.cookies[SESSION_COOKIE];
@@ -129,6 +130,8 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
   });
 
   const limit = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
+  const syncGroupRank = (userId: number) =>
+    deps.group.syncMember(userId).catch((err) => app.log.warn(`group rank sync: ${(err as Error).message}`));
 
   app.post("/api/me/roblox/start", limit, async (req) => {
     const me = await authed(req, "page.profile");
@@ -143,6 +146,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
     // เชื่อมสำเร็จแล้ว ถ้าอ่านข้อมูลแมพพลาดไม่ต้องยกเลิกการเชื่อม
     try {
       await syncPlayer(db, roblox, me.userId, !!config.DISCORD_GUILD_ID);
+      await syncGroupRank(me.userId);
     } catch (err) {
       if (!(err instanceof ActionError)) throw err;
       return { ok: true, warning: `เชื่อมบัญชีสำเร็จ แต่ยังตรวจการฝึกไม่ได้: ${err.message}` };
@@ -153,6 +157,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
   app.post("/api/me/roblox/sync", limit, async (req) => {
     const me = await authed(req, "page.profile");
     await syncPlayer(db, roblox, me.userId, !!config.DISCORD_GUILD_ID);
+    await syncGroupRank(me.userId);
     await logActivity(db, me.userId, "roblox.sync");
     return { ok: true };
   });
@@ -170,7 +175,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
       `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name,
               CASE WHEN u.avatar_hidden THEN NULL ELSE u.avatar END AS avatar, u.avatar_hidden AS "avatarHidden",
               COALESCE((SELECT json_object_agg(kind, floor(extract(epoch FROM updated_at)*1000)) FROM profile_images WHERE user_id=u.id), '{}') AS images,
-              u.status, u.primary_team AS "primaryTeam", r.name AS rank, u.rank_id AS "rankId", u.in_guild AS "inGuild",
+              u.status, u.primary_team AS "primaryTeam", u.rank_from_group AS "rankFromGroup", r.name AS rank, u.rank_id AS "rankId", u.in_guild AS "inGuild",
               rb.username AS "robloxName", rb.training_done AS "trainingDone",
               COALESCE(rb.unlocked_teams, '[]') AS "unlockedTeams",
               COALESCE((SELECT json_agg(json_build_object('team',tu.team_name,'unlocked',tu.unlocked,'status',tu.status,'error',tu.last_error))
@@ -258,6 +263,30 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
     return { ok: true };
   });
 
+  // ---------- ยศในกลุ่ม Roblox ----------
+  const groupLimit = { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } };
+
+  app.get("/api/group", async (req) => {
+    await authed(req, "page.members");
+    return deps.group.roles();
+  });
+
+  app.post("/api/group/refresh", { config: { rateLimit: { max: 3, timeWindow: "1 minute" } } }, async (req) => {
+    const actor = await authed(req);
+    return deps.group.refresh(actor.userId);
+  });
+
+  app.get<{ Params: { userId: string } }>("/api/members/:userId/group", groupLimit, async (req) => {
+    const actor = await authed(req);
+    return deps.group.memberRoles(actor.userId, id.parse(req.params.userId));
+  });
+
+  app.put<{ Params: { userId: string } }>("/api/members/:userId/group-rank", groupLimit, async (req) => {
+    const actor = await authed(req);
+    const body = z.object({ roleId: z.string().regex(/^\d{1,20}$/) }).parse(req.body);
+    return deps.group.changeRank(actor.userId, id.parse(req.params.userId), body.roleId);
+  });
+
   app.get("/api/overview", async (req) => {
     await authed(req, "page.admin");
     const [counts] = await db.query(
@@ -316,7 +345,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
   app.get("/api/handbook", async (req) => {
     await authed(req, "page.profile");
     return {
-      ranks: await db.query('SELECT id, name, sort_order AS "order" FROM ranks ORDER BY sort_order DESC'),
+      ranks: await db.query('SELECT id, name, sort_order AS "order", tier FROM ranks ORDER BY sort_order DESC'),
       // ให้ทุกคนดูได้ว่าบทบาทไหนทำอะไรได้ (ไม่บอกว่าใครถือบทบาทไหน)
       roles: await db.query(
         `SELECT r.id, r.key, r.name, r.level, r.color,

@@ -1,7 +1,9 @@
 import { Ban, Medal, RefreshCw, Shield, ShieldPlus, TriangleAlert, Unlink, UserCheck } from "lucide-react";
 import { useState } from "react";
+import { GROUP_RANK_LEVEL } from "../../src/server/services/levels";
 import { api, type Me, type Member, type Role } from "./api";
 import { Badge, Button, cx, Drawer, inputClass, Switch, useFeedback, type ConfirmOptions } from "./components";
+import { GroupRankControl } from "./GroupRank";
 import { Moderation } from "./Moderation";
 import { Avatar, Rank, RoleChip, StatusBadge } from "./shared";
 
@@ -124,7 +126,14 @@ export function MemberDrawer({ me, member: m, roles, teams, ranks, onClose, relo
           </section>
         )}
 
-        {canRank && (
+        {manage && m.id !== me.user.id && (me.isOwner || (has("group.rank") && me.level >= GROUP_RANK_LEVEL)) && (
+          <GroupRankControl member={m} busy={busy} ask={(options, done, action) => ask(options, done, action)} />
+        )}
+
+        {canRank && m.rankFromGroup && (
+          <p className="text-xs text-mute">ยศ "{m.rank}" มาจากกลุ่ม Roblox ปรับได้ที่หัวข้อยศในกลุ่ม</p>
+        )}
+        {canRank && !m.rankFromGroup && (
           <section>
             <h3 className={heading}><Medal className="size-4 text-gold" aria-hidden />ยศ</h3>
             <select

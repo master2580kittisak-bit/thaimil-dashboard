@@ -163,6 +163,8 @@ export function changeRank(
       if (theirs >= mine || (next?.sort_order ?? 0) >= mine) throw deny("เลื่อนยศได้เฉพาะยศที่ต่ำกว่าของคุณเอง");
     }
     if (!next) throw new ActionError(404, "ไม่พบยศ");
+    if ((await q.query("SELECT 1 FROM users WHERE id=$1 AND rank_from_group", [targetId])).length)
+      throw new ActionError(409, "ยศของสมาชิกคนนี้มาจากกลุ่ม Roblox ให้ปรับที่หัวข้อ \"ยศในกลุ่ม Roblox\"");
     const [prev] = await q.query<{ rank_id: number | null; name: string | null }>(
       "SELECT u.rank_id, r.name FROM users u LEFT JOIN ranks r ON r.id=u.rank_id WHERE u.id=$1",
       [targetId],

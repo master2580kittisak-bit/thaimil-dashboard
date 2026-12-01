@@ -108,6 +108,8 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "game.command": ["คำสั่งเกมจากเว็บ", Bot, "text-gold"],
   "game.ban": ["แบนผู้เล่น", Ban, "text-danger"],
   "game.unban": ["ปลดแบนผู้เล่น", UserCheck, "text-emerald-tac"],
+  "group.rank": ["ปรับยศในกลุ่ม Roblox", Medal, "text-gold"],
+  "group.refresh": ["รีเฟรชยศจากกลุ่ม", RefreshCw, "text-olive"],
   "owner.bootstrap": ["ตั้งเจ้าของเว็บคนแรก", Crown, "text-gold"],
   "roblox.link": ["เชื่อมบัญชี Roblox", Link2, "text-emerald-tac"],
   "roblox.unlink": ["ยกเลิกการเชื่อม Roblox", Unlink, "text-danger"],
@@ -129,8 +131,8 @@ export const describe = (l: Log) =>
         ? `${l.detail.from} → ${l.detail.to}`
         : l.action === "member.status"
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
-    : l.action === "rank.change"
-      ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason].filter(Boolean).join(" · ")
+    : l.action === "rank.change" || l.action === "group.rank"
+      ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason, l.detail.error].filter(Boolean).join(" · ")
       : [l.detail.command, l.detail.item, l.detail.result, l.detail.title, l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
 
 export const time = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });

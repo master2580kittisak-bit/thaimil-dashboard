@@ -15,29 +15,30 @@ const STEPS = [
   ["ย้ายสังกัด", "กรมอื่นต้องให้ทีมงานปลดล็อกผ่านเว็บหรือบอท Discord ก่อน จึงเลือกได้ในเกม"],
 ];
 
-const TIERS: [string, number, number][] = [
-  ["ชั้นนายพล", 14, 99],
-  ["นายทหารสัญญาบัตร", 8, 13],
-  ["นายทหารประทวน", 2, 7],
-  ["พลทหาร", 0, 1],
-];
+const TIERS = [
+  ["general", "ชั้นนายพล"],
+  ["field", "นายทหารชั้นนายพัน"],
+  ["officer", "นายทหารสัญญาบัตร"],
+  ["nco", "นายทหารประทวน"],
+  ["private", "พลทหาร"],
+] as const;
 
 function RankTable() {
-  const [ranks, setRanks] = useState<{ id: number; name: string; order: number }[] | null>(null);
+  const [ranks, setRanks] = useState<{ id: number; name: string; order: number; tier: string }[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    api<{ ranks: { id: number; name: string; order: number }[] }>("/api/handbook").then((r) => setRanks(r.ranks), (e) => setError(e.message));
+    api<{ ranks: { id: number; name: string; order: number; tier: string }[] }>("/api/handbook").then((r) => setRanks(r.ranks), (e) => setError(e.message));
   }, []);
   if (error) return <Notice tone="danger">{error}</Notice>;
   if (!ranks) return <SkeletonRows />;
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      {TIERS.map(([tier, from, to]) => {
-        const rows = ranks.filter((r) => r.order >= from && r.order <= to).sort((a, b) => b.order - a.order);
+      {TIERS.map(([key, tier]) => {
+        const rows = ranks.filter((r) => r.tier === key).sort((a, b) => b.order - a.order);
         if (!rows.length) return null;
         return (
           <Card key={tier} className="p-5">
-            <h3 className={cx("mb-3 font-semibold", from >= 8 ? "text-gold" : "text-olive")}>{tier}</h3>
+            <h3 className={cx("mb-3 font-semibold", ["general", "field", "officer"].includes(key) ? "text-gold" : "text-olive")}>{tier}</h3>
             <ol className="divide-y divide-white/5">
               {rows.map((r) => (
                 <li key={r.id} className="flex items-center gap-3 py-2 text-sm">

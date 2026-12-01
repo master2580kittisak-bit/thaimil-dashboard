@@ -12,7 +12,7 @@ interface Data {
 const FILTERS: [string, string, (a: string) => boolean][] = [
   ["all", "ทั้งหมด", () => true],
   ["auth", "การเข้าระบบ", (a) => a.startsWith("auth.")],
-  ["rank", "ยศและสถานะ", (a) => a === "rank.change" || a === "member.status"],
+  ["rank", "ยศและสถานะ", (a) => a === "rank.change" || a === "group.rank" || a === "member.status"],
   ["team", "สังกัด", (a) => a.startsWith("team.") || a.startsWith("regiment.")],
   ["bot", "คำสั่งบอท", (a) => a === "bot.command"],
   ["role", "บทบาท", (a) => a.startsWith("role.")],

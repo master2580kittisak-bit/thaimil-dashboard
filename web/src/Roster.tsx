@@ -7,9 +7,7 @@ import { Banner, Effects, Framed, imageUrl } from "./decor";
 import { Rank, RoleChip } from "./shared";
 import { TEAM_INFO, teamNames } from "./teamInfo";
 
-// ลำดับยศ (ranks.sort_order): 14+ นายพล, 11-13 นายพัน
-const GENERAL = 14;
-const FIELD = 11;
+const isLeader = (p: RosterEntry) => p.rankTier === "general" || p.rankTier === "field";
 
 function Portrait({ p, className }: { p: RosterEntry; className: string }) {
   const base = cx("shrink-0 rounded-full object-cover", className);
@@ -21,7 +19,7 @@ function Portrait({ p, className }: { p: RosterEntry; className: string }) {
 }
 
 function Leader({ p, onOpen }: { p: RosterEntry; onOpen: () => void }) {
-  const general = p.rankOrder >= GENERAL;
+  const general = p.rankTier === "general";
   const Icon = general ? Crown : Star;
   return (
     <button
@@ -106,7 +104,7 @@ function ProfileView({ p }: { p: RosterEntry }) {
       <div className="relative -mt-14 space-y-5 p-5">
         <div className="flex flex-col items-center gap-2 text-center">
           <Framed frame={p.frame}>
-            <Portrait p={p} className={cx("size-24 text-3xl", p.frame === "none" && (p.rankOrder >= FIELD ? "ring-2 ring-gold/70" : "ring-2 ring-white/20"))} />
+            <Portrait p={p} className={cx("size-24 text-3xl", p.frame === "none" && (isLeader(p) ? "ring-2 ring-gold/70" : "ring-2 ring-white/20"))} />
           </Framed>
           <h3 className="break-all text-xl font-bold">{p.name}</h3>
           <Rank name={p.rank} />
@@ -141,8 +139,8 @@ export function Roster() {
     (p) => (!team || p.unlockedTeams.includes(team)) && (!q || [p.name, p.robloxName, p.rank].some((v) => v?.toLowerCase().includes(q))),
   );
   // รายการมาเรียงยศสูงไปต่ำจากเซิร์ฟเวอร์แล้ว
-  const leaders = shown?.filter((p) => p.rankOrder >= FIELD) ?? [];
-  const rest = shown?.filter((p) => p.rankOrder < FIELD) ?? [];
+  const leaders = shown?.filter(isLeader) ?? [];
+  const rest = shown?.filter((p) => !isLeader(p)) ?? [];
 
   return (
     <>

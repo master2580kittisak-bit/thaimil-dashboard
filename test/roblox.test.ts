@@ -21,6 +21,8 @@ const config: Config = {
   CRON_SECRET: "",
   DISCORD_LOG_CHANNEL_ID: "",
   ROBLOX_UNIVERSE_ID: "1",
+  ROBLOX_GROUP_ID: "1073699718",
+  ROBLOX_GROUP_API_KEY: "",
 };
 
 // Roblox ปลอม

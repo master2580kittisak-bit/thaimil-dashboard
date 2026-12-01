@@ -23,6 +23,8 @@ const config: Config = {
   CRON_SECRET: "",
   ROBLOX_API_KEY: "",
   ROBLOX_UNIVERSE_ID: "1",
+  ROBLOX_GROUP_ID: "1073699718",
+  ROBLOX_GROUP_API_KEY: "",
 };
 
 let db: Db;

@@ -28,6 +28,8 @@ const config: Config = {
   CRON_SECRET: "cron-secret-for-tests",
   ROBLOX_API_KEY: "",
   ROBLOX_UNIVERSE_ID: "1",
+  ROBLOX_GROUP_ID: "1073699718",
+  ROBLOX_GROUP_API_KEY: "",
 };
 
 const game = new Set<string>();

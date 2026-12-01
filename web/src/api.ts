@@ -1,7 +1,7 @@
 import type { Block, Effect, Frame, ImageKind } from "../../src/server/services/profileOptions";
 
 export interface Role { id: number; key: string | null; name: string; level: number; color: string; permissions?: string[]; teamScope?: string }
-export interface Member { id: number; discordId: string; name: string; avatar: string | null; status: "pending" | "active" | "suspended"; rank: string | null; rankId?: number | null; inGuild?: boolean | null; primaryTeam?: string | null; avatarHidden?: boolean; images?: ProfileLook["images"]; roles: Role[]; robloxName?: string | null; trainingDone?: boolean | null; unlockedTeams?: string[]; teamJobs?: { team: string; unlocked: boolean; status: "pending" | "synced" | "failed"; error: string | null }[] }
+export interface Member { id: number; discordId: string; name: string; avatar: string | null; status: "pending" | "active" | "suspended"; rank: string | null; rankId?: number | null; inGuild?: boolean | null; primaryTeam?: string | null; avatarHidden?: boolean; rankFromGroup?: boolean; images?: ProfileLook["images"]; roles: Role[]; robloxName?: string | null; trainingDone?: boolean | null; unlockedTeams?: string[]; teamJobs?: { team: string; unlocked: boolean; status: "pending" | "synced" | "failed"; error: string | null }[] }
 export interface Me {
   user: Omit<Member, "roles"> & { createdAt: string };
   roles: (Role & { teamScope: string })[];
@@ -59,6 +59,7 @@ export interface RosterEntry extends ProfileLook {
   avatarUrl: string | null;
   rank: string | null;
   rankOrder: number;
+  rankTier: "general" | "field" | "officer" | "nco" | "private";
   robloxName: string | null;
   robloxId: string | null;
   trainingDone: boolean | null;

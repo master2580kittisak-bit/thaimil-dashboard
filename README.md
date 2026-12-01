@@ -70,6 +70,13 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
 คำสั่งแบบ !menu / !g ส่งผ่าน `WEBCMD_<id>` + หัวข้อ `WebCommand` ให้ `Server.WebControl` ในแมพ
 การแบนใช้ Open Cloud User Restrictions โดยตรง
 
+## ยศในกลุ่ม Roblox
+- ยศบนเว็บดึงจากบทบาทของกลุ่ม `ROBLOX_GROUP_ID` ที่ชื่อขึ้นต้น `[OR-..]` / `[OF-..]` (บทบาทอื่นไม่ถูกแตะ)
+- ปุ่ม "รีเฟรชยศจากกลุ่ม" อยู่ในหน้าบทบาท และอัปเดตเองเมื่อสมาชิกกดตรวจสถานะ
+- ปรับยศ: เจ้าของเว็บ หรือสิทธิ์ `group.rank` ที่ลำดับ 800+ (ใช้ assignRole/unassignRole)
+- ใช้สองคีย์: `ROBLOX_API_KEY` (บัญชีเจ้าของแมพ) กับแมพเท่านั้น และ `ROBLOX_GROUP_API_KEY` (บัญชีที่จัดการกลุ่ม) กับ Group API; ไม่ใส่ตัวหลังจะใช้ตัวแรกแทน
+- คีย์กลุ่มต้องมี `group:read` `group:write` และบัญชีเจ้าของคีย์ต้องมีสิทธิ์จัดการยศที่ต่ำกว่า
+
 ## สิทธิ์ API Key ทั้งหมด
 - universe-datastores: Read, Create, Update
 - messaging-service: Publish

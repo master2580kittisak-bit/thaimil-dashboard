@@ -1,7 +1,7 @@
 /** สรุปหน้าเดียว: บทบาทไหนทำอะไรได้ (อ่านจากค่าจริงในระบบ เจ้าของปรับสิทธิ์แล้วตารางเปลี่ยนตาม) */
 import { Check, Medal, Minus, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
-import { canCreateUnit, UNIT_CREATE_LEVEL } from "../../src/server/services/levels";
+import { canCreateUnit, GROUP_RANK_LEVEL, UNIT_CREATE_LEVEL } from "../../src/server/services/levels";
 import { api, type Me, type Role } from "./api";
 import { Badge, Card, cx, Notice, SkeletonRows } from "./components";
 
@@ -22,7 +22,11 @@ const ROWS: { label: string; perms?: string[]; rule?: (r: GuideRole) => boolean 
   { label: "กำหนดสังกัดหลัก", perms: ["regiment.assign"] },
   { label: "ประกาศประจำกรม", perms: ["regiment.announce", "announcement.manage"] },
   { label: "ประกาศรวมทั้งเว็บ", perms: ["announcement.manage"] },
-  { label: "เลื่อน / ลดยศ", perms: ["rank.change"] },
+  { label: "เลื่อน / ลดยศบนเว็บ", perms: ["rank.change"] },
+  {
+    label: "ปรับยศในกลุ่ม Roblox (800+)",
+    rule: (r) => r.key === "owner" || (r.key !== "chief" && r.level >= GROUP_RANK_LEVEL && r.permissions.includes("group.rank")),
+  },
   { label: "เปิดใช้งาน / ระงับสมาชิก", perms: ["member.activate", "member.suspend"] },
   { label: "ลบรูปไม่เหมาะสม", perms: ["profile.moderate"] },
   { label: "มอบ / ถอดบทบาท", perms: ["role.assign"] },
@@ -72,7 +76,7 @@ export function RoleGuide({ me }: { me: Me }) {
         </Card>
         <Card className="p-4">
           <h3 className="flex items-center gap-2 font-semibold"><Medal className="size-5 text-gold" aria-hidden />ยศทหาร = ตำแหน่งในกองทัพ</h3>
-          <p className="mt-1 text-sm text-mute">พลทหารถึงพลเอก ใช้แสดงและเรียงทำเนียบ ไม่ได้ให้สิทธิ์อะไรบนเว็บ</p>
+          <p className="mt-1 text-sm text-mute">ชื่อยศตรงกับกลุ่ม Roblox ใช้แสดงและเรียงทำเนียบ ไม่ได้ให้สิทธิ์อะไรบนเว็บ</p>
         </Card>
       </div>
 

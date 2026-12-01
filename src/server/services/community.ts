@@ -94,7 +94,7 @@ export function listRoster(db: Db) {
     `SELECT u.id, u.discord_name AS name,
             CASE WHEN u.avatar IS NULL OR u.avatar_hidden THEN NULL
                  ELSE 'https://cdn.discordapp.com/avatars/' || u.discord_id || '/' || u.avatar || '.png?size=128' END AS "avatarUrl",
-            r.name AS rank, COALESCE(r.sort_order, 0) AS "rankOrder",
+            r.name AS rank, COALESCE(r.sort_order, 0) AS "rankOrder", COALESCE(r.tier, 'private') AS "rankTier",
             COALESCE(ps.frame,'none') AS frame, COALESCE(ps.effect,'none') AS effect,
             COALESCE(ps.layout, '["cover","roblox","teams","history"]') AS layout,
             COALESCE((SELECT json_object_agg(kind, floor(extract(epoch FROM updated_at)*1000)) FROM profile_images WHERE user_id=u.id), '{}') AS images,

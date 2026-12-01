@@ -3,6 +3,9 @@
 /** สร้างหน่วยงานใหม่ได้: เจ้าของเว็บ หรือบทบาทลำดับนี้ขึ้นไป (ผู้บัญชาการสูงสุด = 800) */
 export const UNIT_CREATE_LEVEL = 800;
 
+/** ปรับยศในกลุ่ม Roblox: เจ้าของเว็บ หรือมีสิทธิ์ group.rank ที่ลำดับนี้ขึ้นไป */
+export const GROUP_RANK_LEVEL = 800;
+
 export const canCreateUnit = (who: { isOwner: boolean; level: number }) => who.isOwner || who.level >= UNIT_CREATE_LEVEL;
 
 export const UNIT_CREATE_DENIED = `สร้างหน่วยงานใหม่ได้เฉพาะเจ้าของเว็บ หรือบทบาทลำดับ ${UNIT_CREATE_LEVEL} ขึ้นไป (ผู้บัญชาการสูงสุดขึ้นไป)`;

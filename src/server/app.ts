@@ -12,6 +12,8 @@ import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
 import type { DiscordOAuth } from "./services/auth.js";
 import type { GameControl } from "./services/gameControl.js";
+import { createGroupService } from "./services/group.js";
+import { groupApi, type GroupApi } from "./services/groupApi.js";
 import { createJobs, type Jobs } from "./services/jobs.js";
 import { createUnitWorker } from "./services/units.js";
 import { openCloud, type OpenCloud } from "./services/openCloud.js";
@@ -28,6 +30,7 @@ export interface Deps {
   cloud?: OpenCloud;
   processUnits?: () => Promise<void>;
   game?: GameControl;
+  groupApi?: GroupApi;
   jobs?: Jobs;
   /** ทำงานต่อหลังตอบผู้ใช้แล้ว (บน Vercel คือ waitUntil) */
   background?: (task: Promise<unknown>) => void;
@@ -118,8 +121,12 @@ export async function buildApp(deps: Deps) {
     afterCommand: async () => deps.notify?.(),
   });
 
+  const group = createGroupService(
+    deps.db,
+    deps.groupApi ?? groupApi(config.ROBLOX_GROUP_API_KEY || config.ROBLOX_API_KEY, config.ROBLOX_GROUP_ID),
+  );
   authRoutes(app, deps);
-  apiRoutes(app, { ...deps, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
+  apiRoutes(app, { ...deps, group, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 
   const webDir = fileURLToPath(new URL("../../dist/web/", import.meta.url));
   // บน Vercel ไฟล์หน้าเว็บเสิร์ฟจาก CDN และห้ามโหลด @fastify/static:

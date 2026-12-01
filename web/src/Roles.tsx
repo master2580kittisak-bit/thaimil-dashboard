@@ -2,6 +2,7 @@ import { Crown, Pencil, Plus, Save, Search, Shield, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { canCreateUnit, UNIT_CREATE_LEVEL } from "../../src/server/services/levels";
 import { api, type Me, type Role } from "./api";
+import { GroupPanel } from "./GroupRank";
 import { Badge, Button, Card, cx, Empty, inputClass, Modal, Notice, SkeletonRows, Switch, useFeedback } from "./components";
 
 interface Permission { key: string; label: string; category: string }
@@ -122,6 +123,8 @@ export function Roles({ me, onChanged }: { me: Me; onChanged: () => void }) {
           </ul>
         )}
       </div>
+
+      <GroupPanel me={me} />
 
       {draft && (
         <Modal wide title={draft.id === null ? "บทบาทใหม่" : `แก้ไข: ${draft.name}`} onClose={() => setDraft(null)}>
