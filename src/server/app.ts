@@ -14,7 +14,7 @@ import type { DiscordOAuth } from "./services/auth.js";
 import type { GameControl } from "./services/gameControl.js";
 import { COMMIT, VERSION } from "./version.js";
 import { ActionError } from "./services/errors.js";
-import { checkGameAuth, GAME_LINK_PATH, gameEventSchema, receiveGameEvent } from "./services/gameLink.js";
+import { checkGameAuth, GAME_LINK_PATH, GAME_PERMISSION_PATH, gameEventSchema, gamePermission, permissionSchema, receiveGameEvent } from "./services/gameLink.js";
 import { createGroupService } from "./services/group.js";
 import { groupApi, type GroupApi } from "./services/groupApi.js";
 import { createJobs, type Jobs } from "./services/jobs.js";
@@ -85,7 +85,8 @@ export async function buildApp(deps: Deps) {
       !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
       req.headers.origin !== origin &&
       route !== INTERACTIONS_PATH &&
-      route !== GAME_LINK_PATH
+      route !== GAME_LINK_PATH &&
+      route !== GAME_PERMISSION_PATH
     ) {
       return reply.code(403).send({ error: "คำขอมาจากต้นทางที่ไม่อนุญาต" });
     }
@@ -139,6 +140,12 @@ export async function buildApp(deps: Deps) {
   });
 
   // ตรวจกุญแจใน onRequest คือก่อนอ่านเนื้อหาที่ส่งมา
+  app.post(
+    GAME_PERMISSION_PATH,
+    { bodyLimit: 1024, onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization) },
+    async (req) => gamePermission(deps.db, config.ROBLOX_UNIVERSE_ID, permissionSchema.parse(req.body)),
+  );
+
   app.post(
     GAME_LINK_PATH,
     { bodyLimit: 16 * 1024, onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization) },

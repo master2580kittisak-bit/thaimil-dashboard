@@ -8,11 +8,24 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { Db, Queryable } from "../db/index.js";
+import { loadAccess } from "./access.js";
 import { ActionError } from "./errors.js";
 import type { OpenCloud } from "./openCloud.js";
 
 export const GAME_LINK_PATH = "/api/game-link/events";
 export const GAME_LINK_TOPIC = "WebLink";
+export const GAME_PERMISSION_PATH = "/api/game-link/permission";
+export const permissionSchema = z.object({ universeId: z.string().regex(/^\d{1,20}$/), robloxId: z.string().regex(/^\d{1,20}$/) });
+/** ลำดับบทบาทบนเว็บที่ใช้คำสั่งดูแลในเกมได้ (เช่น เปิดอมตะ) */
+export const GAME_STAFF_LEVEL = 800;
+
+/** เกมถามว่าผู้เล่นคนนี้มีลำดับ 800+ ไหม (เฉพาะบัญชีที่ยืนยันกับเว็บแล้ว บทบาทจำกัดกรมไม่นับ) */
+export async function gamePermission(q: Queryable, universeId: string, body: z.infer<typeof permissionSchema>) {
+  if (body.universeId !== universeId) throw new ActionError(403, "ไม่ใช่เกมที่อนุญาต");
+  const [row] = await q.query<{ user_id: number }>("SELECT user_id FROM roblox_accounts WHERE roblox_id=$1", [body.robloxId]);
+  const access = row ? await loadAccess(q, row.user_id) : null;
+  return { commander: !!access && access.level >= GAME_STAFF_LEVEL };
+}
 const MAX_SKEW_SECONDS = 300;
 /** ต้องนานกว่า MAX_SKEW_SECONDS มาก ไม่เช่นนั้นข้อมูลเดิมจะถูกรับซ้ำได้ */
 const KEEP_DAYS = 2;

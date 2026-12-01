@@ -243,6 +243,39 @@ describe("คะแนน เลื่อนยศอัตโนมัติ �
   });
 });
 
+describe("เกมถามสิทธิ์ 800+", () => {
+  it("ต้องมีกุญแจ เกมต้องตรง และตอบ true เฉพาะบัญชีที่เชื่อมแล้วลำดับ 800 ขึ้นไป", async () => {
+    const testDb = await openDb("");
+    await migrate(testDb);
+    await seed(testDb);
+    const server = await buildApp({
+      db: testDb,
+      config: { ...config, GAME_LINK_SECRET: "k".repeat(40) },
+      roblox: robloxApi("", "1"),
+      discord: { authorizeUrl: (s) => s, exchange: async () => ({ id: "1", name: "a", avatar: null }) },
+    });
+    const ask = (robloxId: string, auth = `Bearer ${"k".repeat(40)}`, universeId = "1") =>
+      server.inject({ method: "POST", url: "/api/game-link/permission", payload: { universeId, robloxId }, headers: { authorization: auth } });
+    const add = async (n: number, key: string, scope = "", status = "active") => {
+      const [u] = await testDb.query("INSERT INTO users (discord_id,discord_name,status) VALUES ($1,'x',$2) RETURNING id", [`2000000000000000${n}0`, status]);
+      await testDb.query("INSERT INTO user_roles (user_id,role_id,team_scope) SELECT $1,id,$3 FROM roles WHERE key=$2", [u!.id, key, scope]);
+      await testDb.query("INSERT INTO roblox_accounts (user_id,roblox_id,username,display_name) VALUES ($1,$2,'u','u')", [u!.id, String(n)]);
+    };
+    await add(1, "commander");
+    await add(2, "board");
+    await add(3, "chief", "กองทัพบก");
+    await add(4, "member");
+    await add(5, "commander", "", "suspended");
+    const answers = [];
+    for (const id of ["1", "2", "3", "4", "5", "99"]) answers.push((await ask(id)).json().commander);
+    expect(answers).toEqual([true, true, false, false, false, false]);
+    expect((await ask("1", "Bearer wrong")).statusCode).toBe(401);
+    expect((await ask("1", undefined, "2")).statusCode).toBe(403);
+    await server.close();
+    await testDb.close();
+  });
+});
+
 describe("แจ้งเตือน Discord", () => {
   it("ส่งเป็น embed พร้อมรูป กันจัดรูปแบบจากข้อความผู้ใช้ และไม่ล้มเมื่อ Discord ปฏิเสธ", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(new Response("", { status: 403 }));
