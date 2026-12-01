@@ -145,7 +145,7 @@ describe("ปลดล็อกสังกัดและซิงก์", () =
 
 describe("บอร์ดบริหาร (900+) กับการปลดล็อกสังกัด", () => {
   type User = Awaited<ReturnType<typeof login>>;
-  let owner: User, board: User, peer: User, commander: User;
+  let owner: User, board: User, peer: User, commander: User, low: User;
   const set = (who: User, target: User, unlocked: boolean) =>
     who.call("POST", `/api/members/${target.id}/teams`, { team: "กองทัพบก", unlocked });
 
@@ -168,8 +168,13 @@ describe("บอร์ดบริหาร (900+) กับการปลด�
     board = await login("100000000000000002");
     peer = await login("100000000000000003");
     commander = await login("100000000000000004");
+    low = await login("100000000000000005");
+    // บทบาทต่ำกว่า 800 ที่มีสิทธิ์ปลด/ล็อก
+    const [role] = await db.query("INSERT INTO roles (name,level,color) VALUES ('ต่ำกว่าเกณฑ์',799,'#000000') RETURNING id");
+    await db.query("INSERT INTO role_permissions VALUES ($1,'team.unlock'), ($1,'team.lock')", [role!.id]);
+    await db.query("INSERT INTO user_roles (user_id,role_id) VALUES ($1,$2)", [low.id, role!.id]);
     let robloxId = 20;
-    for (const [user, key] of [[owner, null], [board, "board"], [peer, "board"], [commander, "commander"]] as const) {
+    for (const [user, key] of [[owner, null], [board, "board"], [peer, "board"], [commander, "commander"], [low, null]] as const) {
       await db.query("UPDATE users SET status='active' WHERE id=$1", [user.id]);
       if (key) await db.query("INSERT INTO user_roles (user_id,role_id) SELECT $1,id FROM roles WHERE key=$2", [user.id, key]);
       await db.query("INSERT INTO roblox_accounts (user_id,roblox_id,username,display_name) VALUES ($1,$2,$3,$3)", [user.id, String(robloxId++), `p${robloxId}`]);
@@ -191,9 +196,16 @@ describe("บอร์ดบริหาร (900+) กับการปลด�
     expect((await set(board, commander, false)).statusCode).toBe(200); // ลำดับต่ำกว่า ล็อกได้ตามเดิม
   });
 
-  it("ต่ำกว่า 900 ยังปลดของตัวเองหรือคนสูงกว่าไม่ได้", async () => {
-    expect((await set(commander, commander, true)).statusCode).toBe(403);
+  it("ผู้บัญชาการสูงสุดปลดล็อกและล็อกของตัวเองได้ แต่ยังสั่งคนสูงกว่าไม่ได้", async () => {
+    expect((await set(commander, commander, true)).statusCode).toBe(200);
+    expect((await set(commander, commander, false)).statusCode).toBe(200);
     expect((await set(commander, board, true)).statusCode).toBe(403);
+    expect((await set(commander, owner, false)).statusCode).toBe(403);
+  });
+
+  it("ต่ำกว่า 800 ยังปรับของตัวเองไม่ได้", async () => {
+    expect((await set(low, low, true)).statusCode).toBe(403);
+    expect((await set(low, low, false)).statusCode).toBe(403);
   });
 
   it("บอร์ดที่ถูกระงับใช้สิทธิ์ไม่ได้", async () => {

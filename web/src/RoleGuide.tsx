@@ -1,7 +1,7 @@
 /** สรุปหน้าเดียว: บทบาทไหนทำอะไรได้ (อ่านจากค่าจริงในระบบ เจ้าของปรับสิทธิ์แล้วตารางเปลี่ยนตาม) */
 import { Check, Medal, Minus, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
-import { canCreateUnit, GROUP_RANK_LEVEL, TEAM_ANY_LEVEL, UNIT_CREATE_LEVEL } from "../../src/server/services/levels";
+import { canCreateUnit, GROUP_RANK_LEVEL, TEAM_ANY_LEVEL, TEAM_SELF_LEVEL, UNIT_CREATE_LEVEL } from "../../src/server/services/levels";
 import { api, type Me, type Role } from "./api";
 import { Badge, Card, cx, Notice, SkeletonRows } from "./components";
 
@@ -20,7 +20,11 @@ const ROWS: { label: string; perms?: string[]; rule?: (r: GuideRole) => boolean 
   { label: "ดูรายชื่อสมาชิก (หลังบ้าน)", perms: ["member.view"] },
   { label: "ปลดล็อก / ล็อกสังกัดในแมพ", perms: ["team.unlock", "team.lock"] },
   {
-    label: "ปลดล็อกสังกัดให้ตัวเองและทุกคน (900+)",
+    label: "ปลดล็อก / ล็อกสังกัดของตัวเอง (800+)",
+    rule: (r) => r.key === "owner" || (r.key !== "chief" && r.level >= TEAM_SELF_LEVEL && r.permissions.includes("team.unlock")),
+  },
+  {
+    label: "ปลดล็อกสังกัดให้ทุกคน (900+)",
     rule: (r) => r.key === "owner" || (r.key !== "chief" && r.level >= TEAM_ANY_LEVEL && r.permissions.includes("team.unlock")),
   },
   { label: "กำหนดสังกัดหลัก", perms: ["regiment.assign"] },

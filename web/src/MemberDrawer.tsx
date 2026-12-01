@@ -1,6 +1,6 @@
 import { Ban, Medal, RefreshCw, Shield, ShieldPlus, TriangleAlert, Unlink, UserCheck } from "lucide-react";
 import { useState } from "react";
-import { GROUP_RANK_LEVEL, TEAM_ANY_LEVEL } from "../../src/server/services/levels";
+import { GROUP_RANK_LEVEL, TEAM_ANY_LEVEL, TEAM_SELF_LEVEL } from "../../src/server/services/levels";
 import { api, type Me, type Member, type Role } from "./api";
 import { Badge, Button, cx, Drawer, inputClass, Notice, Switch, useFeedback, type ConfirmOptions } from "./components";
 import { GroupRankControl } from "./GroupRank";
@@ -47,8 +47,9 @@ export function MemberDrawer({ me, member: m, roles, teams, ranks, onClose, relo
   const canTeam = (perm: string) => (team: string) => {
     if (me.isOwner) return true;
     const allowed = has(perm) || !!me.scoped[team]?.includes(perm);
-    // บอร์ดบริหารขึ้นไป: ของตัวเองได้ทั้งปลดและล็อก ของคนอื่นปลดล็อกได้ทุกคน
-    if (has(perm) && me.level >= TEAM_ANY_LEVEL && (m.id === me.user.id || perm === "team.unlock")) return true;
+    // ของตัวเอง: ผู้บัญชาการสูงสุดขึ้นไป / ปลดล็อกให้คนอื่นได้ทุกคน: บอร์ดบริหารขึ้นไป
+    const self = m.id === me.user.id;
+    if (has(perm) && (self ? me.level >= TEAM_SELF_LEVEL : perm === "team.unlock" && me.level >= TEAM_ANY_LEVEL)) return true;
     return allowed && m.id !== me.user.id && targetLevel < Math.max(me.level, me.scopedLevel[team] ?? 0);
   };
   const canUnlock = canTeam("team.unlock");
