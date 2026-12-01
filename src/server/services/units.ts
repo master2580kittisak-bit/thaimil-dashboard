@@ -4,6 +4,7 @@ import type { Db, Queryable } from "../db/index.js";
 import { can, loadAccess } from "./access.js";
 import { audit } from "./audit.js";
 import { ActionError } from "./errors.js";
+import { canCreateUnit, UNIT_CREATE_DENIED } from "./levels.js";
 import type { OpenCloud } from "./openCloud.js";
 import { teamNames } from "./teamRegistry.js";
 
@@ -38,7 +39,8 @@ async function checkName(q: Queryable, name: string) {
 
 export function submitUnit(db: Db, userId: number, input: UnitInput): Promise<number> {
   return db.tx(async (q) => {
-    if ((await actorOf(q, userId)).status !== "active") throw deny("ต้องเป็นสมาชิกที่เปิดใช้งานแล้วจึงยื่นคำขอได้");
+    // ลำดับของคนที่ยังไม่เปิดใช้งานหรือถูกระงับเป็น 0 จึงถูกกันด้วยกฎเดียวกัน
+    if (!canCreateUnit(await actorOf(q, userId))) throw deny(UNIT_CREATE_DENIED);
     if ((await q.query("SELECT 1 FROM units WHERE requester_id=$1 AND status='pending'", [userId])).length)
       throw new ActionError(409, "คุณมีคำขอที่รออนุมัติอยู่แล้ว");
     await checkName(q, input.name);
@@ -52,6 +54,7 @@ export function submitUnit(db: Db, userId: number, input: UnitInput): Promise<nu
 }
 
 export async function saveUnitEmblem(db: Db, userId: number, unitId: number, input: Buffer) {
+  if (!canCreateUnit(await actorOf(db, userId))) throw deny(UNIT_CREATE_DENIED);
   const bad = () => new ActionError(400, "รองรับเฉพาะรูป JPG, PNG หรือ WebP ที่ไม่เสียหาย");
   const open = () => sharp(input, { limitInputPixels: 40_000_000 });
   const meta = await open().metadata().catch(() => {
@@ -94,7 +97,7 @@ export async function listUnits(db: Db, viewerId: number) {
     [all, viewerId],
   );
   const [sync] = await db.query('SELECT dirty, error, synced_at AS "syncedAt" FROM unit_sync');
-  return { units, canApprove: all, isOwner: viewer.isOwner, sync };
+  return { units, canApprove: all, canCreate: canCreateUnit(viewer), isOwner: viewer.isOwner, sync };
 }
 
 export function cancelUnit(db: Db, userId: number, unitId: number) {

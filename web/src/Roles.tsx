@@ -1,5 +1,6 @@
 import { Crown, Pencil, Plus, Save, Search, Shield, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { canCreateUnit, UNIT_CREATE_LEVEL } from "../../src/server/services/levels";
 import { api, type Me, type Role } from "./api";
 import { Badge, Button, Card, cx, Empty, inputClass, Modal, Notice, SkeletonRows, Switch, useFeedback } from "./components";
 
@@ -75,6 +76,9 @@ export function Roles({ me, onChanged }: { me: Me; onChanged: () => void }) {
           สร้างบทบาทใหม่
         </Button>
       </div>
+      <p className="mt-2 text-xs text-mute">
+        บทบาทให้สิทธิ์บนเว็บ (ยศทหารไม่ให้สิทธิ์) · ลำดับ {UNIT_CREATE_LEVEL} ขึ้นไปสร้างหน่วยงานใหม่ได้ · ดูตารางสรุปที่ ศูนย์ข้อมูล &gt; สิทธิ์ตามตำแหน่ง
+      </p>
       {error && <Notice tone="danger">{error}</Notice>}
 
       <div className="mt-4">
@@ -108,6 +112,7 @@ export function Roles({ me, onChanged }: { me: Me; onChanged: () => void }) {
                       {editable(r) && !r.key && <Button variant="ghost" icon={Trash2} aria-label={`ลบ ${r.name}`} className="hover:!text-danger" onClick={() => remove(r)} />}
                     </div>
                     <div className="mt-3 flex flex-wrap gap-1.5">
+                      {canCreateUnit({ isOwner: r.key === "owner", level: r.key === "chief" ? 0 : r.level }) && <Badge tone="warn">สร้างหน่วยงานใหม่ได้</Badge>}
                       {r.permissions?.length ? r.permissions.map((p) => <Badge key={p}>{label(p)}</Badge>) : <span className="text-xs text-mute">ยังไม่มีสิทธิ์</span>}
                     </div>
                   </Card>
@@ -135,7 +140,7 @@ export function Roles({ me, onChanged }: { me: Me; onChanged: () => void }) {
                 <input type="color" className="mt-1 block h-9.5 w-full rounded-lg border border-white/10 bg-transparent" value={draft.color} onChange={(e) => setDraft({ ...draft, color: e.target.value })} />
               </label>
             </div>
-            <p className="text-xs text-mute">ลำดับ 0-999 ยิ่งมากยิ่งสูง จัดการได้เฉพาะคนที่ลำดับต่ำกว่า</p>
+            <p className="text-xs text-mute">ลำดับ 0-999 ยิ่งมากยิ่งสูง จัดการได้เฉพาะคนที่ลำดับต่ำกว่า · {UNIT_CREATE_LEVEL} ขึ้นไปสร้างหน่วยงานใหม่ได้</p>
             {["หน้า", "คำสั่ง"].map((category) => (
               <fieldset key={category}>
                 <legend className="mb-2 text-sm font-semibold">{category}</legend>

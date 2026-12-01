@@ -1,8 +1,9 @@
-import { BookOpen, Compass, Medal, Shield } from "lucide-react";
+import { BookOpen, Compass, KeyRound, Medal, Shield } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Me } from "./api";
 import { Button, Card, cx, Notice, SkeletonRows } from "./components";
 import { News } from "./News";
+import { RoleGuide } from "./RoleGuide";
 import { TEAM_INFO, teamNames } from "./teamInfo";
 
 const STEPS = [
@@ -54,6 +55,7 @@ function RankTable() {
 
 const TABS = [
   ["guide", "คู่มือทหารใหม่", Compass],
+  ["powers", "สิทธิ์ตามตำแหน่ง", KeyRound],
   ["ranks", "ตารางยศ", Medal],
   ["teams", "ข้อมูลกรม", Shield],
   ["articles", "สาระ", BookOpen],
@@ -86,7 +88,13 @@ export function Handbook({ me }: { me: Me }) {
           ))}
         </ol>
       )}
-      {tab === "ranks" && <RankTable />}
+      {tab === "powers" && <RoleGuide me={me} />}
+      {tab === "ranks" && (
+        <>
+          <p className="mb-3 text-sm text-mute">ยศทหารไม่ได้ให้สิทธิ์บนเว็บ สิทธิ์ดูที่แท็บ "สิทธิ์ตามตำแหน่ง"</p>
+          <RankTable />
+        </>
+      )}
       {tab === "teams" && (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {teamNames().map((name) => {

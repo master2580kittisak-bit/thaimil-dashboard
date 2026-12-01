@@ -1,5 +1,6 @@
 import { Check, ImagePlus, Send, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { UNIT_CREATE_LEVEL } from "../../src/server/services/levels";
 import { MAX_UPLOAD_BYTES } from "../../src/server/services/profileOptions";
 import { api, type Me } from "./api";
 import { Badge, Button, Card, cx, Empty, inputClass, Modal, Notice, SectionTitle, SkeletonRows, useFeedback, type Tone } from "./components";
@@ -11,7 +12,7 @@ interface Unit {
   reason: string | null; assetId: string | null; assetError: string | null; uploading: boolean; hasEmblem: boolean;
   requesterId: number; requester: string | null; reviewer: string | null; createdAt: string;
 }
-interface Data { units: Unit[]; canApprove: boolean; isOwner: boolean; sync: { dirty: boolean; error: string | null; syncedAt: string | null } }
+interface Data { units: Unit[]; canApprove: boolean; canCreate: boolean; isOwner: boolean; sync: { dirty: boolean; error: string | null; syncedAt: string | null } }
 
 const STATUS: Record<Unit["status"], [string, Tone]> = {
   pending: ["รออนุมัติ", "warn"], approved: ["อนุมัติแล้ว", "ok"], rejected: ["ไม่อนุมัติ", "danger"],
@@ -120,9 +121,10 @@ export function Units({ me, onChanged }: { me: Me; onChanged: () => void }) {
 
   return (
     <>
-      {me.user.status === "active" && !mine && (
+      {data.canCreate && !mine && (
         <Card className="p-5">
-          <h2 className="mb-3 font-semibold">ยื่นขอตั้งหน่วยใหม่</h2>
+          <h2 className="font-semibold">สร้างหน่วยงานใหม่</h2>
+          <p className="mb-3 text-xs text-mute">เฉพาะลำดับ {UNIT_CREATE_LEVEL} ขึ้นไป · ต้องให้ผู้มีสิทธิ์อนุมัติคนอื่นอนุมัติก่อนจึงขึ้นในเกม</p>
           <form className="space-y-3" onSubmit={submit}>
             <div className="grid gap-3 md:grid-cols-2">
               <label className="text-sm">ชื่อหน่วย (ไทย)

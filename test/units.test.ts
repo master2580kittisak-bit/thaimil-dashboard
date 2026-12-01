@@ -107,13 +107,60 @@ describe("หน่วยใหม่และควบคุมเกม", () =
     for (const u of [board, member, other]) await owner.call("PATCH", `/api/members/${u.id}/status`, { status: "active" });
     const [role] = await db.query("SELECT id FROM roles WHERE key='board'");
     await owner.call("POST", `/api/members/${board.id}/roles`, { roleId: role!.id });
+    // ผู้ยื่นต้องมีบทบาทลำดับ 800 ขึ้นไป (ไม่มีสิทธิ์อนุมัติ)
+    const [senior] = await db.query("INSERT INTO roles (name,level,color) VALUES ('ผู้การทดสอบ',800,'#000000') RETURNING id");
+    for (const u of [member, other]) await owner.call("POST", `/api/members/${u.id}/roles`, { roleId: senior!.id });
   });
   afterAll(async () => {
     await app.close();
     await db.close();
   });
 
-  it("คำขอ: เฉพาะสมาชิกที่ใช้งานได้ ค้างได้คนละ 1 ชื่อต้องไม่ซ้ำและถูกรูปแบบ", async () => {
+  it("สร้างหน่วยได้เฉพาะเจ้าของหรือลำดับ 800 ขึ้นไป พร้อมข้อความภาษาไทย", async () => {
+    const plain = await login("100000000000000006");
+    await owner.call("PATCH", `/api/members/${plain.id}/status`, { status: "active" });
+    const denied = async () => {
+      const res = await request(plain, "หน่วยต้องห้าม");
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error).toContain("ลำดับ 800 ขึ้นไป");
+      expect((await plain.call("GET", "/api/units")).json().canCreate).toBe(false);
+    };
+    await denied(); // สมาชิกธรรมดา
+
+    const give = async (roleId: number, team?: string) =>
+      expect((await owner.call("POST", `/api/members/${plain.id}/roles`, { roleId, team })).statusCode).toBe(200);
+    const [low] = await db.query("INSERT INTO roles (name,level,color) VALUES ('เกือบถึง',799,'#000000') RETURNING id");
+    await give(low!.id);
+    await denied(); // 799
+    const [chief] = await db.query("SELECT id FROM roles WHERE key='chief'");
+    await give(chief!.id, "กรมทหารพราน");
+    await denied(); // เจ้ากรม (บทบาทจำกัดกรมไม่นับลำดับ)
+
+    const [commander] = await db.query("SELECT id FROM roles WHERE key='commander'");
+    await give(commander!.id);
+    expect((await plain.call("GET", "/api/units")).json().canCreate).toBe(true);
+    const created = await request(plain, "หน่วยของผู้บัญชาการ");
+    expect(created.statusCode).toBe(200);
+
+    // ถูกถอดตำแหน่งแล้วอัปตราต่อไม่ได้
+    await owner.call("DELETE", `/api/members/${plain.id}/roles/${commander!.id}`);
+    const png = await sharp({ create: { width: 8, height: 8, channels: 4, background: "#000000" } }).png().toBuffer();
+    expect((await plain.upload(`/api/units/${created.json().id}/emblem`, png)).statusCode).toBe(403);
+    expect((await plain.call("DELETE", `/api/units/${created.json().id}/request`)).statusCode).toBe(200);
+
+    // เจ้าของสร้างได้ (แต่ยังอนุมัติของตัวเองไม่ได้ตามกติกาเดิม)
+    const own = await request(owner, "หน่วยของเจ้าของ");
+    expect(own.statusCode).toBe(200);
+    expect((await owner.call("DELETE", `/api/units/${own.json().id}/request`)).statusCode).toBe(200);
+  });
+
+  it("หน้าสรุปสิทธิ์: ทุกคนที่ล็อกอินเห็นบทบาทและสิทธิ์ แต่ไม่เห็นว่าใครถือ", async () => {
+    const roles = (await pending.call("GET", "/api/handbook")).json().roles;
+    expect(roles[0]).toMatchObject({ key: "owner", level: 1000 });
+    expect(Object.keys(roles[0]).sort()).toEqual(["color", "id", "key", "level", "name", "permissions"]);
+  });
+
+  it("คำขอ: ค้างได้คนละ 1 ชื่อต้องไม่ซ้ำและถูกรูปแบบ", async () => {
     expect((await request(pending, "หน่วยทดสอบ")).statusCode).toBe(403);
     expect((await request(member, "กองทัพบก")).statusCode).toBe(409);
     expect((await request(member, "นักโทษ")).statusCode).toBe(409);

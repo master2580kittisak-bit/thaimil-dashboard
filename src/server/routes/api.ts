@@ -315,7 +315,16 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
 
   app.get("/api/handbook", async (req) => {
     await authed(req, "page.profile");
-    return { ranks: await db.query('SELECT id, name, sort_order AS "order" FROM ranks ORDER BY sort_order DESC') };
+    return {
+      ranks: await db.query('SELECT id, name, sort_order AS "order" FROM ranks ORDER BY sort_order DESC'),
+      // ให้ทุกคนดูได้ว่าบทบาทไหนทำอะไรได้ (ไม่บอกว่าใครถือบทบาทไหน)
+      roles: await db.query(
+        `SELECT r.id, r.key, r.name, r.level, r.color,
+                COALESCE(json_agg(rp.permission_key) FILTER (WHERE rp.permission_key IS NOT NULL), '[]') AS permissions
+           FROM roles r LEFT JOIN role_permissions rp ON rp.role_id=r.id
+          GROUP BY r.id ORDER BY r.level DESC, r.id`,
+      ),
+    };
   });
 
   app.get("/api/roster", async (req) => {
