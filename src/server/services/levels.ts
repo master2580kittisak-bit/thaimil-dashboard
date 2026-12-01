@@ -16,6 +16,15 @@ export const TEAM_SELF_LEVEL = 800;
 export const STAFF_LEVEL = 500;
 export const staffLevel = (a: { status: string; level: number; roles: { key: string | null }[] }) =>
   a.status !== "active" ? 0 : Math.max(a.level, a.roles.some((r) => r.key === "chief") ? STAFF_LEVEL : 0);
+/** ลำดับที่ใช้ตอนสั่งงาน: 500+ หรือบทบาทครูฝึก (ครูฝึกสั่งได้เฉพาะคนที่ลำดับต่ำกว่า) 0 = สั่งงานไม่ได้ */
+export const assignLevel = (a: { status: string; level: number; roles: { key: string | null; level: number; teamScope: string }[] }) => {
+  const trainer = a.roles.find((r) => r.key === "trainer" && r.teamScope === "");
+  const staff = staffLevel(a);
+  if (a.status !== "active") return 0;
+  return Math.max(staff >= STAFF_LEVEL ? staff : 0, trainer ? Math.max(1, trainer.level) : 0);
+};
+/** รูปหลักฐานต่อการส่งงาน 1 ชิ้น */
+export const MAX_TASK_IMAGES = 3;
 export const TRAINER_TEAM = "กรมยุทธศึกษาทหารบก";
 /** ยกเลิกการหักคะแนน / แก้คะแนนติดลบ */
 export const OVERRIDE_LEVEL = 800;

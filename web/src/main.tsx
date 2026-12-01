@@ -9,6 +9,7 @@ import "./styles.css";
 import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Activity } from "./Activity";
+import { AssignDesk, MyTasks, ReviewDesk } from "./Assignments";
 import { api, ApiError, type Me } from "./api";
 import { Control } from "./Control";
 import { Customize } from "./Customize";
@@ -73,6 +74,9 @@ function App() {
   const current = visiblePages(me).some((p) => p.id === page) ? page : "profile";
   return (
     <Shell me={me} page={current} onNavigate={setPage}>
+      {current === "tasks" && <MyTasks />}
+      {current === "assign" && <AssignDesk />}
+      {current === "review" && <ReviewDesk />}
       {current === "points" && <MyPoints />}
       {current === "scores" && <Scoreboard />}
       {current === "trainer" && <TrainerDesk me={me} />}

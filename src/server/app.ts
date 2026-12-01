@@ -21,6 +21,7 @@ import { createJobs, type Jobs } from "./services/jobs.js";
 import { createUnitWorker } from "./services/units.js";
 import { openCloud, type OpenCloud } from "./services/openCloud.js";
 import type { RobloxApi } from "./services/roblox.js";
+import { createAssignments } from "./services/assignments.js";
 import { createPoints, discordAlerter, type Alerter } from "./services/points.js";
 import { createSystemCheck } from "./services/systemCheck.js";
 import { createSyncer, type TeamSyncer } from "./services/teamSync.js";
@@ -157,7 +158,9 @@ export async function buildApp(deps: Deps) {
 
   const robloxGroup = deps.groupApi ?? groupApi(config.ROBLOX_GROUP_API_KEY || config.ROBLOX_API_KEY, config.ROBLOX_GROUP_ID);
   const group = createGroupService(deps.db, robloxGroup);
-  const points = createPoints(deps.db, group, deps.alert ?? discordAlerter(config.DISCORD_BOT_TOKEN, config.DISCORD_RANK_CHANNEL_ID));
+  const alert = deps.alert ?? discordAlerter(config.DISCORD_BOT_TOKEN, config.DISCORD_RANK_CHANNEL_ID);
+  const points = createPoints(deps.db, group, alert);
+  const assignments = createAssignments(deps.db, points, alert);
   const systemCheck = deps.systemCheck ?? createSystemCheck(deps.db, config, robloxGroup, cloud);
   if (deps.autoGroupSync) {
     // รอซิงก์ก่อนตอบ หน้าแรกหลังอัปเดตจึงเห็นชื่อยศใหม่เลย (ไม่รวม cron ส่วน Discord มีเวลาจำกัดและใช้ POST)
@@ -167,7 +170,7 @@ export async function buildApp(deps: Deps) {
     });
   }
   authRoutes(app, deps);
-  apiRoutes(app, { ...deps, points, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
+  apiRoutes(app, { ...deps, points, assignments, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 
   const webDir = fileURLToPath(new URL("../../dist/web/", import.meta.url));
   // บน Vercel ไฟล์หน้าเว็บเสิร์ฟจาก CDN และห้ามโหลด @fastify/static:

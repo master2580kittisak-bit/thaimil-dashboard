@@ -118,6 +118,10 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "game.unban": ["ปลดแบนผู้เล่น", UserCheck, "text-emerald-tac"],
   "group.rank": ["ปรับยศในกลุ่ม Roblox", Medal, "text-gold"],
   "group.merge": ["รวมยศ/บทบาทตามกลุ่ม", RefreshCw, "text-olive"],
+  "assignment.create": ["สั่งงาน", Medal, "text-sky-tac"],
+  "assignment.cancel": ["ยกเลิกงาน", Ban, "text-mute"],
+  "assignment.approve": ["งานผ่าน", CircleCheck, "text-emerald-tac"],
+  "assignment.return": ["งานถูกส่งกลับให้แก้", TriangleAlert, "text-gold"],
   "points.award": ["ได้คะแนนเลื่อนยศ", Medal, "text-emerald-tac"],
   "points.promote": ["เลื่อนยศอัตโนมัติ", Medal, "text-gold"],
   "points.step": ["ตั้งเกณฑ์คะแนน", Medal, "text-olive"],
@@ -145,6 +149,8 @@ export const describe = (l: Log) =>
         ? `${l.detail.from} → ${l.detail.to}`
         : l.action === "member.status"
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
+    : l.action.startsWith("assignment.")
+      ? [l.detail.title, l.detail.result, l.detail.reason].filter(Boolean).join(" · ")
     : l.action === "rank.change" || l.action === "group.rank" || l.action === "points.promote"
       ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason, l.detail.error].filter(Boolean).join(" · ")
       : [l.detail.command, l.detail.result, l.detail.item, l.detail.result, l.detail.title, l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");

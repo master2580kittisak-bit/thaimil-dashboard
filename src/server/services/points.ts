@@ -6,6 +6,7 @@ import { audit } from "./audit.js";
 import { ActionError } from "./errors.js";
 import { rankCode, type GroupService } from "./group.js";
 import {
+  assignLevel,
   CONDUCT_BLOCK,
   CONDUCT_MAX,
   defaultThreshold,
@@ -120,7 +121,7 @@ export function createPoints(db: Db, group: GroupService, alert: Alerter) {
     const view =
       a.status === "active" &&
       (staff || user?.primary_team === TRAINER_TEAM || a.roles.some((r) => r.key === "trainer" || r.teamScope === TRAINER_TEAM));
-    return { view, staff, editSteps: a.isOwner || a.level >= STEP_EDIT_LEVEL, override: a.isOwner || a.level >= OVERRIDE_LEVEL };
+    return { view, staff, assign: assignLevel(a) > 0, editSteps: a.isOwner || a.level >= STEP_EDIT_LEVEL, override: a.isOwner || a.level >= OVERRIDE_LEVEL };
   }
 
   /** ผู้ให้/หักคะแนนต้องเป็น 500+ และอยู่ลำดับสูงกว่าเป้าหมาย */
@@ -349,7 +350,7 @@ export function createPoints(db: Db, group: GroupService, alert: Alerter) {
 export type Points = ReturnType<typeof createPoints>;
 
 /** รูปหลักฐาน: แปลงใหม่ทั้งภาพ (ตัดข้อมูลแฝง) และย่อให้เล็ก */
-async function evidenceImage(input: Buffer): Promise<Buffer> {
+export async function evidenceImage(input: Buffer): Promise<Buffer> {
   const bad = () => new ActionError(400, "แนบรูปหลักฐานเป็น JPG, PNG หรือ WebP ที่ไม่เสียหาย");
   const open = () => sharp(input, { limitInputPixels: 40_000_000 });
   const meta = await open().metadata().catch(() => {

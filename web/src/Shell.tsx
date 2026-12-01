@@ -9,6 +9,9 @@ import {
   LayoutDashboard,
   LogOut,
   ClipboardCheck,
+  ClipboardList,
+  ListChecks,
+  ListTodo,
   Medal,
   TrendingUp,
   Megaphone,
@@ -29,7 +32,7 @@ import { Avatar } from "./shared";
 import { VersionBadge } from "./VersionBadge";
 import { play, setSoundEnabled, soundEnabled } from "./sound";
 
-export type Page = "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+export type Page = "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
 
 const GROUPS = ["ของฉัน", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 type Group = (typeof GROUPS)[number];
@@ -39,6 +42,7 @@ interface PageInfo { id: Page; label: string; icon: LucideIcon; group: Group; ne
 const PAGES: PageInfo[] = [
   { id: "profile", label: "โปรไฟล์", icon: UserRound, group: "ของฉัน", needs: [] },
   { id: "points", label: "คะแนนและยศ", icon: TrendingUp, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
+  { id: "tasks", label: "งานที่ได้รับ", icon: ListTodo, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
   { id: "customize", label: "แต่งโปรไฟล์", icon: Palette, group: "ของฉัน", needs: [], activeOnly: true },
   { id: "news", label: "ประกาศ", icon: Megaphone, group: "ข่าวสาร", needs: ["page.profile"] },
   { id: "handbook", label: "ศูนย์ข้อมูล", icon: BookOpen, group: "ข่าวสาร", needs: ["page.profile"] },
@@ -46,6 +50,8 @@ const PAGES: PageInfo[] = [
   { id: "scores", label: "ตารางคะแนน", icon: Medal, group: "กำลังพล", needs: ["page.roster"] },
   { id: "regiments", label: "ศูนย์บัญชาการกรม", icon: Flag, group: "กำลังพล", needs: ["page.roster"] },
   { id: "trainer", label: "คะแนนและความประพฤติ", icon: ClipboardCheck, group: "ครูฝึก", needs: [], show: (me) => me.trainer.view },
+  { id: "assign", label: "สั่งงาน", icon: ClipboardList, group: "ครูฝึก", needs: [], show: (me) => me.trainer.assign },
+  { id: "review", label: "ตรวจงาน", icon: ListChecks, group: "ครูฝึก", needs: [], show: (me) => me.trainer.staff },
   { id: "overview", label: "ภาพรวม", icon: LayoutDashboard, group: "ผู้บังคับบัญชา", needs: ["page.admin"] },
   { id: "members", label: "สมาชิก", icon: Users, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view"] },
   { id: "activity", label: "ความเคลื่อนไหว", icon: ActivityIcon, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view", "member.activity"] },
@@ -127,8 +133,8 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
 }
 
 /** แถบเมนูล่างบนมือถือ: หน้าที่ใช้บ่อย 4 อย่าง + ปุ่มเปิดเมนูทั้งหมด */
-const TAB_ORDER: Page[] = ["profile", "points", "news", "members", "roster", "overview", "regiments", "handbook"];
-const TAB_LABEL: Partial<Record<Page, string>> = { points: "คะแนน", roster: "ทำเนียบ", regiments: "กรม", handbook: "ข้อมูล" };
+const TAB_ORDER: Page[] = ["profile", "tasks", "points", "news", "members", "roster", "overview", "regiments", "handbook"];
+const TAB_LABEL: Partial<Record<Page, string>> = { tasks: "งาน", points: "คะแนน", roster: "ทำเนียบ", regiments: "กรม", handbook: "ข้อมูล" };
 
 function BottomNav({ me, page, onNavigate, onMore }: { me: Me; page: Page; onNavigate: (p: Page) => void; onMore: () => void }) {
   const allowed = visiblePages(me);
