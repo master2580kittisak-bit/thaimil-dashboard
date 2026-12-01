@@ -16,6 +16,8 @@ const schema = z.object({
   DISCORD_PUBLIC_KEY: z.string().trim().regex(/^([0-9a-fA-F]{64})?$/, "ต้องเป็น Public Key 64 ตัวอักษรฐานสิบหก").default(""),
   // รหัสสำหรับ /api/cron (ว่าง = ปิด)
   CRON_SECRET: z.string().trim().refine((v) => v === "" || v.length >= 16, "ต้องยาวอย่างน้อย 16 ตัวอักษร").default(""),
+  // กุญแจที่เกมใช้เรียกเว็บ ต้องตรงกับ Secret ชื่อ WebLinkKey ในเกม (ว่าง = ปิดช่องทางนี้)
+  GAME_LINK_SECRET: z.string().trim().refine((v) => v === "" || v.length >= 32, "ต้องยาวอย่างน้อย 32 ตัวอักษร").default(""),
   // ว่างได้: ไม่ส่ง Log เข้า Discord
   DISCORD_BOT_TOKEN: z.string().trim().default(""),
   DISCORD_LOG_CHANNEL_ID: z.string().trim().regex(/^(\d{17,20})?$/, "ต้องเป็นตัวเลข Channel ID").default(""),

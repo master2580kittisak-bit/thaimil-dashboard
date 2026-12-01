@@ -23,6 +23,7 @@ async function keysUsed(mapKey: string, groupKey: string) {
     DISCORD_GUILD_ID: "",
     DISCORD_PUBLIC_KEY: "",
     CRON_SECRET: "",
+    GAME_LINK_SECRET: "",
     ROBLOX_API_KEY: mapKey,
     ROBLOX_UNIVERSE_ID: "555",
     ROBLOX_GROUP_ID: "1073699718",

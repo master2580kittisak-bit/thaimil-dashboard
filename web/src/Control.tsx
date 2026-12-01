@@ -1,8 +1,9 @@
-import { Ban, BadgeCheck, KeyRound, Palette, Plus, Search, Send, Tag, Trash2, Users } from "lucide-react";
+import { Activity, Ban, BadgeCheck, KeyRound, Palette, Plus, Search, Send, Tag, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { Badge, Button, Card, cx, Empty, inputClass, Modal, Notice, SectionTitle, SkeletonRows, Switch, useFeedback } from "./components";
 import { time } from "./shared";
+import { SystemCheck } from "./SystemCheck";
 
 type Kind = "title" | "unit";
 interface Def { id: string; text: string; bg?: { r: number; g: number; b: number }; fg?: { r: number; g: number; b: number }; iconId: string }
@@ -20,7 +21,7 @@ const DefChip = ({ d }: { d: Def }) => (
 );
 
 export function Control() {
-  const [tab, setTab] = useState<"player" | "defs" | "perms" | "bans">("player");
+  const [tab, setTab] = useState<"player" | "defs" | "perms" | "bans" | "check">("player");
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,7 +140,7 @@ export function Control() {
     );
   };
 
-  const tabs = [["player", "ผู้เล่น", Users], ["defs", "คลัง Title / หน่วยงาน", Tag], ["perms", "สิทธิ์ยศ 20+", KeyRound], ["bans", "แบน", Ban]] as const;
+  const tabs = [["player", "ผู้เล่น", Users], ["defs", "คลัง Title / หน่วยงาน", Tag], ["perms", "สิทธิ์ยศ 20+", KeyRound], ["bans", "แบน", Ban], ["check", "ตรวจระบบ", Activity]] as const;
 
   return (
     <>
@@ -149,8 +150,9 @@ export function Control() {
           <Button key={id} role="tab" aria-selected={tab === id} data-sound="nav" icon={icon} variant={tab === id ? "primary" : "secondary"} onClick={() => setTab(id)}>{label}</Button>
         ))}
       </div>
-      {error && <Notice tone="danger">{error}</Notice>}
-      {!catalog ? !error && <SkeletonRows /> : (
+      {tab === "check" && <SystemCheck />}
+      {tab !== "check" && error && <Notice tone="danger">{error}</Notice>}
+      {tab === "check" ? null : !catalog ? !error && <SkeletonRows /> : (
         <>
           {tab === "player" && (
             <>

@@ -39,7 +39,7 @@ const roleBody = z.object({
   permissions: z.array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]])).max(ALL_PERMISSIONS.length),
 });
 
-export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService }) {
+export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService; systemCheck: NonNullable<Deps["systemCheck"]> }) {
   const { db, config, roblox, syncer, notify } = deps;
   async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
     const token = req.cookies[SESSION_COOKIE];
@@ -286,6 +286,12 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
     const actor = await authed(req);
     const body = z.object({ roleId: z.string().regex(/^\d{1,20}$/) }).parse(req.body);
     return deps.group.changeRank(actor.userId, id.parse(req.params.userId), body.roleId);
+  });
+
+  // ตรวจว่าเป็นเจ้าของเว็บใน systemCheck (POST เพราะส่ง ping เข้าเกม)
+  app.post("/api/system-check", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req) => {
+    const me = await authed(req);
+    return deps.systemCheck(me.userId);
   });
 
   app.get("/api/overview", async (req) => {

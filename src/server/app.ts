@@ -14,12 +14,14 @@ import type { DiscordOAuth } from "./services/auth.js";
 import type { GameControl } from "./services/gameControl.js";
 import { COMMIT, VERSION } from "./version.js";
 import { ActionError } from "./services/errors.js";
+import { checkGameAuth, GAME_LINK_PATH, gameEventSchema, receiveGameEvent } from "./services/gameLink.js";
 import { createGroupService } from "./services/group.js";
 import { groupApi, type GroupApi } from "./services/groupApi.js";
 import { createJobs, type Jobs } from "./services/jobs.js";
 import { createUnitWorker } from "./services/units.js";
 import { openCloud, type OpenCloud } from "./services/openCloud.js";
 import type { RobloxApi } from "./services/roblox.js";
+import { createSystemCheck } from "./services/systemCheck.js";
 import { createSyncer, type TeamSyncer } from "./services/teamSync.js";
 
 export interface Deps {
@@ -34,6 +36,7 @@ export interface Deps {
   game?: GameControl;
   groupApi?: GroupApi;
   jobs?: Jobs;
+  systemCheck?: ReturnType<typeof createSystemCheck>;
   /** ทำงานต่อหลังตอบผู้ใช้แล้ว (บน Vercel คือ waitUntil) */
   background?: (task: Promise<unknown>) => void;
   /** true = ให้คำขอของผู้ใช้ช่วยขยับงานค้าง (ใช้เมื่อไม่มีตัวจับเวลารันค้าง) */
@@ -74,8 +77,14 @@ export async function buildApp(deps: Deps) {
     if (config.NODE_ENV === "production") reply.header("strict-transport-security", "max-age=31536000");
     if (req.url.startsWith("/api/") || req.url.startsWith("/auth/")) reply.header("cache-control", "no-store");
     // กัน CSRF: คำสั่งที่แก้ข้อมูลต้องมาจากหน้าเว็บของเราเท่านั้น
-    // (ยกเว้น Discord ซึ่งยืนยันตัวด้วยลายเซ็นแทน)
-    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin !== origin && req.routeOptions.url !== INTERACTIONS_PATH) {
+    // (ยกเว้น Discord ที่ยืนยันตัวด้วยลายเซ็น และเกมที่ยืนยันตัวด้วยกุญแจ ทั้งสองไม่ใช้ cookie)
+    const route = req.routeOptions.url ?? "";
+    if (
+      !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
+      req.headers.origin !== origin &&
+      route !== INTERACTIONS_PATH &&
+      route !== GAME_LINK_PATH
+    ) {
       return reply.code(403).send({ error: "คำขอมาจากต้นทางที่ไม่อนุญาต" });
     }
   });
@@ -126,10 +135,19 @@ export async function buildApp(deps: Deps) {
     afterCommand: async () => deps.notify?.(),
   });
 
-  const group = createGroupService(
-    deps.db,
-    deps.groupApi ?? groupApi(config.ROBLOX_GROUP_API_KEY || config.ROBLOX_API_KEY, config.ROBLOX_GROUP_ID),
+  // ตรวจกุญแจใน onRequest คือก่อนอ่านเนื้อหาที่ส่งมา
+  app.post(
+    GAME_LINK_PATH,
+    { bodyLimit: 16 * 1024, onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization) },
+    async (req) => {
+      const fresh = await receiveGameEvent(deps.db, config.ROBLOX_UNIVERSE_ID, gameEventSchema.parse(req.body));
+      return { ok: true, duplicate: !fresh };
+    },
   );
+
+  const robloxGroup = deps.groupApi ?? groupApi(config.ROBLOX_GROUP_API_KEY || config.ROBLOX_API_KEY, config.ROBLOX_GROUP_ID);
+  const group = createGroupService(deps.db, robloxGroup);
+  const systemCheck = deps.systemCheck ?? createSystemCheck(deps.db, config, robloxGroup, cloud);
   if (deps.autoGroupSync) {
     // รอซิงก์ก่อนตอบ หน้าแรกหลังอัปเดตจึงเห็นชื่อยศใหม่เลย (ไม่รวม cron ส่วน Discord มีเวลาจำกัดและใช้ POST)
     app.addHook("preHandler", async (req) => {
@@ -138,7 +156,7 @@ export async function buildApp(deps: Deps) {
     });
   }
   authRoutes(app, deps);
-  apiRoutes(app, { ...deps, group, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
+  apiRoutes(app, { ...deps, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 
   const webDir = fileURLToPath(new URL("../../dist/web/", import.meta.url));
   // บน Vercel ไฟล์หน้าเว็บเสิร์ฟจาก CDN และห้ามโหลด @fastify/static:

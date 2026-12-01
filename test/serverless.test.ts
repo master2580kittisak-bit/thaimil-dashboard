@@ -26,6 +26,7 @@ const config: Config = {
   DISCORD_GUILD_ID: "900000000000000009",
   DISCORD_PUBLIC_KEY: publicHex,
   CRON_SECRET: "cron-secret-for-tests",
+  GAME_LINK_SECRET: "",
   ROBLOX_API_KEY: "",
   ROBLOX_UNIVERSE_ID: "1",
   ROBLOX_GROUP_ID: "1073699718",
