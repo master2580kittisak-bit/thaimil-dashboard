@@ -1,6 +1,7 @@
 import type { Db } from "../db/index.js";
 import { can, loadAccess, outranks } from "./access.js";
 import { audit, type Source } from "./audit.js";
+import { TEAM_ANY_LEVEL } from "./levels.js";
 import { ActionError } from "./errors.js";
 import type { RobloxApi } from "./roblox.js";
 import { assertTeam } from "./teamRegistry.js";
@@ -28,7 +29,10 @@ export function requestTeam(
     if (!target) throw new ActionError(404, "ไม่พบสมาชิก");
     if (!actor || !can(actor, unlocked ? "team.unlock" : "team.lock", team))
       throw new ActionError(403, "คุณไม่มีสิทธิ์จัดการสังกัดนี้");
-    if (!outranks(actor, target, team)) throw new ActionError(403, "จัดการได้เฉพาะคนที่ลำดับต่ำกว่าคุณ");
+    // บอร์ดบริหารขึ้นไป (นับเฉพาะบทบาทที่ไม่จำกัดกรม) ข้ามลำดับได้เมื่อสั่งของตัวเอง หรือเป็นการปลดล็อก
+    // ส่วนการล็อกของคนอื่นยังต้องลำดับสูงกว่า กันบอร์ดล็อกกันเองหรือล็อกเจ้าของเว็บ
+    const override = actor.level >= TEAM_ANY_LEVEL && (actorId === targetId || unlocked);
+    if (!override && !outranks(actor, target, team)) throw new ActionError(403, "จัดการได้เฉพาะคนที่ลำดับต่ำกว่าคุณ");
     if (unlocked && target.status === "suspended") throw new ActionError(409, "สมาชิกถูกระงับ ปลดล็อกสังกัดไม่ได้");
     const [account] = await q.query<{ roblox_id: string; username: string }>(
       "SELECT roblox_id,username FROM roblox_accounts WHERE user_id=$1",

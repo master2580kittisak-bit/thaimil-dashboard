@@ -143,6 +143,65 @@ describe("ปลดล็อกสังกัดและซิงก์", () =
   });
 });
 
+describe("บอร์ดบริหาร (900+) กับการปลดล็อกสังกัด", () => {
+  type User = Awaited<ReturnType<typeof login>>;
+  let owner: User, board: User, peer: User, commander: User;
+  const set = (who: User, target: User, unlocked: boolean) =>
+    who.call("POST", `/api/members/${target.id}/teams`, { team: "กองทัพบก", unlocked });
+
+  beforeAll(async () => {
+    db = await openDb("");
+    await migrate(db);
+    await seed(db);
+    syncer = createSyncer(db, roblox);
+    app = await buildApp({
+      db,
+      config,
+      roblox,
+      syncer,
+      discord: {
+        authorizeUrl: (state) => `https://discord.test/?state=${state}`,
+        exchange: async (code) => ({ id: code, name: `user${code.slice(-1)}`, avatar: null }),
+      },
+    });
+    owner = await login(config.OWNER_DISCORD_ID);
+    board = await login("100000000000000002");
+    peer = await login("100000000000000003");
+    commander = await login("100000000000000004");
+    let robloxId = 20;
+    for (const [user, key] of [[owner, null], [board, "board"], [peer, "board"], [commander, "commander"]] as const) {
+      await db.query("UPDATE users SET status='active' WHERE id=$1", [user.id]);
+      if (key) await db.query("INSERT INTO user_roles (user_id,role_id) SELECT $1,id FROM roles WHERE key=$2", [user.id, key]);
+      await db.query("INSERT INTO roblox_accounts (user_id,roblox_id,username,display_name) VALUES ($1,$2,$3,$3)", [user.id, String(robloxId++), `p${robloxId}`]);
+    }
+  });
+  afterAll(async () => {
+    await app.close();
+    await db.close();
+  });
+
+  it("ปลดล็อกและล็อกของตัวเองได้", async () => {
+    expect((await set(board, board, true)).statusCode).toBe(200);
+    expect((await set(board, board, false)).statusCode).toBe(200);
+  });
+
+  it("ปลดล็อกให้บอร์ดด้วยกันและเจ้าของเว็บได้ แต่ล็อกของเขาไม่ได้", async () => {
+    for (const target of [peer, owner, commander]) expect((await set(board, target, true)).statusCode).toBe(200);
+    for (const target of [peer, owner]) expect((await set(board, target, false)).statusCode).toBe(403);
+    expect((await set(board, commander, false)).statusCode).toBe(200); // ลำดับต่ำกว่า ล็อกได้ตามเดิม
+  });
+
+  it("ต่ำกว่า 900 ยังปลดของตัวเองหรือคนสูงกว่าไม่ได้", async () => {
+    expect((await set(commander, commander, true)).statusCode).toBe(403);
+    expect((await set(commander, board, true)).statusCode).toBe(403);
+  });
+
+  it("บอร์ดที่ถูกระงับใช้สิทธิ์ไม่ได้", async () => {
+    await db.query("UPDATE users SET status='suspended' WHERE id=$1", [peer.id]);
+    expect([401, 403]).toContain((await set(peer, peer, true)).statusCode);
+  });
+});
+
 describe("เขียน DataStore ผ่าน Open Cloud", () => {
   afterEach(() => vi.restoreAllMocks());
   const entry = { value: { Money: 50, Titles: [], UnlockedTeams: { ก: true } }, etag: "e1", users: ["users/5"], attributes: { a: 1 } };
