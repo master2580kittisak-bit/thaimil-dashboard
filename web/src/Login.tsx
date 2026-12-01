@@ -17,22 +17,22 @@ export function Login({ error }: { error: string }) {
         <div className="radar-beam absolute inset-24 animate-sweep rounded-full" />
       </div>
 
-      <div className="relative w-full max-w-sm animate-rise rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center shadow-2xl backdrop-blur-xl">
-        <div className="mx-auto grid size-16 place-items-center rounded-2xl border border-gold/40 bg-gold/10">
-          <ShieldCheck className="size-8 text-gold" aria-hidden />
+      <div className="card orbit relative w-full max-w-sm animate-pop !rounded-[2rem] p-8 text-center backdrop-blur-xl">
+        <div className="float mx-auto grid size-20 place-items-center rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/30 to-gold/5 shadow-[0_0_45px_-6px_rgb(242_199_92/0.65)]">
+          <ShieldCheck className="size-10 text-gold" aria-hidden />
         </div>
-        <h1 className="mt-5 text-3xl font-bold tracking-tight">ชีวิตทหารไทย</h1>
+        <h1 className="text-gradient mt-6 text-4xl font-bold tracking-tight">ชีวิตทหารไทย</h1>
         <p className="mt-1 text-sm text-mute">ศูนย์บัญชาการสมาชิก</p>
         {error && <Notice tone="danger">{error}</Notice>}
         <a
           href="/auth/discord"
-          className="group mt-7 flex items-center justify-center gap-3 rounded-xl bg-[#5865F2] px-5 py-3 font-semibold text-white shadow-lg shadow-[#5865F2]/25 transition hover:-translate-y-0.5 hover:brightness-110"
+          className="sheen group mt-8 flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#5865F2] to-[#7c6cff] px-5 py-3 font-semibold text-white shadow-xl shadow-[#5865F2]/40 transition hover:-translate-y-1 hover:brightness-110 active:scale-95"
         >
           <DiscordMark />
           เข้าสู่ระบบด้วย Discord
           <ArrowRight className="size-4 transition group-hover:translate-x-1" aria-hidden />
         </a>
-        <p className="mt-4 text-xs text-mute">ใช้บัญชี Discord เดียวกับที่อยู่ในเซิร์ฟเวอร์ของแมพ</p>
+        <p className="mt-5 text-xs text-mute">ใช้บัญชี Discord เดียวกับที่อยู่ในเซิร์ฟเวอร์ของแมพ</p>
       </div>
       <VersionBadge className="absolute bottom-3 right-4" />
     </main>

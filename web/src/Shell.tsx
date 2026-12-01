@@ -56,12 +56,12 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 px-5 py-5">
-        <span className="grid size-10 place-items-center rounded-xl border border-gold/40 bg-gold/10">
-          <ShieldCheck className="size-5 text-gold" aria-hidden />
+        <span className="orbit grid size-11 place-items-center rounded-2xl border border-gold/30 bg-gradient-to-br from-gold/25 to-gold/5">
+          <ShieldCheck className="size-6 text-gold drop-shadow-[0_0_8px_rgb(242_199_92/0.8)]" aria-hidden />
         </span>
         <div>
-          <div className="font-bold leading-tight">ชีวิตทหารไทย</div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-mute">Command</div>
+          <div className="text-gradient text-base font-bold leading-tight">ชีวิตทหารไทย</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-mute">Command</div>
         </div>
       </div>
 
@@ -70,8 +70,8 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
           const items = pages.filter((p) => p.group === group);
           if (!items.length) return null;
           return (
-            <div key={group} className="mb-4">
-              <div className="px-2 pb-1 text-xs font-medium text-mute/70">{group}</div>
+            <div key={group} className="mb-5">
+              <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-mute/60">{group}</div>
               {items.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
@@ -80,13 +80,14 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
                   aria-current={id === page ? "page" : undefined}
                   onClick={() => onNavigate(id)}
                   className={cx(
-                    "mb-0.5 flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-sm transition",
+                    "group relative mb-1 flex min-h-10 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition duration-200",
                     id === page
-                      ? "border-emerald-tac/25 bg-emerald-tac/10 font-semibold text-emerald-tac"
-                      : "border-transparent text-mute hover:bg-white/5 hover:text-ink",
+                      ? "bg-gradient-to-r from-sky-tac/20 via-emerald-tac/10 to-transparent font-semibold text-ink"
+                      : "text-mute hover:translate-x-1 hover:bg-white/[0.06] hover:text-ink",
                   )}
                 >
-                  <Icon className="size-4" aria-hidden />
+                  {id === page && <span className="absolute left-0 h-5 w-1 rounded-r-full bg-gradient-to-b from-sky-tac to-emerald-tac shadow-[0_0_12px_rgb(76_201_255/0.9)]" aria-hidden />}
+                  <Icon className={cx("size-4 transition", id === page ? "text-sky-tac" : "group-hover:text-sky-tac")} aria-hidden />
                   {label}
                 </button>
               ))}
@@ -95,8 +96,8 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
         })}
       </nav>
 
-      <div className="m-3 flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-        <Avatar m={me.user} className="size-9" />
+      <div className="card m-3 flex items-center gap-3 !rounded-2xl p-3">
+        <Avatar m={me.user} className="size-10 !ring-2 !ring-sky-tac/50" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium">{me.user.name}</div>
           <div className="truncate text-xs" style={{ color: top?.color }}>{top?.name ?? "สมาชิก"}</div>
@@ -107,10 +108,40 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
           icon={LogOut}
           aria-label="ออกจากระบบ"
           title="ออกจากระบบ"
+          className="relative z-10"
           onClick={() => api("/auth/logout", "POST").then(() => location.assign("/"), (e) => toast(e.message, "error"))}
         />
       </div>
       <VersionBadge className="-mt-1 pb-2 text-center" />
+    </div>
+  );
+}
+
+/** แถบเมนูล่างบนมือถือ: หน้าที่ใช้บ่อย 4 อย่าง + ปุ่มเปิดเมนูทั้งหมด */
+const TAB_ORDER: Page[] = ["profile", "members", "news", "roster", "overview", "regiments", "handbook"];
+const TAB_LABEL: Partial<Record<Page, string>> = { roster: "ทำเนียบ", regiments: "กรม", handbook: "ข้อมูล" };
+
+function BottomNav({ me, page, onNavigate, onMore }: { me: Me; page: Page; onNavigate: (p: Page) => void; onMore: () => void }) {
+  const allowed = visiblePages(me);
+  const tabs = TAB_ORDER.map((id) => allowed.find((p) => p.id === id)).filter((p) => !!p).slice(0, 4);
+  const item = "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] transition active:scale-90";
+  const inMore = !tabs.some((t) => t.id === page);
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] lg:hidden">
+      <div className="flex gap-1 rounded-3xl border border-white/10 bg-panel/85 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl">
+        {tabs.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" data-tab data-sound="nav" aria-current={id === page ? "page" : undefined} onClick={() => onNavigate(id)}
+            className={cx(item, id === page ? "font-semibold text-ink" : "text-mute")}>
+            {id === page && <span className="absolute inset-0 animate-pop rounded-2xl bg-gradient-to-b from-sky-tac/25 to-emerald-tac/10" aria-hidden />}
+            <Icon className={cx("relative size-5", id === page && "text-sky-tac drop-shadow-[0_0_6px_rgb(76_201_255/0.9)]")} aria-hidden />
+            <span className="relative">{TAB_LABEL[id] ?? label}</span>
+          </button>
+        ))}
+        <button type="button" data-tab onClick={onMore} className={cx(item, inMore ? "font-semibold text-sky-tac" : "text-mute")}>
+          <Menu className="size-5" aria-hidden />
+          <span>เมนู</span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -128,8 +159,8 @@ function SystemStatus() {
     online === null ? ["bg-mute", "กำลังตรวจ"] : online ? ["bg-emerald-tac", "ระบบออนไลน์"] : ["bg-danger", "ติดต่อระบบไม่ได้"];
   return (
     <span className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-mute">
-      <span className={cx("size-2 rounded-full", color, online && "animate-pulse")} aria-hidden />
-      {text}
+      <span className={cx("size-2 rounded-full", color, online && "animate-pulse shadow-[0_0_8px_rgb(52_227_166)]")} aria-hidden />
+      <span className="max-sm:sr-only">{text}</span>
     </span>
   );
 }
@@ -154,14 +185,16 @@ function SoundToggle() {
 
 export function Shell({ me, page, onNavigate, children }: { me: Me; page: Page; onNavigate: (p: Page) => void; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const title = PAGES.find((p) => p.id === page)!.label;
+  const info = PAGES.find((p) => p.id === page)!;
+  const Icon = info.icon;
   const go = (p: Page) => {
     setOpen(false);
     onNavigate(p);
+    window.scrollTo({ top: 0 });
   };
   return (
     <div className="lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-white/10 bg-panel/70 backdrop-blur lg:block">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r border-white/10 bg-panel/60 backdrop-blur-xl lg:block">
         <Sidebar me={me} page={page} onNavigate={go} />
       </aside>
       {open && (
@@ -169,13 +202,19 @@ export function Shell({ me, page, onNavigate, children }: { me: Me; page: Page; 
           <Sidebar me={me} page={page} onNavigate={go} />
         </Drawer>
       )}
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-white/10 bg-obsidian/80 px-4 py-3 backdrop-blur lg:px-8">
-        <Button variant="ghost" icon={Menu} aria-label="เปิดเมนู" className="lg:hidden" onClick={() => setOpen(true)} />
-        <h1 className="mr-auto min-w-0 truncate text-lg font-semibold">{title}</h1>
-        <SoundToggle />
-        <SystemStatus />
+      <header className="sticky top-0 z-10 border-b border-white/10 bg-obsidian/70 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 lg:px-8">
+          <Button variant="ghost" icon={Menu} aria-label="เปิดเมนู" className="lg:hidden" onClick={() => setOpen(true)} />
+          <span key={`icon-${page}`} className="hidden size-10 animate-pop place-items-center rounded-2xl bg-gradient-to-br from-sky-tac to-emerald-tac text-obsidian shadow-lg shadow-sky-tac/30 sm:grid">
+            <Icon className="size-5" aria-hidden />
+          </span>
+          <h1 key={page} className="mr-auto min-w-0 animate-rise truncate text-xl font-bold">{info.label}</h1>
+          <SoundToggle />
+          <SystemStatus />
+        </div>
       </header>
-      <main key={page} className="mx-auto max-w-6xl animate-rise px-4 pb-16 pt-5 lg:px-8">{children}</main>
+      <main key={page} className="page mx-auto max-w-6xl px-4 pb-32 pt-5 lg:px-8 lg:pb-16">{children}</main>
+      <BottomNav me={me} page={page} onNavigate={go} onMore={() => setOpen(true)} />
     </div>
   );
 }

@@ -5,7 +5,7 @@ import type { Block, ImageKind } from "../../src/server/services/profileOptions"
 import type { Me } from "./api";
 import { Badge, Card, cx, Notice, SectionTitle } from "./components";
 import { Banner, Effects, Framed, imageUrl } from "./decor";
-import { teamNames } from "./teamInfo";
+import { TEAM_INFO, teamNames } from "./teamInfo";
 import { RobloxLink } from "./RobloxLink";
 import { Avatar, Rank, RoleChip, StatusBadge, Timeline } from "./shared";
 
@@ -41,22 +41,22 @@ export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
           สังกัดในแมพ
         </SectionTitle>
         {!synced && <p className="mb-3 text-sm text-mute">เชื่อมบัญชีและตรวจสถานะจากแมพเพื่อดูสังกัดที่ปลดล็อก</p>}
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <ul className="stagger grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 xl:grid-cols-4">
           {teamNames().map((team) => {
             const open = unlocked.has(team);
             const Icon = open ? LockOpen : Lock;
+            const color = TEAM_INFO[team]?.color ?? "#4cc9ff";
             return (
               <li
                 key={team}
-                className={cx(
-                  "flex items-center gap-3 rounded-xl border p-4 transition",
-                  open ? "border-emerald-tac/35 bg-emerald-tac/10 shadow-glow" : "border-white/10 bg-panel/80 text-mute",
-                )}
+                className={cx("card flex flex-col gap-2 overflow-hidden p-3.5 transition duration-300 sm:flex-row sm:items-center sm:gap-3", open ? "hover:-translate-y-1" : "text-mute opacity-70")}
+                style={open ? { borderColor: `${color}88`, boxShadow: `0 14px 34px -22px ${color}` } : undefined}
               >
-                <span className={cx("grid size-9 shrink-0 place-items-center rounded-lg", open ? "bg-emerald-tac/20 text-emerald-tac" : "bg-white/5")}>
+                {open && <span className="pointer-events-none absolute -left-6 -top-8 size-24 rounded-full opacity-30 blur-2xl" style={{ background: color }} aria-hidden />}
+                <span className="relative grid size-9 shrink-0 place-items-center rounded-xl" style={open ? { background: `${color}33`, color: "#fff" } : { background: "rgb(255 255 255 / 0.05)" }}>
                   <Icon className="size-4" aria-hidden />
                 </span>
-                <span className="min-w-0">
+                <span className="relative min-w-0">
                   <span className="block text-sm font-medium leading-snug">{team}</span>
                   <span className={cx("text-xs", open ? "text-emerald-tac" : "text-mute/70")}>{open ? "ปลดล็อกแล้ว" : "ยังล็อก"}</span>
                 </span>
@@ -88,7 +88,7 @@ export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
         document.body,
       )}
 
-      <Card className="relative overflow-hidden">
+      <Card className="orbit overflow-hidden">
         {url("banner") ? <Banner src={url("banner")} className="h-36 sm:h-52" /> : <div className="radar absolute inset-0" aria-hidden />}
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-olive via-emerald-tac to-gold" aria-hidden />
         <Effects effect={look.effect} />
@@ -99,7 +99,7 @@ export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
           {/* ให้ตัวหนังสืออยู่ใต้รูปปก มีแค่รูปโปรไฟล์ที่คร่อมขอบ */}
           <div className={cx("min-w-0 flex-1", url("banner") && "sm:pt-12")}>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-              <h2 className="break-all text-2xl font-bold">{u.name}</h2>
+              <h2 className="text-gradient break-all text-3xl font-bold">{u.name}</h2>
               <StatusBadge s={u.status} />
             </div>
             <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 sm:justify-start">

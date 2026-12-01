@@ -254,7 +254,7 @@ export function Regiments({ me }: { me: Me }) {
   return (
     <>
       <label className="relative block">
-        <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-mute" aria-hidden />
+        <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-mute" aria-hidden />
         <input type="search" className={cx(inputClass, "pl-9")} aria-label="ค้นหากรม" placeholder="ค้นหากรม" value={search} onChange={(e) => setSearch(e.target.value)} />
       </label>
       {error && <Notice tone="danger">{error}</Notice>}

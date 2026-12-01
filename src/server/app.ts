@@ -13,6 +13,7 @@ import { authRoutes } from "./routes/auth.js";
 import type { DiscordOAuth } from "./services/auth.js";
 import type { GameControl } from "./services/gameControl.js";
 import { COMMIT, VERSION } from "./version.js";
+import { ActionError } from "./services/errors.js";
 import { createGroupService } from "./services/group.js";
 import { groupApi, type GroupApi } from "./services/groupApi.js";
 import { createJobs, type Jobs } from "./services/jobs.js";
@@ -83,7 +84,8 @@ export async function buildApp(deps: Deps) {
     if (err instanceof ZodError) return reply.code(400).send({ error: "ข้อมูลไม่ถูกต้อง" });
     const status = err.statusCode ?? 500;
     if (status >= 500) req.log.error(err);
-    return reply.code(status).send({ error: status >= 500 ? "เกิดข้อผิดพลาดในระบบ" : err.message });
+    // ActionError คือข้อความที่เขียนให้ผู้ใช้อ่าน (เช่น Roblox ไม่อนุญาต) ส่วนข้อผิดพลาดอื่นระดับ 5xx ไม่เปิดเผยรายละเอียด
+    return reply.code(status).send({ error: status >= 500 && !(err instanceof ActionError) ? "เกิดข้อผิดพลาดในระบบ" : err.message });
   });
 
   app.get("/healthz", async () => {

@@ -1,60 +1,157 @@
 @import "tailwindcss";
 
 @theme {
-  --color-obsidian: #0a0e0d;
-  --color-panel: #121816;
-  --color-raised: #18201d;
-  --color-ink: #e8efe9;
-  --color-mute: #8d9c94;
-  --color-olive: #7fae63;
-  --color-emerald-tac: #34d399;
-  --color-gold: #d4af37;
-  --color-danger: #f0705a;
+  --color-obsidian: #070b14;
+  --color-panel: #0f1624;
+  --color-raised: #172134;
+  --color-ink: #eef4ff;
+  --color-mute: #93a3bd;
+  --color-olive: #5eead4;
+  --color-emerald-tac: #34e3a6;
+  --color-sky-tac: #4cc9ff;
+  --color-violet-tac: #a78bfa;
+  --color-gold: #f2c75c;
+  --color-danger: #ff7a7a;
   --font-sans: "IBM Plex Sans Thai", "Leelawadee UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
-  --shadow-glow: 0 0 0 1px rgb(255 255 255 / 0.02), 0 12px 40px -18px rgb(52 211 153 / 0.22);
-  --animate-rise: rise 0.28s ease-out both;
-  --animate-slide: slide 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --shadow-glow: 0 18px 45px -28px rgb(76 201 255 / 0.55);
+  --animate-rise: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-slide: slide 0.32s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  --animate-sheet: sheet 0.34s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  --animate-pop: pop 0.28s cubic-bezier(0.2, 1.3, 0.4, 1) both;
   --animate-sweep: sweep 9s linear infinite;
-  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   @keyframes slide { from { transform: translateX(var(--slide-from, 100%)); } }
+  @keyframes sheet { from { transform: translateY(100%); } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.92) translateY(8px); } }
   @keyframes sweep { to { transform: rotate(360deg); } }
 }
 
 :root { color-scheme: dark; }
+html { -webkit-tap-highlight-color: transparent; }
 body {
   margin: 0;
-  background:
-    radial-gradient(900px 500px at 85% -10%, rgb(52 211 153 / 0.09), transparent 60%),
-    radial-gradient(700px 500px at -10% 110%, rgb(212 175 55 / 0.06), transparent 60%),
-    var(--color-obsidian);
-  background-attachment: fixed;
+  background: var(--color-obsidian);
   color: var(--color-ink);
   font-family: var(--font-sans);
   min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
 }
+
+/* ---------- แสงออโรราพื้นหลัง (ขยับด้วย transform อย่างเดียว ไม่กินเครื่อง) ---------- */
+body::before, body::after {
+  content: ""; position: fixed; z-index: -20; pointer-events: none; inset: -25vmax;
+}
+body::before {
+  background:
+    radial-gradient(38vmax 30vmax at 72% 28%, rgb(76 201 255 / 0.17), transparent 65%),
+    radial-gradient(34vmax 30vmax at 26% 70%, rgb(52 227 166 / 0.13), transparent 65%),
+    radial-gradient(30vmax 26vmax at 62% 78%, rgb(167 139 250 / 0.13), transparent 65%);
+  animation: aurora 22s ease-in-out infinite alternate;
+}
+body::after {
+  background-image:
+    linear-gradient(rgb(148 180 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(148 180 255 / 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(60vmax 45vmax at 50% 35%, black, transparent 70%);
+}
+@keyframes aurora {
+  50% { transform: translate3d(-6vmax, 4vmax, 0) rotate(8deg) scale(1.06); }
+  100% { transform: translate3d(5vmax, -3vmax, 0) rotate(-7deg) scale(0.98); }
+}
+
 button:not(:disabled), summary, select, label[for] { cursor: pointer; }
-:focus-visible { outline: 2px solid var(--color-emerald-tac); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-sky-tac); outline-offset: 2px; }
 option { background: var(--color-panel); color: var(--color-ink); }
+::selection { background: rgb(76 201 255 / 0.35); }
+/* iOS จะซูมหน้าเองถ้าช่องกรอกเล็กกว่า 16px */
+@media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
 
 /* <dialog> ใช้ทำ Modal และ Drawer: ได้กับดักโฟกัสและปุ่ม Esc จากเบราว์เซอร์ */
 @layer base {
   dialog { color: var(--color-ink); border: 0; padding: 0; background: transparent; max-width: none; max-height: none; }
-  dialog::backdrop { background: rgb(3 6 5 / 0.72); backdrop-filter: blur(3px); }
+  dialog::backdrop { background: rgb(3 6 14 / 0.66); backdrop-filter: blur(8px); }
 }
+
+@layer components {
+  /* การ์ดกระจก: ขอบไล่สี + แสงตามเมาส์ (--mx/--my ตั้งค่าใน main.tsx) */
+  .card {
+    position: relative;
+    border: 1px solid rgb(148 180 255 / 0.13);
+    border-radius: 1.25rem;
+    background: linear-gradient(165deg, rgb(25 37 60 / 0.82), rgb(13 19 33 / 0.86));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--shadow-glow);
+  }
+  .card::after {
+    content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgb(120 200 255 / 0.16), transparent 60%);
+    opacity: 0; transition: opacity 0.25s;
+  }
+  .card:hover::after { opacity: 1; }
+}
+
+/* ของในหน้าไล่กันเข้ามาทีละชิ้น */
+.page > *, .stagger > * { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.page > :nth-child(2), .stagger > :nth-child(2) { animation-delay: 0.04s; }
+.page > :nth-child(3), .stagger > :nth-child(3) { animation-delay: 0.08s; }
+.page > :nth-child(4), .stagger > :nth-child(4) { animation-delay: 0.12s; }
+.page > :nth-child(5), .stagger > :nth-child(5) { animation-delay: 0.16s; }
+.page > :nth-child(6), .stagger > :nth-child(6) { animation-delay: 0.2s; }
+.page > :nth-child(7), .stagger > :nth-child(7) { animation-delay: 0.24s; }
+.page > :nth-child(n+8), .stagger > :nth-child(n+8) { animation-delay: 0.28s; }
+
+.text-gradient {
+  background: linear-gradient(100deg, #fff 10%, var(--color-sky-tac) 50%, var(--color-emerald-tac) 90%);
+  background-clip: text; -webkit-background-clip: text; color: transparent;
+}
+
+/* แสงวิ่งผ่านปุ่มหลัก */
+.sheen { position: relative; overflow: hidden; isolation: isolate; }
+.sheen::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; z-index: -1;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: skewX(-20deg); transition: left 0.55s ease;
+}
+.sheen:hover:not(:disabled)::before { left: 130%; }
+
+.shimmer {
+  background: linear-gradient(100deg, rgb(148 180 255 / 0.07) 30%, rgb(148 180 255 / 0.17) 50%, rgb(148 180 255 / 0.07) 70%);
+  background-size: 200% 100%; animation: shimmer 1.3s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+.bar-grow { animation: grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } }
+
+.float { animation: float 5s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-8px); } }
+
+/* ขอบไล่สีหมุนรอบกล่อง */
+@property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.orbit { position: relative; isolation: isolate; }
+.orbit::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
+  background: conic-gradient(from var(--angle), transparent 0 55%, var(--color-sky-tac), var(--color-emerald-tac), var(--color-violet-tac), transparent 92%);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: orbit 6s linear infinite;
+}
+@keyframes orbit { to { --angle: 360deg; } }
 
 .radar {
   background-image:
-    linear-gradient(rgb(127 174 99 / 0.09) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(127 174 99 / 0.09) 1px, transparent 1px);
+    linear-gradient(rgb(94 234 212 / 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(94 234 212 / 0.1) 1px, transparent 1px);
   background-size: 44px 44px;
   mask-image: radial-gradient(circle at center, black 15%, transparent 72%);
 }
 .radar-rings {
-  background: repeating-radial-gradient(circle, transparent 0 88px, rgb(52 211 153 / 0.13) 89px 90px);
+  background: repeating-radial-gradient(circle, transparent 0 88px, rgb(76 201 255 / 0.15) 89px 90px);
   mask-image: radial-gradient(circle, black 20%, transparent 70%);
 }
-.radar-beam { background: conic-gradient(from 0deg, rgb(52 211 153 / 0.2), transparent 70deg); }
+.radar-beam { background: conic-gradient(from 0deg, rgb(76 201 255 / 0.24), transparent 70deg); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

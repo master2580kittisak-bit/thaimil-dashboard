@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/server/app.js";
 import type { Config } from "../src/server/config.js";
 import { migrate, openDb, type Db } from "../src/server/db/index.js";
+import { ActionError } from "../src/server/services/errors.js";
 import { isLadder, sameRankKey, tierOf } from "../src/server/services/group.js";
 import { groupApi, type GroupApi, type Membership } from "../src/server/services/groupApi.js";
 import { seed } from "../src/server/services/permissions.js";
@@ -189,6 +190,30 @@ describe("ยศในกลุ่ม Roblox", () => {
     expect(res.json().warning).toContain("ถอดยศเดิมไม่สำเร็จ");
     const [log] = await db.query("SELECT detail FROM audit_logs WHERE action='group.rank' ORDER BY id DESC LIMIT 1");
     expect(log!.detail.error).toContain("สิบตรี");
+  });
+});
+
+describe("ข้อความผิดพลาดจาก Roblox ไปถึงผู้ใช้", () => {
+  it("ActionError ระดับ 5xx ยังแสดงข้อความ ส่วนข้อผิดพลาดอื่นถูกปิดไว้", async () => {
+    const testDb = await openDb("");
+    await migrate(testDb);
+    await seed(testDb);
+    const broken = await buildApp({
+      db: testDb,
+      config,
+      roblox: robloxApi("", "1"),
+      discord: { authorizeUrl: (s) => s, exchange: async () => ({ id: "1", name: "a", avatar: null }) },
+    });
+    broken.get("/api/test-action", async () => {
+      throw new ActionError(502, "Roblox ไม่อนุญาต");
+    });
+    broken.get("/api/test-crash", async () => {
+      throw new Error("ความลับภายใน");
+    });
+    expect((await broken.inject("/api/test-action")).json()).toEqual({ error: "Roblox ไม่อนุญาต" });
+    expect((await broken.inject("/api/test-crash")).json()).toEqual({ error: "เกิดข้อผิดพลาดในระบบ" });
+    await broken.close();
+    await testDb.close();
   });
 });
 

@@ -60,7 +60,7 @@ export function Activity() {
     <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
       <section>
         <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-mute" aria-hidden />
+          <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-mute" aria-hidden />
           <input type="search" className={cx(inputClass, "pl-9")} aria-label="ค้นหาสมาชิก" placeholder="ค้นหาสมาชิก" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
         <Card className="mt-3 max-h-64 overflow-y-auto lg:max-h-[70vh]">

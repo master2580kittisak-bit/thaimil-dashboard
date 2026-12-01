@@ -16,10 +16,10 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 
 // ---------- Button ----------
 const VARIANTS = {
-  primary: "bg-emerald-tac text-obsidian font-semibold hover:bg-emerald-300 shadow-glow",
-  gold: "bg-gold text-obsidian font-semibold hover:brightness-110",
-  secondary: "border border-white/10 bg-white/5 text-ink hover:bg-white/10 hover:border-white/20",
-  ghost: "text-mute hover:text-ink hover:bg-white/5",
+  primary: "sheen bg-gradient-to-r from-emerald-tac to-sky-tac text-obsidian font-semibold shadow-lg shadow-sky-tac/25 hover:brightness-110",
+  gold: "sheen bg-gradient-to-r from-gold to-amber-300 text-obsidian font-semibold shadow-lg shadow-gold/20 hover:brightness-110",
+  secondary: "border border-white/10 bg-white/[0.06] text-ink hover:bg-white/[0.12] hover:border-sky-tac/40",
+  ghost: "text-mute hover:text-ink hover:bg-white/[0.07]",
   danger: "border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20",
 };
 
@@ -38,7 +38,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm transition disabled:opacity-45",
+        "inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm transition duration-200 active:scale-95 disabled:opacity-45 disabled:active:scale-100",
         VARIANTS[variant],
         className,
       )}
@@ -51,13 +51,13 @@ export function Button({
 }
 
 // ---------- Card / Section ----------
-export const Card = ({ className, children }: { className?: string; children: ReactNode }) => (
-  <div className={cx("rounded-2xl border border-white/10 bg-panel/90 shadow-glow", className)}>{children}</div>
-);
+export const Card = ({ className, children }: { className?: string; children: ReactNode }) => <div className={cx("card", className)}>{children}</div>;
 
 export const SectionTitle = ({ icon: Icon, children, aside }: { icon: LucideIcon; children: ReactNode; aside?: ReactNode }) => (
-  <div className="mb-3 mt-7 flex flex-wrap items-center gap-2">
-    <Icon className="size-5 text-olive" aria-hidden />
+  <div className="mb-3 mt-8 flex flex-wrap items-center gap-2.5">
+    <span className="grid size-8 place-items-center rounded-xl border border-sky-tac/25 bg-gradient-to-br from-sky-tac/20 to-emerald-tac/10">
+      <Icon className="size-4 text-sky-tac" aria-hidden />
+    </span>
     <h2 className="text-lg font-semibold">{children}</h2>
     <div className="ml-auto">{aside}</div>
   </div>
@@ -65,10 +65,10 @@ export const SectionTitle = ({ icon: Icon, children, aside }: { icon: LucideIcon
 
 // ---------- Badge ----------
 const TONES = {
-  neutral: "border-white/10 bg-white/5 text-mute",
-  ok: "border-emerald-tac/30 bg-emerald-tac/10 text-emerald-tac",
-  warn: "border-gold/35 bg-gold/10 text-gold",
-  danger: "border-danger/35 bg-danger/10 text-danger",
+  neutral: "border-white/10 bg-white/[0.06] text-mute",
+  ok: "border-emerald-tac/35 bg-emerald-tac/12 text-emerald-tac",
+  warn: "border-gold/40 bg-gold/12 text-gold",
+  danger: "border-danger/40 bg-danger/12 text-danger",
 };
 export type Tone = keyof typeof TONES;
 
@@ -80,7 +80,7 @@ export const Badge = ({ tone = "neutral", icon: Icon, children }: { tone?: Tone;
 );
 
 export const Notice = ({ tone = "warn", children }: { tone?: "warn" | "danger"; children: ReactNode }) => (
-  <div role="alert" className={cx("mt-4 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm", TONES[tone])}>
+  <div role="alert" className={cx("mt-4 flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm", TONES[tone])}>
     <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
     <span>{children}</span>
   </div>
@@ -88,7 +88,7 @@ export const Notice = ({ tone = "warn", children }: { tone?: "warn" | "danger"; 
 
 // ---------- Form ----------
 export const inputClass =
-  "w-full rounded-lg border border-white/10 bg-obsidian/70 px-3 py-2 text-sm text-ink placeholder:text-mute/70 focus:border-emerald-tac/50 disabled:opacity-50";
+  "min-h-11 w-full rounded-xl border border-white/10 bg-obsidian/60 px-3.5 py-2 text-sm text-ink transition placeholder:text-mute/70 hover:border-white/20 focus:border-sky-tac/60 focus:shadow-[0_0_0_4px_rgb(76_201_255/0.12)] disabled:opacity-50";
 
 export function Switch({
   checked,
@@ -111,7 +111,9 @@ export function Switch({
       onClick={() => onChange(!checked)}
       className={cx(
         "relative h-6 w-11 shrink-0 rounded-full border transition disabled:opacity-35",
-        checked ? "border-emerald-tac/60 bg-emerald-tac/80" : "border-white/15 bg-white/10",
+        // ขยายพื้นที่แตะโดยไม่ขยายตัวสวิตช์
+        "before:absolute before:-inset-2.5 before:content-['']",
+        checked ? "border-emerald-tac/60 bg-gradient-to-r from-emerald-tac to-sky-tac shadow-[0_0_14px_-2px_rgb(52_227_166/0.8)]" : "border-white/15 bg-white/10",
       )}
     >
       <span className={cx("absolute top-0.5 size-4.5 rounded-full bg-ink shadow transition-all", checked ? "left-5.5" : "left-0.5")} />
@@ -152,8 +154,8 @@ const Header = ({ title, onClose }: { title: ReactNode; onClose: () => void }) =
 );
 
 export const Modal = ({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) => (
-  <Dialog onClose={onClose} labelledBy={title} className={cx("m-auto w-[calc(100%-2rem)]", wide ? "max-w-2xl" : "max-w-md")}>
-    <div className="max-h-[88vh] animate-rise overflow-y-auto rounded-2xl border border-white/10 bg-panel">
+  <Dialog onClose={onClose} labelledBy={title} className={cx("mx-auto mb-0 mt-auto w-full sm:my-auto sm:w-[calc(100%-2rem)]", wide ? "sm:max-w-2xl" : "sm:max-w-md")}>
+    <div className="max-h-[88dvh] animate-sheet overflow-y-auto rounded-t-3xl border border-white/10 bg-panel pb-[env(safe-area-inset-bottom)] shadow-2xl sm:animate-pop sm:rounded-3xl">
       <Header title={title} onClose={onClose} />
       <div className="p-5">{children}</div>
     </div>
@@ -174,14 +176,27 @@ export const Drawer = ({
   <Dialog
     onClose={onClose}
     labelledBy={title}
-    className={cx("m-0 h-dvh", side === "right" ? "ml-auto w-full max-w-lg" : "mr-auto w-72")}
+    className={cx(
+      "m-0",
+      side === "right" ? "mt-auto h-[92dvh] w-full sm:ml-auto sm:mt-0 sm:h-dvh sm:max-w-lg" : "mr-auto h-dvh w-72",
+    )}
   >
     <div
-      className={cx("flex h-dvh animate-slide flex-col bg-panel", side === "right" ? "border-l border-white/10" : "border-r border-white/10")}
+      className={cx(
+        "flex h-full flex-col bg-panel/95 shadow-2xl",
+        side === "right"
+          ? "animate-sheet rounded-t-3xl border-t border-white/10 sm:animate-slide sm:rounded-none sm:border-l sm:border-t-0"
+          : "animate-slide border-r border-white/10",
+      )}
       style={side === "left" ? ({ "--slide-from": "-100%" } as React.CSSProperties) : undefined}
     >
-      {side === "right" && <Header title={title} onClose={onClose} />}
-      <div className="flex-1 overflow-y-auto">{children}</div>
+      {side === "right" && (
+        <>
+          <span className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-white/20 sm:hidden" aria-hidden />
+          <Header title={title} onClose={onClose} />
+        </>
+      )}
+      <div className="flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">{children}</div>
     </div>
   </Dialog>
 );
@@ -267,13 +282,13 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           </form>
         </Modal>
       )}
-      <div ref={region} popover="manual" aria-live="polite" className="fixed bottom-auto left-auto right-4 top-16 m-0 w-[min(22rem,calc(100vw-2rem))] space-y-2 overflow-visible border-0 bg-transparent p-0 text-ink">
+      <div ref={region} popover="manual" aria-live="polite" className="fixed bottom-auto left-auto right-4 top-[4.5rem] m-0 w-[min(22rem,calc(100vw-2rem))] space-y-2 overflow-visible border-0 bg-transparent p-0 text-ink">
         {toasts.map((t) => (
           <div
             key={t.id}
             className={cx(
-              "flex animate-rise items-start gap-3 rounded-xl border bg-raised px-4 py-3 text-sm shadow-2xl",
-              t.kind === "ok" ? "border-emerald-tac/40" : "border-danger/50",
+              "flex animate-pop items-start gap-3 rounded-2xl border bg-raised/95 px-4 py-3 text-sm shadow-2xl backdrop-blur",
+              t.kind === "ok" ? "border-emerald-tac/50 shadow-emerald-tac/20" : "border-danger/50 shadow-danger/20",
             )}
           >
             {t.kind === "ok" ? (
@@ -290,7 +305,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 }
 
 // ---------- Loading / Empty ----------
-export const Skeleton = ({ className }: { className?: string }) => <div className={cx("animate-pulse rounded-lg bg-white/5", className)} />;
+export const Skeleton = ({ className }: { className?: string }) => <div className={cx("shimmer rounded-2xl", className)} />;
 
 export const SkeletonRows = ({ rows = 5 }: { rows?: number }) => (
   <div className="space-y-2" role="status" aria-label="กำลังโหลด">
@@ -301,8 +316,33 @@ export const SkeletonRows = ({ rows = 5 }: { rows?: number }) => (
 );
 
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/10 px-4 py-10 text-sm text-mute">
-    <Inbox className="size-6" aria-hidden />
+  <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-sky-tac/20 bg-white/[0.02] px-4 py-12 text-center text-sm text-mute">
+    <span className="float grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-sky-tac/20 to-violet-tac/10">
+      <Inbox className="size-6 text-sky-tac" aria-hidden />
+    </span>
     {children}
   </div>
 );
+
+/** ตัวเลขนับขึ้นตอนเข้าหน้า (ปิดการเคลื่อนไหวในเครื่องแล้วจะแสดงค่าจริงทันที) */
+export function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setShown(value);
+    let frame = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 700);
+      setShown(Math.round(value * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    // กันกรณีเบราว์เซอร์พักเฟรม (เช่น แท็บอยู่เบื้องหลัง) ให้จบที่ค่าจริงเสมอ
+    const done = setTimeout(() => setShown(value), 900);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(done);
+    };
+  }, [value]);
+  return <>{shown}</>;
+}

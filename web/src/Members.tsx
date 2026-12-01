@@ -44,24 +44,24 @@ export function Members({ me, onChanged }: { me: Me; onChanged: () => void }) {
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <label className="relative min-w-60 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-mute" aria-hidden />
+        <label className="relative basis-full sm:min-w-60 sm:flex-1 sm:basis-0">
+          <Search className="pointer-events-none absolute left-3.5 top-3.5 size-4 text-mute" aria-hidden />
           <input
             type="search"
-            className={cx(inputClass, "pl-9")}
+            className={cx(inputClass, "pl-10")}
             aria-label="ค้นหาสมาชิก"
             placeholder="ค้นหาชื่อ Discord, Discord ID หรือ Roblox Username"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
-        <select className={cx(inputClass, "!w-auto")} aria-label="กรองตามสถานะ" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <select className={cx(inputClass, "!w-auto max-sm:!flex-1")} aria-label="กรองตามสถานะ" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">ทุกสถานะ</option>
           {Object.entries(STATUS).map(([k, v]) => (
             <option key={k} value={k}>{v}</option>
           ))}
         </select>
-        <select className={cx(inputClass, "!w-auto")} aria-label="กรองตามการเชื่อม Roblox" value={linked} onChange={(e) => setLinked(e.target.value)}>
+        <select className={cx(inputClass, "!w-auto max-sm:!flex-1")} aria-label="กรองตามการเชื่อม Roblox" value={linked} onChange={(e) => setLinked(e.target.value)}>
           <option value="">Roblox ทั้งหมด</option>
           <option value="yes">เชื่อมแล้ว</option>
           <option value="no">ยังไม่เชื่อม</option>
@@ -82,13 +82,13 @@ export function Members({ me, onChanged }: { me: Me; onChanged: () => void }) {
               <span>Roblox</span>
               <span>บทบาท</span>
             </div>
-            <ul className="divide-y divide-white/5">
+            <ul className="stagger divide-y divide-white/5">
               {shown.map((m) => (
                 <li key={m.id}>
                   <button
                     type="button"
                     onClick={() => setSelected(m.id)}
-                    className="grid w-full gap-x-4 gap-y-2 px-4 py-3 text-left transition hover:bg-white/[0.04] md:grid-cols-[2fr_1fr_1.4fr_1.4fr_1rem] md:items-center"
+                    className="relative z-10 grid w-full gap-x-4 gap-y-2 px-4 py-3.5 text-left transition hover:bg-sky-tac/[0.07] active:bg-sky-tac/10 md:grid-cols-[2fr_1fr_1.4fr_1.4fr_1rem] md:items-center"
                   >
                     <span className="flex min-w-0 items-center gap-3">
                       <Avatar m={m} />

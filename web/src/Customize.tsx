@@ -191,7 +191,7 @@ export function Customize({ me, onChanged }: { me: Me; onChanged: () => void }) 
         <BlockOrder order={layout} onChange={setLayout} />
       </Card>
 
-      <div className="sticky bottom-3 mt-5 flex justify-end gap-2">
+      <div className="sticky bottom-24 z-10 mt-5 flex justify-end gap-2 lg:bottom-3">
         {dirty && (
           <Button
             variant="secondary"

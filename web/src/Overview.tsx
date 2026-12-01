@@ -15,7 +15,7 @@ import {
 import { useEffect, useState } from "react";
 import { teamNames } from "./teamInfo";
 import { api } from "./api";
-import { Badge, Card, cx, Empty, Notice, SectionTitle, Skeleton } from "./components";
+import { Badge, Card, CountUp, cx, Empty, Notice, SectionTitle, Skeleton } from "./components";
 
 interface Data {
   counts: Record<"total" | "active" | "pending" | "suspended" | "linked" | "trained" | "syncPending" | "syncFailed", number>;
@@ -24,12 +24,12 @@ interface Data {
 }
 
 const KPI: [keyof Data["counts"], string, LucideIcon, string][] = [
-  ["total", "สมาชิกทั้งหมด", Users, "text-ink"],
-  ["active", "ใช้งานได้", CircleCheck, "text-emerald-tac"],
-  ["pending", "รอเปิดใช้งาน", Hourglass, "text-gold"],
-  ["suspended", "ถูกระงับ", Ban, "text-danger"],
-  ["linked", "เชื่อม Roblox แล้ว", Link2, "text-olive"],
-  ["trained", "ฝึกจบแล้ว", GraduationCap, "text-olive"],
+  ["total", "สมาชิกทั้งหมด", Users, "#4cc9ff"],
+  ["active", "ใช้งานได้", CircleCheck, "#34e3a6"],
+  ["pending", "รอเปิดใช้งาน", Hourglass, "#f2c75c"],
+  ["suspended", "ถูกระงับ", Ban, "#ff7a7a"],
+  ["linked", "เชื่อม Roblox แล้ว", Link2, "#a78bfa"],
+  ["trained", "ฝึกจบแล้ว", GraduationCap, "#5eead4"],
 ];
 
 function Bars({ rows, total, gold }: { rows: [string, number][]; total: number; gold?: boolean }) {
@@ -42,9 +42,9 @@ function Bars({ rows, total, gold }: { rows: [string, number][]; total: number; 
             <span>{name}</span>
             <span className="font-mono text-mute">{count}/{total}</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-white/5">
+          <div className="h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
             <div
-              className={cx("h-full rounded-full bg-gradient-to-r transition-all duration-700", gold ? "from-gold/60 to-gold" : "from-olive to-emerald-tac")}
+              className={cx("bar-grow h-full rounded-full bg-gradient-to-r", gold ? "from-amber-500 to-gold shadow-[0_0_10px_rgb(242_199_92/0.6)]" : "from-sky-tac to-emerald-tac shadow-[0_0_10px_rgb(76_201_255/0.6)]")}
               style={{ width: `${total ? Math.min(100, (count / total) * 100) : 0}%` }}
             />
           </div>
@@ -91,16 +91,15 @@ export function Overview() {
   return (
     <>
       {error && <Notice tone="danger">{error} (แสดงข้อมูลล่าสุดที่โหลดได้)</Notice>}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-3">
         {KPI.map(([key, label, Icon, color]) => (
-          <Card key={key} className="flex items-center gap-4 p-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04]">
-              <Icon className={cx("size-5", color)} aria-hidden />
+          <Card key={key} className="overflow-hidden p-4 transition duration-300 hover:-translate-y-1">
+            <span className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full blur-2xl" style={{ background: color, opacity: 0.28 }} aria-hidden />
+            <span className="grid size-10 place-items-center rounded-xl border" style={{ borderColor: `${color}55`, background: `${color}1f` }}>
+              <Icon className="size-5" style={{ color }} aria-hidden />
             </span>
-            <div className="min-w-0">
-              <div className={cx("font-mono text-3xl font-semibold", color)}>{c[key]}</div>
-              <div className="truncate text-xs text-mute">{label}</div>
-            </div>
+            <div className="mt-3 font-mono text-3xl font-semibold sm:text-4xl" style={{ color }}><CountUp value={c[key]} /></div>
+            <div className="text-xs text-mute sm:text-sm">{label}</div>
           </Card>
         ))}
       </div>

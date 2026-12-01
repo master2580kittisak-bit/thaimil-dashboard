@@ -36,8 +36,8 @@ export function Logs() {
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <label className="relative min-w-52 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-mute" aria-hidden />
+        <label className="relative basis-full sm:min-w-52 sm:flex-1 sm:basis-0">
+          <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-mute" aria-hidden />
           <input type="search" className={cx(inputClass, "pl-9")} aria-label="ค้นหาใน Log" placeholder="ค้นหาชื่อ สังกัด บทบาท" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
         <select className={cx(inputClass, "!w-auto")} aria-label="กรองตามการกระทำ" value={action} onChange={(e) => setAction(e.target.value)}>
@@ -62,7 +62,29 @@ export function Logs() {
         ) : !shown.length ? (
           <Empty>ไม่พบรายการ</Empty>
         ) : (
-          <Card className="overflow-x-auto">
+          <>
+          <ul className="stagger space-y-2 md:hidden">
+            {shown.map((l) => {
+              const [label, Icon, color] = ACTIONS[l.action] ?? [l.action, Shield, "text-mute"];
+              const [sourceLabel, SourceIcon] = SOURCES[l.source as keyof typeof SOURCES] ?? [l.source, Cpu];
+              const detail = describe(l);
+              return (
+                <li key={l.id} className="card p-3.5 text-sm">
+                  <div className="flex items-start gap-2">
+                    <Icon className={cx("mt-0.5 size-4 shrink-0", color)} aria-hidden />
+                    <span className="min-w-0 flex-1 font-medium">{label}</span>
+                    <Badge icon={SourceIcon}>{sourceLabel}</Badge>
+                  </div>
+                  {detail && <p className="mt-1 break-words text-mute">{detail}</p>}
+                  <p className="mt-2 text-xs text-mute">
+                    {l.actor ?? "ระบบ"}
+                    {l.target ? ` → ${l.target}` : ""} · {time(l.createdAt)}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+          <Card className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[44rem] text-left text-sm">
               <thead className="border-b border-white/10 text-xs text-mute">
                 <tr>
@@ -94,6 +116,7 @@ export function Logs() {
               </tbody>
             </table>
           </Card>
+          </>
         )}
         <p className="mt-2 text-xs text-mute">แสดงสูงสุด 200 รายการล่าสุด ตัวกรองมีผลกับรายการที่แสดง</p>
       </div>
