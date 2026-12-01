@@ -26,6 +26,7 @@ export async function createServer(options: Pick<Deps, "background" | "autoJobs"
 
   const app = await buildApp({
     ...options,
+    autoGroupSync: true,
     db,
     config,
     roblox,

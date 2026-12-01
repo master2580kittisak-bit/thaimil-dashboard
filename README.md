@@ -77,6 +77,9 @@ Roblox ปิดคีย์ที่ไม่ได้ใช้หรือแ�
 - ใช้สองคีย์: `ROBLOX_API_KEY` (บัญชีเจ้าของแมพ) กับแมพเท่านั้น และ `ROBLOX_GROUP_API_KEY` (บัญชีที่จัดการกลุ่ม) กับ Group API; ไม่ใส่ตัวหลังจะใช้ตัวแรกแทน
 - คีย์กลุ่มต้องมี `group:read` `group:write` และบัญชีเจ้าของคีย์ต้องมีสิทธิ์จัดการยศที่ต่ำกว่า
 
+## เวอร์ชันเว็บ
+มุมล่างของหน้าเว็บและ `/healthz` บอก `version` (จาก package.json) กับ `commit` ที่ deploy อยู่
+
 ## สิทธิ์ API Key ทั้งหมด
 - universe-datastores: Read, Create, Update
 - messaging-service: Publish

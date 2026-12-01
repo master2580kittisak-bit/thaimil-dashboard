@@ -91,7 +91,8 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
     const [user] = await db.query(
       `SELECT u.id, u.discord_id AS "discordId", u.discord_name AS name,
               CASE WHEN u.avatar_hidden THEN NULL ELSE u.avatar END AS avatar, u.status, r.name AS rank,
-              u.created_at AS "createdAt", u.in_guild AS "inGuild", u.primary_team AS "primaryTeam"
+              u.created_at AS "createdAt", u.in_guild AS "inGuild", u.primary_team AS "primaryTeam",
+              u.rank_from_group AS "rankFromGroup"
          FROM users u LEFT JOIN ranks r ON r.id=u.rank_id WHERE u.id=$1`,
       [access.userId],
     );

@@ -23,6 +23,7 @@ import { canCreateUnit } from "../../src/server/services/levels";
 import { api, type Me } from "./api";
 import { Button, cx, Drawer, useFeedback } from "./components";
 import { Avatar } from "./shared";
+import { VersionBadge } from "./VersionBadge";
 import { play, setSoundEnabled, soundEnabled } from "./sound";
 
 export type Page = "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
@@ -99,6 +100,7 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium">{me.user.name}</div>
           <div className="truncate text-xs" style={{ color: top?.color }}>{top?.name ?? "สมาชิก"}</div>
+          {me.user.rankFromGroup && <div className="truncate text-xs text-gold" title={me.user.rank ?? ""}>{me.user.rank}</div>}
         </div>
         <Button
           variant="ghost"
@@ -108,6 +110,7 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
           onClick={() => api("/auth/logout", "POST").then(() => location.assign("/"), (e) => toast(e.message, "error"))}
         />
       </div>
+      <VersionBadge className="-mt-1 pb-2 text-center" />
     </div>
   );
 }

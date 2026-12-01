@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/server/app.js";
 import type { Config } from "../src/server/config.js";
 import { migrate, openDb, type Db } from "../src/server/db/index.js";
-import { isLadder, shortName, tierOf } from "../src/server/services/group.js";
+import { isLadder, sameRankKey, tierOf } from "../src/server/services/group.js";
 import { groupApi, type GroupApi, type Membership } from "../src/server/services/groupApi.js";
 import { seed } from "../src/server/services/permissions.js";
 import { robloxApi } from "../src/server/services/roblox.js";
@@ -121,7 +121,8 @@ describe("ยศในกลุ่ม Roblox", () => {
 
   it("จัดประเภทบทบาทถูกต้อง", () => {
     expect(ROLES.filter(isLadder).map((r) => r.id)).toEqual(["10", "20", "30", "40"]);
-    expect(shortName(ROLES.find((r) => r.id === "20")!.name)).toBe("สิบตรี");
+    expect(sameRankKey(ROLES.find((r) => r.id === "20")!.name)).toBe("สิบตรี");
+    expect(sameRankKey("[OF-3] Colonel | ร้อeเอก")).toBe(sameRankKey("ร้อยเอก"));
     expect(["10", "20", "30", "40"].map((id) => tierOf(ROLES.find((r) => r.id === id)!.name))).toEqual(["private", "nco", "field", "general"]);
   });
 
@@ -129,11 +130,11 @@ describe("ยศในกลุ่ม Roblox", () => {
     expect((await plain.call("POST", "/api/group/refresh")).statusCode).toBe(403);
     expect((await owner.call("POST", "/api/group/refresh")).json()).toEqual({ linked: 4, inGroup: 3 });
     const ranks = (await owner.call("GET", "/api/ranks")).json().ranks.map((r: any) => r.name);
-    expect(ranks).toEqual(["พลทหาร", "สิบตรี", "พันตรี", "พลตรี"]);
-    expect(await rankOf(soldier)).toEqual({ name: "พลทหาร", rank_from_group: true });
+    expect(ranks).toEqual(["10", "20", "30", "40"].map((id) => ROLES.find((r) => r.id === id)!.name));
+    expect(await rankOf(soldier)).toEqual({ name: "[OR-1] Private | พลทหาร", rank_from_group: true });
     expect((await rankOf(outsider)).rank_from_group).toBe(false);
     // ยศที่มาจากกลุ่มแก้แบบเว็บอย่างเดียวไม่ได้ ส่วนคนนอกกลุ่มยังแก้ได้
-    const [any] = await db.query("SELECT id FROM ranks WHERE name='พันตรี'");
+    const [any] = await db.query("SELECT id FROM ranks WHERE name LIKE '%พันตรี'");
     expect((await owner.call("PATCH", `/api/members/${soldier.id}/rank`, { rankId: any!.id })).statusCode).toBe(409);
     expect((await owner.call("PATCH", `/api/members/${outsider.id}/rank`, { rankId: any!.id })).statusCode).toBe(200);
   });
@@ -175,9 +176,9 @@ describe("ยศในกลุ่ม Roblox", () => {
     expect(res.json()).toEqual({ warning: null });
     expect(calls).toEqual(["+20", "-10"]);
     expect(memberships.get("3")!.roleIds.sort()).toEqual(["1", "2", "20"]);
-    expect((await rankOf(soldier)).name).toBe("สิบตรี");
+    expect((await rankOf(soldier)).name).toBe("[OR-3] Lance Corporal | สิบตรี");
     const [log] = await db.query("SELECT detail FROM audit_logs WHERE action='group.rank' ORDER BY id DESC LIMIT 1");
-    expect(log!.detail).toEqual({ from: "พลทหาร", to: "สิบตรี", roblox: "rb3" });
+    expect(log!.detail).toEqual({ from: "[OR-1] Private | พลทหาร", to: "[OR-3] Lance Corporal | สิบตรี", roblox: "rb3" });
     expect((await set(board, soldier, "20")).json().error).toContain("อยู่ยศนี้แล้ว");
   });
 

@@ -1,5 +1,6 @@
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { Notice } from "./components";
+import { VersionBadge } from "./VersionBadge";
 
 const DiscordMark = () => (
   <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
@@ -33,6 +34,7 @@ export function Login({ error }: { error: string }) {
         </a>
         <p className="mt-4 text-xs text-mute">ใช้บัญชี Discord เดียวกับที่อยู่ในเซิร์ฟเวอร์ของแมพ</p>
       </div>
+      <VersionBadge className="absolute bottom-3 right-4" />
     </main>
   );
 }

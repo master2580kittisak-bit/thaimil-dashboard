@@ -64,6 +64,9 @@ export function Roles({ me, onChanged }: { me: Me; onChanged: () => void }) {
 
   return (
     <>
+      <GroupPanel me={me} />
+      <h2 className="mb-1 mt-8 text-lg font-semibold">บทบาทสิทธิ์บนเว็บ</h2>
+      <p className="mb-3 text-sm text-mute">กำหนดว่าใครทำอะไรบนเว็บได้ แยกจากยศในกลุ่ม</p>
       <div className="flex flex-wrap gap-2">
         <label className="relative min-w-52 flex-1">
           <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-mute" aria-hidden />
@@ -123,8 +126,6 @@ export function Roles({ me, onChanged }: { me: Me; onChanged: () => void }) {
           </ul>
         )}
       </div>
-
-      <GroupPanel me={me} />
 
       {draft && (
         <Modal wide title={draft.id === null ? "บทบาทใหม่" : `แก้ไข: ${draft.name}`} onClose={() => setDraft(null)}>

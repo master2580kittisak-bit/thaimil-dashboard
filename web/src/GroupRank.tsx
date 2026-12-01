@@ -77,7 +77,7 @@ export function GroupRankControl({
             }}
           >
             <option value="">เลื่อน / ลดยศเป็น...</option>
-            {group.roles.filter((r) => r.ladder && !mine.roles.some((x) => x.id === r.id)).map((r) => (
+            {group.roles.filter((r) => r.ladder && !mine.roles.some((x) => x.id === r.id)).reverse().map((r) => (
               <option key={r.id} value={r.id}>{r.name}</option>
             ))}
           </select>
@@ -122,17 +122,22 @@ export function GroupPanel({ me }: { me: Me }) {
         !error && <Skeleton className="h-24" />
       ) : (
         <Card className="p-4">
-          <div className="flex flex-wrap gap-1.5">
-            {group.roles.map((r) => (
-              <Badge key={r.id} tone={r.ladder ? "warn" : "neutral"}>
-                {r.rank} · {r.name}
-              </Badge>
-            ))}
-          </div>
-          <p className="mt-3 text-xs text-mute">
-            สีทองคือยศทหารที่ปรับจากเว็บได้ สีเทาจัดการในกลุ่มเท่านั้น
-            {group.fetchedAt ? ` · ดึงล่าสุด ${time(group.fetchedAt)}` : ""}
-          </p>
+          {[true, false].map((ladder) => (
+            <div key={String(ladder)} className={ladder ? "" : "mt-4"}>
+              <h3 className="mb-2 text-xs font-medium text-mute">{ladder ? "ยศทหาร (ปรับจากเว็บได้ เรียงสูงไปต่ำ)" : "บทบาทอื่นในกลุ่ม (จัดการใน Roblox เท่านั้น)"}</h3>
+              <ul className={ladder ? "grid gap-x-6 sm:grid-cols-2" : "flex flex-wrap gap-1.5"}>
+                {group.roles
+                  .filter((r) => r.ladder === ladder)
+                  .reverse()
+                  .map((r) => (
+                    <li key={r.id} className={ladder ? "border-b border-white/5 py-1.5 text-sm" : ""}>
+                      {ladder ? r.name : <Badge tone="neutral">{r.name}</Badge>}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
+          <p className="mt-3 text-xs text-mute">{group.fetchedAt ? `ดึงจากกลุ่มล่าสุด ${time(group.fetchedAt)} · อัปเดตเองทุก 6 ชั่วโมง` : "ยังไม่ได้ดึงจากกลุ่ม"}</p>
         </Card>
       )}
     </>

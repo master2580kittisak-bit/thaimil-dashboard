@@ -12,6 +12,7 @@ import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
 import type { DiscordOAuth } from "./services/auth.js";
 import type { GameControl } from "./services/gameControl.js";
+import { COMMIT, VERSION } from "./version.js";
 import { createGroupService } from "./services/group.js";
 import { groupApi, type GroupApi } from "./services/groupApi.js";
 import { createJobs, type Jobs } from "./services/jobs.js";
@@ -36,6 +37,8 @@ export interface Deps {
   background?: (task: Promise<unknown>) => void;
   /** true = ให้คำขอของผู้ใช้ช่วยขยับงานค้าง (ใช้เมื่อไม่มีตัวจับเวลารันค้าง) */
   autoJobs?: boolean;
+  /** ซิงก์ยศจากกลุ่มเองเมื่อมีคนเปิดเว็บ (เปิดในระบบจริง) */
+  autoGroupSync?: boolean;
 }
 
 export async function buildApp(deps: Deps) {
@@ -85,7 +88,7 @@ export async function buildApp(deps: Deps) {
 
   app.get("/healthz", async () => {
     await deps.db.query("SELECT 1");
-    return { ok: true };
+    return { ok: true, version: VERSION, commit: COMMIT };
   });
   const syncer = deps.syncer ?? createSyncer(deps.db, deps.roblox);
   const cloud = deps.cloud ?? openCloud(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID);
@@ -125,6 +128,13 @@ export async function buildApp(deps: Deps) {
     deps.db,
     deps.groupApi ?? groupApi(config.ROBLOX_GROUP_API_KEY || config.ROBLOX_API_KEY, config.ROBLOX_GROUP_ID),
   );
+  if (deps.autoGroupSync) {
+    // รอซิงก์ก่อนตอบ หน้าแรกหลังอัปเดตจึงเห็นชื่อยศใหม่เลย (ไม่รวม cron ส่วน Discord มีเวลาจำกัดและใช้ POST)
+    app.addHook("preHandler", async (req) => {
+      const url = req.routeOptions.url ?? "";
+      if (req.method === "GET" && url.startsWith("/api/") && url !== "/api/cron") await group.ensure();
+    });
+  }
   authRoutes(app, deps);
   apiRoutes(app, { ...deps, group, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 

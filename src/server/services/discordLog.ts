@@ -21,6 +21,7 @@ const ACTIONS: Record<string, string> = {
   "game.unban": "ปลดแบนผู้เล่น",
   "rank.change": "เปลี่ยนยศ",
   "group.rank": "ปรับยศในกลุ่ม Roblox",
+  "group.merge": "รวมยศ/บทบาทตามชื่อกลุ่ม",
   "group.refresh": "รีเฟรชยศจากกลุ่ม Roblox",
   "profile.image_removed": "ลบรูปที่ไม่เหมาะสม",
   "profile.avatar_restored": "คืนรูปโปรไฟล์",

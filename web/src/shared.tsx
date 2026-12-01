@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 /** ชิ้นส่วนเฉพาะของระบบ: รูปโปรไฟล์ สถานะ ป้ายบทบาท ไทม์ไลน์ */
 import {
   Ban,
@@ -52,8 +53,15 @@ export function Avatar({ m, className = "size-10" }: { m: Pick<Member, "discordI
 
 export const Rank = ({ name }: { name: string | null }) => (
   <span className="inline-flex items-center gap-1 text-sm font-medium text-gold">
-    <Medal className="size-4" aria-hidden />
-    {name ?? "ไม่มียศ"}
+    <Medal className="size-4 shrink-0" aria-hidden />
+    <span>
+      {(name ?? "ไม่มียศ").split(" | ").map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 && " | "}
+          <span className="inline-block">{part}</span>
+        </Fragment>
+      ))}
+    </span>
   </span>
 );
 
@@ -109,6 +117,7 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "game.ban": ["แบนผู้เล่น", Ban, "text-danger"],
   "game.unban": ["ปลดแบนผู้เล่น", UserCheck, "text-emerald-tac"],
   "group.rank": ["ปรับยศในกลุ่ม Roblox", Medal, "text-gold"],
+  "group.merge": ["รวมยศ/บทบาทตามกลุ่ม", RefreshCw, "text-olive"],
   "group.refresh": ["รีเฟรชยศจากกลุ่ม", RefreshCw, "text-olive"],
   "owner.bootstrap": ["ตั้งเจ้าของเว็บคนแรก", Crown, "text-gold"],
   "roblox.link": ["เชื่อมบัญชี Roblox", Link2, "text-emerald-tac"],

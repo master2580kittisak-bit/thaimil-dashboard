@@ -21,8 +21,18 @@ export const isLadder = (r: GroupRole) => {
   return !!c && r.rank > 0 && r.rank < OWNER_RANK && (r.rank > 1 || c === "OR-1");
 };
 
-/** ชื่อไทยหลังเครื่องหมาย | */
-export const shortName = (name: string) => (name.includes("|") ? name.split("|").pop()! : name.replace(/^\[[^\]]*\]/, "")).trim() || name;
+/**
+ * คีย์สำหรับจับว่าเป็น "ยศเดียวกัน": ใช้ชื่อไทยหลัง | ไม่สนรหัส [..] และช่องว่าง
+ * (ในกลุ่มพิมพ์ "ร้อeเอก" โดยใช้ตัว e แทน ย จึงแก้ให้ตอนเทียบ)
+ */
+export const sameRankKey = (name: string) =>
+  name
+    .split("|")
+    .pop()!
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/\s+/g, "")
+    .replace(/(?<=[ก-๙])e(?=[ก-๙])/g, "ย")
+    .toLowerCase();
 
 export function tierOf(name: string): "general" | "field" | "officer" | "nco" | "private" {
   const c = code(name) ?? "";
@@ -32,32 +42,77 @@ export function tierOf(name: string): "general" | "field" | "officer" | "nco" | 
   return c === "OR-1" ? "private" : "nco";
 }
 
-/** เก็บรายชื่อยศลงแคช และทำให้ตารางยศของเว็บตรงกับยศทหารในกลุ่ม */
+/** เก็บรายชื่อยศลงแคช และทำให้ตารางยศของเว็บเป็น 1 รายการต่อ 1 ยศในกลุ่ม ใช้ชื่อตามกลุ่ม */
 async function saveRoles(q: Queryable, roles: GroupRole[]) {
+  await q.query("SELECT 1 FROM group_sync FOR UPDATE"); // กันหลายอินสแตนซ์ซิงก์ชนกัน
   await q.query("DELETE FROM group_roles");
   for (const r of roles) await q.query("INSERT INTO group_roles (id,name,rank,ladder) VALUES ($1,$2,$3,$4)", [r.id, r.name, r.rank, isLadder(r)]);
   await q.query("UPDATE group_sync SET fetched_at=now()");
 
   const ladder = roles.filter(isLadder).sort((a, b) => a.rank - b.rank);
   if (!ladder.length) return; // กลุ่มตั้งชื่อรูปแบบอื่น: คงยศเดิมของเว็บไว้
+  const ids = new Set(ladder.map((r) => r.id));
   const used = new Set<string>();
   for (const role of ladder) {
-    let name = shortName(role.name);
-    while (used.has(name)) name = `${name} (${code(role.name)})`;
+    const name = used.has(role.name) ? `${role.name} (${role.id})` : role.name;
     used.add(name);
+    const key = sameRankKey(role.name);
+    const rows = await q.query<{ id: number; name: string; group_role_id: string | null }>("SELECT id,name,group_role_id FROM ranks ORDER BY id");
+    const same = rows.filter(
+      (r) => r.group_role_id === role.id || ((!r.group_role_id || !ids.has(r.group_role_id)) && (r.name === name || sameRankKey(r.name) === key)),
+    );
+    const keep = same.find((r) => r.group_role_id === role.id) ?? same[0];
+    // ย้ายสมาชิกจากรายการซ้ำมาก่อน แล้วค่อยลบ
+    for (const extra of same.filter((r) => r !== keep)) {
+      await q.query("UPDATE users SET rank_id=$2 WHERE rank_id=$1", [extra.id, keep!.id]);
+      await q.query("DELETE FROM ranks WHERE id=$1", [extra.id]);
+    }
     const values = [role.id, name, role.rank, tierOf(role.name)];
-    // จับคู่ด้วยรหัสบทบาทก่อน แล้วค่อยชื่อ เพื่อให้คนที่มียศเดิมอยู่ไม่หลุด
-    const byId = await q.query("UPDATE ranks SET name=$2, sort_order=$3, tier=$4 WHERE group_role_id=$1 RETURNING 1", values);
-    if (byId.length) continue;
-    const byName = await q.query("UPDATE ranks SET group_role_id=$1, sort_order=$3, tier=$4 WHERE name=$2 AND group_role_id IS NULL RETURNING 1", values);
-    if (!byName.length) await q.query("INSERT INTO ranks (group_role_id,name,sort_order,tier) VALUES ($1,$2,$3,$4)", values);
+    if (keep) await q.query("UPDATE ranks SET group_role_id=$1, name=$2, sort_order=$3, tier=$4 WHERE id=$5", [...values, keep.id]);
+    else await q.query("INSERT INTO ranks (group_role_id,name,sort_order,tier) VALUES ($1,$2,$3,$4)", values);
   }
   // ยศเก่าที่ไม่มีในกลุ่มและไม่มีใครใช้ ลบออก
   await q.query(
     `DELETE FROM ranks r WHERE (r.group_role_id IS NULL OR NOT r.group_role_id = ANY($1::text[]))
        AND NOT EXISTS (SELECT 1 FROM users u WHERE u.rank_id=r.id)`,
-    [ladder.map((r) => r.id)],
+    [[...ids]],
   );
+  await mergeCustomRoles(q, ladder);
+}
+
+/**
+ * บทบาทเว็บที่แอดมินสร้างเองและเป็นยศเดียวกับในกลุ่ม: เปลี่ยนชื่อตามกลุ่ม
+ * รวมกันเฉพาะรายการที่ลำดับและสิทธิ์เหมือนกันทุกอย่าง เพื่อไม่ให้ใครได้สิทธิ์เพิ่มหรือเสียสิทธิ์
+ * บทบาทระบบ (เจ้าของ บอร์ด ผู้บัญชาการ เจ้ากรม สมาชิก) ไม่ถูกแตะ
+ */
+async function mergeCustomRoles(q: Queryable, ladder: GroupRole[]) {
+  const log = (role: string) => audit(q, { actorId: null, source: "system", action: "group.merge", detail: { role } });
+  for (const rank of ladder) {
+    const key = sameRankKey(rank.name);
+    const custom = await q.query<{ id: number; name: string; signature: string }>(
+      `SELECT r.id, r.name, r.level || ':' || COALESCE(
+                (SELECT string_agg(permission_key, ',' ORDER BY permission_key) FROM role_permissions p WHERE p.role_id=r.id), '') AS signature
+         FROM roles r WHERE NOT r.is_system AND r.key IS NULL ORDER BY r.id`,
+    );
+    const same = custom.filter((r) => sameRankKey(r.name) === key);
+    const keep = same.find((r) => r.name === rank.name) ?? same[0];
+    if (!keep) continue;
+    for (const extra of same.filter((r) => r !== keep && r.signature === keep.signature)) {
+      await q.query(
+        `INSERT INTO user_roles (user_id,role_id,team_scope,granted_by,granted_at)
+         SELECT user_id,$2::int,team_scope,granted_by,granted_at FROM user_roles WHERE role_id=$1 ON CONFLICT DO NOTHING`,
+        [extra.id, keep.id],
+      );
+      await q.query("DELETE FROM roles WHERE id=$1", [extra.id]);
+      await log(`รวม ${extra.name} เข้ากับ ${rank.name}`);
+    }
+    if (keep.name === rank.name) continue;
+    const renamed = await q.query(
+      "UPDATE roles SET name=$2 WHERE id=$1 AND NOT EXISTS (SELECT 1 FROM roles WHERE name=$2) RETURNING id",
+      [keep.id, rank.name],
+    );
+    if (renamed.length) await log(`เปลี่ยนชื่อ ${keep.name} เป็น ${rank.name}`);
+  }
 }
 
 /** ตั้งยศบนเว็บของสมาชิกตามยศทหารสูงสุดที่ถือในกลุ่ม (null = ไม่ได้อยู่ในกลุ่ม) */
@@ -89,6 +144,32 @@ export function createGroupService(db: Db, api: GroupApi) {
     return { roles, fetchedAt: sync!.fetched_at };
   }
 
+  /** อัปเดตยศของทุกคนที่เชื่อม Roblox จากรายชื่อสมาชิกกลุ่ม */
+  async function applyAll() {
+    const members = new Map((await api.listMemberships()).map((m) => [m.userId, m]));
+    const linked = await db.query<{ user_id: number; roblox_id: string }>("SELECT user_id,roblox_id FROM roblox_accounts");
+    for (const l of linked) await applyMembership(db, l.user_id, members.get(l.roblox_id) ?? null);
+    return { linked: linked.length, inGroup: linked.filter((l) => members.has(l.roblox_id)).length };
+  }
+
+  const isStale = (fetchedAt: Date | null) => !fetchedAt || Date.now() - new Date(fetchedAt).getTime() > STALE_MS;
+  let nextCheck = 0;
+  let running: Promise<void> | null = null;
+
+  async function autoSync() {
+    try {
+      const [sync] = await db.query<{ fetched_at: Date | null }>("SELECT fetched_at FROM group_sync");
+      if (isStale(sync!.fetched_at)) {
+        await fetchRoles();
+        await applyAll();
+      }
+      nextCheck = Date.now() + 10 * 60_000;
+    } catch (err) {
+      nextCheck = Date.now() + 60_000; // พลาดแล้วค่อยลองใหม่ ไม่ให้ทุกคำขอต้องรอ
+      console.error("group auto sync:", (err as Error).message);
+    }
+  }
+
   async function requireChanger(actorId: number) {
     const actor = await loadAccess(db, actorId);
     if (!actor || !(actor.isOwner || (can(actor, "group.rank") && actor.level >= GROUP_RANK_LEVEL)))
@@ -103,10 +184,17 @@ export function createGroupService(db: Db, api: GroupApi) {
     Math.max(0, ...m.roleIds.map((id) => roles.find((r) => r.id === id)?.rank ?? 0));
 
   return {
+    /** ซิงก์เองเมื่อยังไม่เคยซิงก์หรือข้อมูลเก่า (ไม่โยนข้อผิดพลาด) */
+    async ensure() {
+      if (Date.now() < nextCheck) return;
+      running ??= autoSync().finally(() => (running = null));
+      await running;
+    },
+
     /** รายชื่อยศจากแคช ดึงใหม่เองเมื่อเก่าเกิน */
     async roles() {
       const cached = await view();
-      if (!cached.fetchedAt || Date.now() - new Date(cached.fetchedAt).getTime() > STALE_MS) {
+      if (isStale(cached.fetchedAt)) {
         try {
           await fetchRoles();
           return view();
@@ -121,11 +209,9 @@ export function createGroupService(db: Db, api: GroupApi) {
     async refresh(actorId: number) {
       await requireChanger(actorId);
       await fetchRoles();
-      const members = new Map((await api.listMemberships()).map((m) => [m.userId, m]));
-      const linked = await db.query<{ user_id: number; roblox_id: string }>("SELECT user_id,roblox_id FROM roblox_accounts");
-      for (const l of linked) await applyMembership(db, l.user_id, members.get(l.roblox_id) ?? null);
+      const result = await applyAll();
       await audit(db, { actorId, source: "web", action: "group.refresh" });
-      return { linked: linked.length, inGroup: linked.filter((l) => members.has(l.roblox_id)).length };
+      return result;
     },
 
     /** อัปเดตยศของสมาชิกคนเดียว (เรียกตอนตรวจสถานะ/เชื่อมบัญชี) */
@@ -193,15 +279,15 @@ export function createGroupService(db: Db, api: GroupApi) {
 
       const roleIds = [...membership.roleIds.filter((id) => !old.some((r) => r.id === id && !failed.includes(r))), next.id];
       await applyMembership(db, targetId, { ...membership, roleIds });
-      const warning = failed.length ? `ให้ยศใหม่แล้ว แต่ถอดยศเดิมไม่สำเร็จ: ${failed.map((r) => shortName(r.name)).join(", ")} กรุณาถอดในกลุ่ม` : null;
+      const warning = failed.length ? `ให้ยศใหม่แล้ว แต่ถอดยศเดิมไม่สำเร็จ: ${failed.map((r) => r.name).join(", ")} กรุณาถอดในกลุ่ม` : null;
       await audit(db, {
         actorId,
         source: "web",
         action: "group.rank",
         targetId,
         detail: {
-          from: old.map((r) => shortName(r.name)).join(", ") || "ไม่มียศทหาร",
-          to: shortName(next.name),
+          from: old.map((r) => r.name).join(", ") || "ไม่มียศทหาร",
+          to: next.name,
           roblox: linked.username,
           ...(warning && { error: warning }),
         },
