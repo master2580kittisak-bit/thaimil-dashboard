@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { Db, Queryable } from "../db/index.js";
 import { loadAccess } from "./access.js";
 import { ActionError } from "./errors.js";
+import { saveScoutRun, scoutRunSchema } from "./scout.js";
 import type { OpenCloud } from "./openCloud.js";
 
 export const GAME_LINK_PATH = "/api/game-link/events";
@@ -44,6 +45,7 @@ const empty = z.union([z.object({}), z.tuple([])]).transform(() => ({}));
 export const gameEventSchema = z.discriminatedUnion("type", [
   z.object({ ...envelope, type: z.literal("hello"), data: empty }),
   z.object({ ...envelope, type: z.literal("pong"), data: z.object({ nonce: z.guid() }) }),
+  z.object({ ...envelope, type: z.literal("scout_run"), data: scoutRunSchema }),
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;
 
@@ -64,6 +66,7 @@ export async function receiveGameEvent(q: Queryable, universeId: string, e: Game
      ON CONFLICT (id) DO NOTHING RETURNING id`,
     [e.id, e.type, e.placeId, e.jobId, JSON.stringify(e.data)],
   );
+  if (rows.length && e.type === "scout_run") await saveScoutRun(q, e.id, e.data);
   return rows.length > 0;
 }
 

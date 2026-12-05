@@ -1,4 +1,5 @@
 import type { Db } from "../db/index.js";
+import { SCOUT_POSITIONS } from "./scoutOptions.js";
 
 /** รายการสิทธิ์ทั้งหมด: เพิ่มสิทธิ์ใหม่ที่นี่ที่เดียว ระบบจะใส่ลงฐานข้อมูลให้ตอนเริ่มเซิร์ฟเวอร์ */
 export const PERMISSIONS = {
@@ -51,6 +52,17 @@ const SYSTEM_ROLES: { key: string; name: string; level: number; color: string; p
   { key: "trainer", name: "ครูฝึก", level: 100, color: "#4cc9ff", perms: ["page.profile", "page.roster"] },
   { key: "member", name: "สมาชิก", level: 0, color: "#8a8f7a", perms: ["page.profile", "page.roster"] },
 ];
+
+// ตำแหน่งค่ายลูกเสือ: สิทธิ์สั่งการมีผลเฉพาะเมื่อมอบแบบจำกัดสังกัดค่าย
+const SCOUT_PERMS: Record<(typeof SCOUT_POSITIONS)[number]["key"], Permission[]> = {
+  scout_director: ["page.profile", "page.roster", "page.members", "member.view", "team.unlock", "team.lock", "regiment.assign", "regiment.announce"],
+  scout_deputy: ["page.profile", "page.roster", "page.members", "member.view", "team.unlock", "team.lock", "regiment.announce"],
+  scout_company: ["page.profile", "page.roster", "page.members", "member.view", "team.unlock", "team.lock"],
+  scout_assistant: ["page.profile", "page.roster"],
+  scout_patrol: ["page.profile", "page.roster"],
+  scout_camper: ["page.profile", "page.roster"],
+};
+for (const { key, name, level, color } of SCOUT_POSITIONS) SYSTEM_ROLES.push({ key, name, level, color, perms: SCOUT_PERMS[key] });
 
 export async function seed(db: Db): Promise<void> {
   await db.tx(async (q) => {

@@ -12,6 +12,7 @@ export const TEAM_INFO: Record<string, { en: string; color: string; desc: string
   ทหารรักษาพระองค์: { en: "KING'S GUARD", color: "#dc4444", desc: "หน่วยทหารเกียรติยศ ปฏิบัติหน้าที่ในพิธีการ" },
   กรมพระตำรวจราชองครักษ์: { en: "ROYAL GUARD POLICE", color: "#b83344", desc: "หน่วยตำรวจพิธีการและงานรักษาความปลอดภัย" },
   สำนักพระราชวัง: { en: "ROYAL PALACE OFFICE", color: "#f0b91e", desc: "เจ้าหน้าที่ฝ่ายพิธีการและงานในพระราชฐาน" },
+  ค่ายลูกเสือชีวิตทหารไทย: { en: "ROYAL SCOUT CAMP", color: "#b09868", desc: "ค่ายลูกเสือ เข้าค่ายพักแรม ฝึกฐานผจญภัย และพิธีรอบกองไฟ" },
 };
 
 const BASE = Object.keys(TEAM_INFO);

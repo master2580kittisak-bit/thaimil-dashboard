@@ -1,3 +1,4 @@
+import { isScoutRole, SCOUT_TEAM } from "../../src/server/services/scoutOptions";
 import { Ban, Medal, RefreshCw, Shield, ShieldPlus, TriangleAlert, Unlink, UserCheck } from "lucide-react";
 import { useState } from "react";
 import { GROUP_RANK_LEVEL, TEAM_ANY_LEVEL, TEAM_SELF_LEVEL } from "../../src/server/services/levels";
@@ -207,7 +208,7 @@ export function MemberDrawer({ me, member: m, roles, teams, ranks, onClose, relo
               >
                 <option value="">+ มอบบทบาท</option>
                 {roles
-                  .filter((r) => grantable(r) && (r.key === "chief" ? !!scope : !(scope && r.key)) && !m.roles.some((x) => x.id === r.id && x.teamScope === scope))
+                  .filter((r) => grantable(r) && (isScoutRole(r.key) ? scope === SCOUT_TEAM : r.key === "chief" ? !!scope : !(scope && r.key)) && !m.roles.some((x) => x.id === r.id && x.teamScope === scope))
                   .map((r) => (
                     <option key={r.id} value={r.id}>{r.name}</option>
                   ))}

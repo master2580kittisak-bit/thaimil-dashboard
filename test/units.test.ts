@@ -204,7 +204,7 @@ describe("หน่วยใหม่และควบคุมเกม", () =
 
   it("หน่วยใหม่ใช้ได้เหมือนสังกัดเดิม", async () => {
     expect((await member.call("GET", "/api/me")).json().customTeams[0].name).toBe("กองบินทหารบก");
-    expect((await owner.call("GET", "/api/teams")).json().teams).toHaveLength(13);
+    expect((await owner.call("GET", "/api/teams")).json().teams).toHaveLength(14);
     await db.query("INSERT INTO roblox_accounts (user_id,roblox_id,username,display_name) VALUES ($1,'42','p','p')", [member.id]);
     const res = await owner.call("POST", `/api/members/${member.id}/teams`, { team: "กองบินทหารบก", unlocked: true });
     expect(res.statusCode).toBe(200);

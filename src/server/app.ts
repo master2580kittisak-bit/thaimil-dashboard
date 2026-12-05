@@ -15,6 +15,7 @@ import type { GameControl } from "./services/gameControl.js";
 import { COMMIT, VERSION } from "./version.js";
 import { ActionError } from "./services/errors.js";
 import { checkGameAuth, GAME_LINK_PATH, GAME_PERMISSION_PATH, gameEventSchema, gamePermission, permissionSchema, receiveGameEvent } from "./services/gameLink.js";
+import { GAME_SCOUT_PATH, scoutPermission } from "./services/scout.js";
 import { createGroupService } from "./services/group.js";
 import { groupApi, type GroupApi } from "./services/groupApi.js";
 import { createJobs, type Jobs } from "./services/jobs.js";
@@ -91,7 +92,8 @@ export async function buildApp(deps: Deps) {
       req.headers.origin !== origin &&
       route !== INTERACTIONS_PATH &&
       route !== GAME_LINK_PATH &&
-      route !== GAME_PERMISSION_PATH
+      route !== GAME_PERMISSION_PATH &&
+      route !== GAME_SCOUT_PATH
     ) {
       return reply.code(403).send({ error: "คำขอมาจากต้นทางที่ไม่อนุญาต" });
     }
@@ -159,6 +161,12 @@ export async function buildApp(deps: Deps) {
     GAME_PERMISSION_PATH,
     { bodyLimit: 1024, onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization) },
     async (req) => gamePermission(deps.db, config.ROBLOX_UNIVERSE_ID, permissionSchema.parse(req.body)),
+  );
+
+  app.post(
+    GAME_SCOUT_PATH,
+    { bodyLimit: 1024, onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization) },
+    async (req) => scoutPermission(deps.db, config.ROBLOX_UNIVERSE_ID, permissionSchema.parse(req.body)),
   );
 
   app.post(

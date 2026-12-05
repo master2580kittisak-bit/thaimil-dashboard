@@ -1,3 +1,4 @@
+import { isScoutRole, SCOUT_SINGLE, SCOUT_TEAM } from "./scoutOptions.js";
 import type { Db, Queryable } from "../db/index.js";
 import { can, loadAccess, outranks, type Access, type Status } from "./access.js";
 import { audit, type Source } from "./audit.js";
@@ -71,9 +72,10 @@ export function assignRole(
     if (role.key === "owner" && target.status !== "active")
       throw new ActionError(409, "ต้องเปิดใช้งานสมาชิกก่อนตั้งเป็นเจ้าของเว็บ");
     if (role.key === "chief" && !teamScope) throw new ActionError(409, "ตำแหน่งเจ้ากรมต้องเลือกกรม");
-    if (teamScope && role.key && role.key !== "chief") throw new ActionError(409, "บทบาทระบบจำกัดสังกัดไม่ได้");
+    if (isScoutRole(role.key) && teamScope !== SCOUT_TEAM) throw new ActionError(409, `ตำแหน่งนี้ต้องเลือกเฉพาะ ${SCOUT_TEAM}`);
+    if (teamScope && role.key && role.key !== "chief" && !isScoutRole(role.key)) throw new ActionError(409, "บทบาทระบบจำกัดสังกัดไม่ได้");
     // ผู้บัญชาการสูงสุดมีคนเดียว และเจ้ากรมมีกรมละคน
-    if (role.key === "commander" || role.key === "chief") {
+    if (role.key === "commander" || role.key === "chief" || SCOUT_SINGLE.includes(role.key ?? "")) {
       const [holder] = await q.query<{ name: string }>(
         `SELECT u.discord_name AS name FROM user_roles ur JOIN users u ON u.id=ur.user_id
           WHERE ur.role_id=$1 AND ur.team_scope=$2 AND ur.user_id<>$3`,

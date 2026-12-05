@@ -181,7 +181,11 @@ describe("การฝึกและหลักสูตร", () => {
     expect(made.statusCode).toBe(200);
     courseId = made.json().id;
     expect((await board.call("POST", "/api/courses", course)).statusCode).toBe(409);
-    expect((await trainer.call("GET", "/api/courses")).json()).toMatchObject({ canCreate: false, items: [{ canEdit: false }] });
+    // มีหลักสูตรตั้งต้นของค่ายลูกเสือ 3 หลักสูตรจาก migration 017 อยู่ก่อนแล้ว
+    const listed = (await trainer.call("GET", "/api/courses")).json();
+    expect(listed.canCreate).toBe(false);
+    expect(listed.items).toHaveLength(4);
+    expect(listed.items.find((c: { id: number }) => c.id === courseId)).toMatchObject({ canEdit: false });
     expect((await chief.call("PUT", `/api/courses/${courseId}`, { ...course, points: 100, active: true })).statusCode).toBe(200);
     expect((await board.call("PUT", `/api/courses/${courseId}`, { ...course, points: 120, active: true })).statusCode).toBe(200);
   });

@@ -2,6 +2,8 @@
  * สังกัดที่ปลดล็อก/ล็อกได้ ต้องสะกดตรงกับ ServerScriptService.TeamSelect.Config ในแมพ
  * (ไม่รวม ประชาชน ที่เปิดเสมอ และ นักโทษ ที่ระบบคุกจัดการ)
  */
+import { SCOUT_TEAM } from "./scoutOptions.js";
+
 export const TEAMS = [
   "กองทัพบก",
   "กองพลทหารราบ",
@@ -15,4 +17,5 @@ export const TEAMS = [
   "ทหารรักษาพระองค์",
   "กรมพระตำรวจราชองครักษ์",
   "สำนักพระราชวัง",
+  SCOUT_TEAM,
 ] as const;

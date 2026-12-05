@@ -1,6 +1,7 @@
 import { Crown, Pencil, Plus, Save, Search, Shield, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { canCreateUnit, UNIT_CREATE_LEVEL } from "../../src/server/services/levels";
+import { isTeamRole } from "../../src/server/services/scoutOptions";
 import { api, type Me, type Role } from "./api";
 import { GroupPanel } from "./GroupRank";
 import { Badge, Button, Card, cx, Empty, inputClass, Modal, Notice, SkeletonRows, Switch, useFeedback } from "./components";
@@ -116,7 +117,7 @@ export function Roles({ me, onChanged }: { me: Me; onChanged: () => void }) {
                       {editable(r) && !r.key && <Button variant="ghost" icon={Trash2} aria-label={`ลบ ${r.name}`} className="hover:!text-danger" onClick={() => remove(r)} />}
                     </div>
                     <div className="mt-3 flex flex-wrap gap-1.5">
-                      {canCreateUnit({ isOwner: r.key === "owner", level: r.key === "chief" ? 0 : r.level }) && <Badge tone="warn">สร้างหน่วยงานใหม่ได้</Badge>}
+                      {canCreateUnit({ isOwner: r.key === "owner", level: isTeamRole(r.key) ? 0 : r.level }) && <Badge tone="warn">สร้างหน่วยงานใหม่ได้</Badge>}
                       {r.permissions?.length ? r.permissions.map((p) => <Badge key={p}>{label(p)}</Badge>) : <span className="text-xs text-mute">ยังไม่มีสิทธิ์</span>}
                     </div>
                   </Card>
