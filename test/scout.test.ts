@@ -85,7 +85,7 @@ describe("ค่ายลูกเสือ", () => {
   });
 
   it("มีตำแหน่ง 6 ตำแหน่ง ชื่อไม่เกิน 40 ตัวอักษร และหลักสูตรตั้งต้น 3 หลักสูตร", async () => {
-    const roles = await db.query<{ name: string; level: number }>("SELECT name, level FROM roles WHERE key LIKE 'scout_%' ORDER BY level DESC, id");
+    const roles = await db.query<{ name: string; level: number }>("SELECT name, level FROM roles WHERE starts_with(key, 'scout_') ORDER BY level DESC, id");
     expect(roles.map((r) => [r.name, r.level])).toEqual(SCOUT_POSITIONS.map((p) => [p.name, p.level]));
     for (const name of [SCOUT_TEAM, ...roles.map((r) => r.name)]) expect([...name].length).toBeLessThanOrEqual(40);
     const courses = await db.query<{ name: string }>("SELECT name FROM courses");

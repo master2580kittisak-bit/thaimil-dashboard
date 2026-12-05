@@ -1,6 +1,8 @@
 import {
   Activity as ActivityIcon,
+  BadgeCheck,
   BookOpen,
+  Tent,
   FilePlus2,
   Gamepad2,
   Flag,
@@ -37,7 +39,7 @@ import { Avatar } from "./shared";
 import { VersionBadge } from "./VersionBadge";
 import { play, setSoundEnabled, soundEnabled } from "./sound";
 
-export type Page = "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+export type Page = "scoutcamp" | "scoutreview" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
 
 const GROUPS = ["ของฉัน", "ข่าวสาร", "การฝึก", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 type Group = (typeof GROUPS)[number];
@@ -53,6 +55,8 @@ const PAGES: PageInfo[] = [
   { id: "handbook", label: "ศูนย์ข้อมูล", icon: BookOpen, group: "ข่าวสาร", needs: ["page.profile"] },
   { id: "trainings", label: "ประกาศฝึกและใบสมัคร", icon: GraduationCap, group: "การฝึก", needs: ["page.profile"], activeOnly: true },
   { id: "mytrainings", label: "การฝึกของฉัน", icon: CalendarCheck, group: "การฝึก", needs: ["page.profile"], activeOnly: true },
+  { id: "scoutcamp", label: "อบรมค่ายลูกเสือ", icon: Tent, group: "การฝึก", needs: ["page.profile"] },
+  { id: "scoutreview", label: "อนุมัติอบรมลูกเสือ", icon: BadgeCheck, group: "ผู้บังคับบัญชา", needs: ["scout.review"] },
   { id: "roster", label: "ทำเนียบกำลังพล", icon: Contact, group: "กำลังพล", needs: ["page.roster"] },
   { id: "scores", label: "ตารางคะแนน", icon: Medal, group: "กำลังพล", needs: ["page.roster"] },
   { id: "regiments", label: "ศูนย์บัญชาการกรม", icon: Flag, group: "กำลังพล", needs: ["page.roster"] },

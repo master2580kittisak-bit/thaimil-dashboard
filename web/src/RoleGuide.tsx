@@ -45,6 +45,7 @@ const ROWS: { label: string; perms?: string[]; rule?: (r: GuideRole) => boolean 
   { label: "มอบ / ถอดบทบาท", perms: ["role.assign"] },
   { label: "สร้าง / แก้บทบาท", perms: ["role.manage"] },
   { label: "ดู Log และความเคลื่อนไหว", perms: ["log.view", "member.activity"] },
+  { label: "อนุมัติการอบรมค่ายลูกเสือ", perms: ["scout.review"] },
   { label: "ควบคุมเกมและแบนผู้เล่น", rule: (r) => r.key === "owner" },
 ];
 
@@ -54,6 +55,7 @@ const SUMMARY: Record<string, string> = {
   commander: "คุมได้ทุกกรม มีคนเดียว",
   chief: "คุมเฉพาะกรมตัวเอง กรมละคน",
   trainer: "เห็นหลังบ้านครูฝึก",
+  scoutchief: "ตรวจและอนุมัติการอบรมค่ายลูกเสือ",
   member: "สมาชิกทั่วไปที่เปิดใช้งานแล้ว",
 };
 

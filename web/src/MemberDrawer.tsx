@@ -6,6 +6,7 @@ import { api, type Me, type Member, type Role } from "./api";
 import { Badge, Button, cx, Drawer, inputClass, Notice, Switch, useFeedback, type ConfirmOptions } from "./components";
 import { GroupRankControl } from "./GroupRank";
 import { Moderation } from "./Moderation";
+import { ScoutBadge, useCertified } from "./ScoutCamp";
 import { Avatar, Rank, RoleChip, StatusBadge } from "./shared";
 
 interface Props {
@@ -22,6 +23,7 @@ export function MemberDrawer({ me, member: m, roles, teams, ranks, onClose, relo
   const { toast, confirm } = useFeedback();
   const [busy, setBusy] = useState(false);
   const [scope, setScope] = useState("");
+  const scoutCert = useCertified();
   const has = (p: string) => me.permissions.includes(p);
 
   async function act(done: string, action: () => Promise<unknown>) {
@@ -97,6 +99,25 @@ export function MemberDrawer({ me, member: m, roles, teams, ranks, onClose, relo
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <StatusBadge s={m.status} />
               <Rank name={m.rank} />
+              {scoutCert.ids.has(m.id) && <ScoutBadge />}
+              {scoutCert.ids.has(m.id) && has("scout.review") && m.id !== me.user.id && (
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() =>
+                    ask(
+                      { title: "ถอนการรับรองค่ายลูกเสือ", body: `ถอนการรับรองของ ${m.name}?`, danger: true, confirmLabel: "ถอน", inputLabel: "เหตุผล (อย่างน้อย 3 ตัวอักษร)" },
+                      "ถอนการรับรองแล้ว",
+                      async (reason) => {
+                        await api(`/api/scout-training/members/${m.id}/revoke`, "POST", { reason });
+                        await scoutCert.reload();
+                      },
+                    )
+                  }
+                >
+                  ถอนการรับรอง
+                </Button>
+              )}
             </div>
           </div>
         </div>

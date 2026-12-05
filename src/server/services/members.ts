@@ -1,3 +1,4 @@
+import { assertScoutRank } from "./scoutRankRule.js";
 import { isScoutRole, SCOUT_SINGLE, SCOUT_TEAM } from "./scoutOptions.js";
 import type { Db, Queryable } from "../db/index.js";
 import { can, loadAccess, outranks, type Access, type Status } from "./access.js";
@@ -165,6 +166,7 @@ export function changeRank(
       if (theirs >= mine || (next?.sort_order ?? 0) >= mine) throw deny("เลื่อนยศได้เฉพาะยศที่ต่ำกว่าของคุณเอง");
     }
     if (!next) throw new ActionError(404, "ไม่พบยศ");
+    await assertScoutRank(q, targetId, next.name);
     if ((await q.query("SELECT 1 FROM users WHERE id=$1 AND rank_from_group", [targetId])).length)
       throw new ActionError(409, "ยศของสมาชิกคนนี้มาจากกลุ่ม Roblox ให้ปรับที่หัวข้อ \"ยศในกลุ่ม Roblox\"");
     const [prev] = await q.query<{ rank_id: number | null; name: string | null }>(

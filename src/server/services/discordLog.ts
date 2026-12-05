@@ -20,6 +20,12 @@ const ACTIONS: Record<string, string> = {
   "game.ban": "แบนผู้เล่น",
   "game.unban": "ปลดแบนผู้เล่น",
   "rank.change": "เปลี่ยนยศ",
+  "scout.submit": "ส่งหลักฐานอบรมค่ายลูกเสือ",
+  "scout.approve": "ผ่านการอบรมค่ายลูกเสือ",
+  "scout.reject": "หลักฐานค่ายลูกเสือไม่ผ่าน",
+  "scout.revoke": "ถอนการรับรองค่ายลูกเสือ",
+  "scout.demote": "ลดยศ: ไม่ผ่านอบรมค่ายลูกเสือ",
+  "scout.rule": "กฎยศค่ายลูกเสือ",
   "course.create": "สร้างหลักสูตร",
   "course.update": "แก้ไขหลักสูตร",
   "training.create": "ประกาศฝึก",
@@ -72,7 +78,7 @@ export function formatLog(r: Row): string {
   const info =
     r.action === "member.status"
       ? `${STATUS[d.from!]} → ${STATUS[d.to!]}`
-      : r.action === "rank.change" || r.action === "regiment.assign" || r.action === "group.rank" || r.action === "points.promote"
+      : r.action === "rank.change" || r.action === "regiment.assign" || r.action === "group.rank" || r.action === "points.promote" || r.action === "scout.demote"
         ? [`${d.from} → ${d.to}`, d.reason, d.roblox && `Roblox: ${d.roblox}`, d.error].filter(Boolean).join(" · ")
         : [d.command, d.item, d.result, d.image, d.reason, d.title, d.team, d.role, d.roblox && `Roblox: ${d.roblox}`, d.error].filter(Boolean).join(" · ");
   const who = `${r.actor ?? "ระบบ"}${r.target ? ` → ${r.target}` : ""}`;

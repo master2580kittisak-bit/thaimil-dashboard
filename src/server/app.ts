@@ -16,6 +16,7 @@ import { COMMIT, VERSION } from "./version.js";
 import { ActionError } from "./services/errors.js";
 import { checkGameAuth, GAME_LINK_PATH, GAME_PERMISSION_PATH, gameEventSchema, gamePermission, permissionSchema, receiveGameEvent } from "./services/gameLink.js";
 import { GAME_SCOUT_PATH, scoutPermission } from "./services/scout.js";
+import { createScoutTraining } from "./services/scoutTraining.js";
 import { createGroupService } from "./services/group.js";
 import { groupApi, type GroupApi } from "./services/groupApi.js";
 import { createJobs, type Jobs } from "./services/jobs.js";
@@ -122,6 +123,7 @@ export async function buildApp(deps: Deps) {
   const group = createGroupService(deps.db, robloxGroup);
   const alert = deps.alert ?? discordAlerter(config.DISCORD_BOT_TOKEN, config.DISCORD_RANK_CHANNEL_ID);
   const points = createPoints(deps.db, group, alert);
+  const scoutTraining = createScoutTraining(deps.db, group, alert);
   const assignments = createAssignments(deps.db, points, alert);
   const training = createTraining(deps.db, points, alert, board);
   const background = deps.background ?? ((task: Promise<unknown>) => void task.catch((err) => app.log.error(err)));
@@ -130,7 +132,10 @@ export async function buildApp(deps: Deps) {
     // ต้องเรียก waitUntil ก่อนคำตอบถูกส่งออก จึงใช้ onSend
     app.addHook("onSend", async (req, _reply, payload) => {
       const url = req.routeOptions.url ?? "";
-      if (url.startsWith("/api/") && url !== "/api/cron" && url !== INTERACTIONS_PATH) background(jobs.kick());
+      if (url.startsWith("/api/") && url !== "/api/cron" && url !== INTERACTIONS_PATH) {
+        background(jobs.kick());
+        background(scoutTraining.runDue());
+      }
       return payload;
     });
   }
@@ -141,6 +146,7 @@ export async function buildApp(deps: Deps) {
     if (!config.CRON_SECRET || given.length !== expected.length || !timingSafeEqual(given, expected))
       return reply.code(401).send({ error: "unauthorized" });
     await jobs.daily();
+    await scoutTraining.enforce().catch((err) => app.log.error(err));
     await points.promotePending().catch((err) => app.log.error(err));
     return { ok: true };
   });
@@ -187,7 +193,7 @@ export async function buildApp(deps: Deps) {
     });
   }
   authRoutes(app, deps);
-  apiRoutes(app, { ...deps, points, assignments, training, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
+  apiRoutes(app, { ...deps, points, assignments, training, scoutTraining, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 
   const webDir = fileURLToPath(new URL("../../dist/web/", import.meta.url));
   // บน Vercel ไฟล์หน้าเว็บเสิร์ฟจาก CDN และห้ามโหลด @fastify/static:

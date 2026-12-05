@@ -25,6 +25,7 @@ import { Profile } from "./Profile";
 import { Regiments } from "./Regiments";
 import { Roles } from "./Roles";
 import { Roster } from "./Roster";
+import { ScoutReviewPage, ScoutTrainingPage, ScoutWarning } from "./ScoutCamp";
 import { Shell, visiblePages, type Page } from "./Shell";
 import { Courses, MyTrainings, TrainingBoardPage, TrainingDesk, TrainingReview } from "./Training";
 import { installClickSounds } from "./sound";
@@ -75,7 +76,12 @@ function App() {
 
   const current = visiblePages(me).some((p) => p.id === page) ? page : "profile";
   return (
+    <>
+    {/* อยู่นอก Shell: เปลี่ยนหน้าแล้วคำเตือนไม่เด้งซ้ำ */}
+    {me.user.status !== "suspended" && <ScoutWarning onSubmit={() => setPage("scoutcamp")} />}
     <Shell me={me} page={current} onNavigate={setPage}>
+      {current === "scoutcamp" && <ScoutTrainingPage />}
+      {current === "scoutreview" && <ScoutReviewPage />}
       {current === "trainings" && <TrainingBoardPage />}
       {current === "mytrainings" && <MyTrainings />}
       {current === "traindesk" && <TrainingDesk />}
@@ -101,6 +107,7 @@ function App() {
       {current === "roles" && <Roles me={me} onChanged={load} />}
       {current === "logs" && <Logs />}
     </Shell>
+    </>
   );
 }
 

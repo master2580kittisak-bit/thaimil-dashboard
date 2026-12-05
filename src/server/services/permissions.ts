@@ -25,6 +25,7 @@ export const PERMISSIONS = {
   "role.manage": ["สร้าง/แก้ไขบทบาทและสิทธิ์", "คำสั่ง"],
   "log.view": ["ดู Log การทำงาน", "คำสั่ง"],
   "system.settings": ["ตั้งค่าระบบ", "คำสั่ง"],
+  "scout.review": ["ตรวจและอนุมัติการอบรมค่ายลูกเสือ", "คำสั่ง"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -50,6 +51,7 @@ const SYSTEM_ROLES: { key: string; name: string; level: number; color: string; p
     perms: ["page.profile", "page.members", "member.view", "team.unlock", "team.lock", "regiment.announce"],
   },
   { key: "trainer", name: "ครูฝึก", level: 100, color: "#4cc9ff", perms: ["page.profile", "page.roster"] },
+  { key: "scoutchief", name: "ผู้บัญชาการลูกเสือ", level: 100, color: "#b09868", perms: ["page.profile", "page.roster", "scout.review"] },
   { key: "member", name: "สมาชิก", level: 0, color: "#8a8f7a", perms: ["page.profile", "page.roster"] },
 ];
 

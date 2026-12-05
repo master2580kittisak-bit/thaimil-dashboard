@@ -1,9 +1,10 @@
-import { ChevronRight, Crown, ExternalLink, Gamepad2, GraduationCap, LockOpen, Medal, Search, Shield, Star } from "lucide-react";
+import { BadgeCheck, ChevronRight, Crown, ExternalLink, Gamepad2, GraduationCap, LockOpen, Medal, Search, Shield, Star } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Block } from "../../src/server/services/profileOptions";
 import { api, type RosterEntry } from "./api";
 import { Badge, Card, cx, Drawer, Empty, inputClass, Notice, SkeletonRows } from "./components";
 import { Banner, Effects, Framed, imageUrl } from "./decor";
+import { ScoutBadge, useCertified } from "./ScoutCamp";
 import { Rank, RoleChip } from "./shared";
 import { TEAM_INFO, teamNames } from "./teamInfo";
 
@@ -43,7 +44,7 @@ function Leader({ p, onOpen }: { p: RosterEntry; onOpen: () => void }) {
 }
 
 /** โปรไฟล์ตามที่เจ้าของตกแต่งไว้ (ประวัติเป็นของส่วนตัว ไม่แสดงให้คนอื่น) */
-function ProfileView({ p }: { p: RosterEntry }) {
+function ProfileView({ p, certified }: { p: RosterEntry; certified: boolean }) {
   const url = (kind: "banner" | "cover" | "background") => (p.images[kind] ? imageUrl(p.id, kind, p.images[kind]) : undefined);
   const unlocked = teamNames().filter((t) => p.unlockedTeams.includes(t));
 
@@ -108,6 +109,7 @@ function ProfileView({ p }: { p: RosterEntry }) {
           </Framed>
           <h3 className="break-all text-xl font-bold">{p.name}</h3>
           <Rank name={p.rank} />
+          {certified && <ScoutBadge />}
           {p.primaryTeam && <Badge tone="ok" icon={Shield}>สังกัดหลัก: {p.primaryTeam}</Badge>}
           {p.student && <Badge tone="warn" icon={GraduationCap}>นักเรียนเตรียมฝึก {p.student}</Badge>}
           <div className="flex flex-wrap justify-center gap-1.5">
@@ -130,6 +132,7 @@ export function Roster() {
   const [team, setTeam] = useState("");
   const [selected, setSelected] = useState<RosterEntry | null>(null);
   const [error, setError] = useState("");
+  const { ids: certified } = useCertified();
 
   useEffect(() => {
     api<{ roster: RosterEntry[] }>("/api/roster").then((r) => setPeople(r.roster), (e) => setError(e.message));
@@ -192,7 +195,10 @@ export function Roster() {
                         <button type="button" onClick={() => setSelected(p)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04]">
                           <Portrait p={p} className="size-10 ring-1 ring-white/15" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium">{p.name}</span>
+                            <span className="flex items-center gap-1 text-sm font-medium">
+                              <span className="truncate">{p.name}</span>
+                              {certified.has(p.id) && <BadgeCheck className="size-4 shrink-0 text-emerald-tac" aria-label="ผ่านการอบรมค่ายลูกเสือ" />}
+                            </span>
                             <span className="block truncate font-mono text-xs text-mute">{p.robloxName ? `@${p.robloxName}` : "ยังไม่เชื่อม Roblox"}</span>
                           </span>
                           <Rank name={p.rank} />
@@ -213,7 +219,7 @@ export function Roster() {
 
       {selected && (
         <Drawer title="ประวัติกำลังพล" onClose={() => setSelected(null)}>
-          <ProfileView p={selected} />
+          <ProfileView p={selected} certified={certified.has(selected.id)} />
         </Drawer>
       )}
     </>

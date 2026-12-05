@@ -5,6 +5,7 @@ import { audit } from "./audit.js";
 import { ActionError } from "./errors.js";
 import type { GroupApi, GroupRole, Membership } from "./groupApi.js";
 import { GROUP_RANK_LEVEL } from "./levels.js";
+import { assertScoutRank, DEMOTE_TO_CODE, needsScoutCert } from "./scoutRankRule.js";
 
 const OWNER_RANK = 255;
 const STALE_MS = 6 * 3600_000;
@@ -266,6 +267,7 @@ export function createGroupService(db: Db, api: GroupApi) {
       if (!next || !from || next.rank >= OWNER_RANK || !isLadder(next) || next.rank <= from.rank)
         throw new ActionError(409, "ยศในกลุ่มเปลี่ยนไป กรุณากดรีเฟรชยศจากกลุ่ม");
       if (!/^OR-[2-9]$/.test(rankCode(next.name) ?? "")) throw new ActionError(403, "ยศนี้เลื่อนอัตโนมัติไม่ได้");
+      await assertScoutRank(db, targetId, next.name);
       const membership = await api.getMembership(linked.roblox_id);
       if (!membership) throw new ActionError(409, `${linked.username} ยังไม่ได้เข้ากลุ่ม Roblox`);
       const held = roles.filter((r) => membership.roleIds.includes(r.id));
@@ -277,6 +279,26 @@ export function createGroupService(db: Db, api: GroupApi) {
       }
       const { warning } = await swap(targetId, membership, roles, next);
       return { changed: true as const, warning };
+    },
+
+    /**
+     * ครบกำหนดอบรมค่ายลูกเสือแล้วยังไม่ผ่าน: ลดเป็นสิบตรีกองประจำการ
+     * คืน null ถ้าไม่ต้องลดแล้ว (ออกจากกลุ่ม หรือยศปัจจุบันไม่เข้าข่าย)
+     */
+    async scoutDemote(userId: number, robloxId: string) {
+      const roles = await fetchRoles();
+      const membership = await api.getMembership(robloxId);
+      if (!membership) return null;
+      const held = roles.filter((r) => membership.roleIds.includes(r.id));
+      if (held.some((r) => r.rank >= OWNER_RANK)) return null;
+      const top = held.filter(isLadder).sort((a, b) => b.rank - a.rank)[0];
+      if (!top || !needsScoutCert(top.name)) return null;
+      const low = roles.find((r) => isLadder(r) && rankCode(r.name) === DEMOTE_TO_CODE);
+      if (!low) throw new ActionError(409, "ไม่พบยศสิบตรีกองประจำการ [OR-2] ในกลุ่ม");
+      // บัญชี Roblox อาจถูกยกเลิกการเชื่อมไปแล้ว ยศในกลุ่มยังต้องปรับตามบัญชีที่เตือนไว้
+      const [stillLinked] = await db.query("SELECT 1 FROM roblox_accounts WHERE user_id=$1 AND roblox_id=$2", [userId, robloxId]);
+      const { warning } = await swap(stillLinked ? userId : 0, membership, roles, low);
+      return { from: top.name, to: low.name, warning };
     },
 
     async changeRank(actorId: number, targetId: number, roleId: string) {
@@ -294,6 +316,7 @@ export function createGroupService(db: Db, api: GroupApi) {
       if (!next) throw new ActionError(404, "ไม่พบยศนี้ในกลุ่ม ลองกดรีเฟรชรายชื่อยศ");
       if (next.rank >= OWNER_RANK) throw new ActionError(403, "ตั้งเป็นยศเจ้าของกลุ่ม (rank 255) ไม่ได้");
       if (!isLadder(next)) throw new ActionError(403, "ปรับจากเว็บได้เฉพาะยศทหาร [OR-..] / [OF-..]");
+      await assertScoutRank(db, targetId, next.name);
 
       const membership = await api.getMembership(linked.roblox_id);
       if (!membership)

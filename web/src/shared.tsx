@@ -94,6 +94,12 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "role.update": ["แก้ไขบทบาท", Shield, "text-gold"],
   "role.delete": ["ลบบทบาท", Shield, "text-danger"],
   "rank.change": ["เปลี่ยนยศ", Medal, "text-gold"],
+  "scout.submit": ["ส่งหลักฐานอบรมค่ายลูกเสือ", UserPlus, "text-sky-tac"],
+  "scout.approve": ["ผ่านการอบรมค่ายลูกเสือ", CircleCheck, "text-emerald-tac"],
+  "scout.reject": ["หลักฐานค่ายลูกเสือไม่ผ่าน", TriangleAlert, "text-gold"],
+  "scout.revoke": ["ถอนการรับรองค่ายลูกเสือ", Ban, "text-danger"],
+  "scout.demote": ["ลดยศ: ไม่ผ่านอบรมค่ายลูกเสือ", TriangleAlert, "text-danger"],
+  "scout.rule": ["กฎยศค่ายลูกเสือ", Shield, "text-gold"],
   "announcement.create": ["โพสต์ประกาศ", Megaphone, "text-emerald-tac"],
   "announcement.update": ["แก้ไขประกาศ", Megaphone, "text-olive"],
   "announcement.delete": ["ลบประกาศ", Megaphone, "text-danger"],
@@ -163,7 +169,7 @@ export const describe = (l: Log) =>
     ? `${STATUS[l.detail.from as keyof typeof STATUS]} → ${STATUS[l.detail.to as keyof typeof STATUS]}`
     : l.action.startsWith("assignment.") || l.action.startsWith("training.") || l.action.startsWith("course.")
       ? [l.detail.title, l.detail.result, l.detail.reason].filter(Boolean).join(" · ")
-    : l.action === "rank.change" || l.action === "group.rank" || l.action === "points.promote"
+    : l.action === "rank.change" || l.action === "group.rank" || l.action === "points.promote" || l.action === "scout.demote"
       ? [`${l.detail.from} → ${l.detail.to}`, l.detail.reason, l.detail.error].filter(Boolean).join(" · ")
       : [l.detail.command, l.detail.result, l.detail.item, l.detail.result, l.detail.title, l.detail.team, l.detail.role, l.detail.roblox, l.detail.error].filter(Boolean).join(" · ");
 

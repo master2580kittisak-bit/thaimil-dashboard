@@ -7,6 +7,7 @@ import { Badge, Card, cx, Notice, SectionTitle } from "./components";
 import { Banner, Effects, Framed, imageUrl } from "./decor";
 import { TEAM_INFO, teamNames } from "./teamInfo";
 import { RobloxLink } from "./RobloxLink";
+import { MyScoutBadge } from "./ScoutCamp";
 import { Avatar, Rank, RoleChip, StatusBadge, Timeline } from "./shared";
 
 export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
@@ -113,6 +114,7 @@ export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
               ))}
             </div>
             <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+              <MyScoutBadge />
               {me.student && <Badge tone="warn" icon={GraduationCap}>นักเรียนเตรียมฝึก {me.student}</Badge>}
               <Badge tone={roblox ? "ok" : "neutral"} icon={Gamepad2}>{roblox ? `Roblox: ${roblox.username}` : "ยังไม่เชื่อม Roblox"}</Badge>
               <Badge tone={synced && roblox!.trainingDone ? "ok" : "warn"} icon={GraduationCap}>

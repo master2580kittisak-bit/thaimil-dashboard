@@ -26,6 +26,8 @@ import { logActivity, touch } from "../services/activity.js";
 import { ownProfile } from "../services/profile.js";
 import { profileRoutes } from "./profile.js";
 import { regimentRoutes } from "./regiments.js";
+import { scoutTrainingRoutes } from "./scoutTraining.js";
+import type { ScoutTraining } from "../services/scoutTraining.js";
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
 // ตรวจกับรายชื่อจริงอีกชั้นด้วย assertTeam
@@ -45,7 +47,7 @@ const roleBody = z.object({
   permissions: z.array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]])).max(ALL_PERMISSIONS.length),
 });
 
-export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService; points: Points; assignments: Assignments; training: TrainingService; systemCheck: NonNullable<Deps["systemCheck"]> }) {
+export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService; points: Points; assignments: Assignments; training: TrainingService; scoutTraining: ScoutTraining; systemCheck: NonNullable<Deps["systemCheck"]> }) {
   const { db, config, roblox, syncer, notify } = deps;
   async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
     const token = req.cookies[SESSION_COOKIE];
@@ -67,6 +69,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
   pointsRoutes(app, deps.points, authed);
   assignmentRoutes(app, deps.assignments, authed);
   trainingRoutes(app, deps.training, authed);
+  scoutTrainingRoutes(app, deps.scoutTraining, authed);
   unitAndGameRoutes(app, db, authed, deps.processUnits ?? createUnitWorker(db, deps.cloud), deps.game ?? createGameControl(db, deps.cloud, roblox));
 
   async function checkTeam<T extends string | null | undefined>(team: T): Promise<T> {
