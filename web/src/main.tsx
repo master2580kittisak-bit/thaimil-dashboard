@@ -25,6 +25,7 @@ import { Profile } from "./Profile";
 import { Regiments } from "./Regiments";
 import { Roles } from "./Roles";
 import { Roster } from "./Roster";
+import { WhatsNew } from "./WhatsNew";
 import { TitleRequests } from "./TitleRequests";
 import { ScoutReviewPage, ScoutTrainingPage, ScoutWarning } from "./ScoutCamp";
 import { Shell, visiblePages, type Page } from "./Shell";
@@ -79,6 +80,7 @@ function App() {
   return (
     <>
     {/* อยู่นอก Shell: เปลี่ยนหน้าแล้วคำเตือนไม่เด้งซ้ำ */}
+    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onScout={() => setPage("scoutcamp")} />}
     {me.user.status !== "suspended" && <ScoutWarning onSubmit={() => setPage("scoutcamp")} />}
     <Shell me={me} page={current} onNavigate={setPage}>
       {current === "scoutcamp" && <ScoutTrainingPage />}
