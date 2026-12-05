@@ -1,6 +1,9 @@
 import type { Queryable } from "../db/index.js";
 import { ALL_PERMISSIONS, OWNER_LEVEL, type Permission } from "./permissions.js";
 
+/** บัญชี Roblox ของเจ้าของแมพ (Fem_2020) */
+export const MAP_OWNER_ROBLOX_ID = "2022038637";
+
 export type Status = "pending" | "active" | "suspended";
 
 export interface RoleRef {
@@ -17,6 +20,10 @@ export interface Access {
   status: Status;
   level: number;
   isOwner: boolean;
+  /** เจ้าของแมพ (บัญชี Roblox ที่ยืนยันแล้ว) ได้สิทธิ์เท่าเจ้าของเว็บ */
+  isMapOwner: boolean;
+  /** เจ้าของ หรือบอร์ดบริหาร: เปิดส่วนที่เคยเป็นของเจ้าของเว็บได้ */
+  isExecutive: boolean;
   roles: RoleRef[];
   /** สิทธิ์ที่ใช้ได้ทุกสังกัด */
   global: Set<Permission>;
@@ -65,21 +72,24 @@ export async function loadAccess(q: Queryable, userId: number): Promise<Access |
   }
 
   const list = [...roles.values()];
-  const active = user.status === "active";
-  const isOwner = active && list.some((r) => r.key === "owner" && r.teamScope === "");
+  const isMapOwner =
+    user.status !== "suspended" &&
+    (await q.query("SELECT 1 FROM roblox_accounts WHERE user_id=$1 AND roblox_id=$2", [userId, MAP_OWNER_ROBLOX_ID])).length > 0;
+  const active = user.status === "active" || isMapOwner;
+  const isOwner = isMapOwner || (active && list.some((r) => r.key === "owner" && r.teamScope === ""));
+  const isExecutive = isOwner || (active && list.some((r) => r.key === "board" && r.teamScope === ""));
   // บทบาทที่จำกัดสังกัดไม่ให้ลำดับชั้นเหนือคนอื่น
   let level = active ? Math.max(0, ...list.filter((r) => r.teamScope === "").map((r) => r.level)) : 0;
 
-  if (isOwner) {
-    level = OWNER_LEVEL;
-    ALL_PERMISSIONS.forEach((p) => global.add(p));
-  }
+  if (isOwner) level = OWNER_LEVEL;
+  // บอร์ดบริหารเห็นและทำได้เท่าเจ้าของ ข้อยกเว้น (เรนโบว์, Title ที่ไม่ได้อนุญาต, ตำแหน่งเจ้าของ) ตรวจที่จุดใช้งาน
+  if (isExecutive) ALL_PERMISSIONS.forEach((p) => global.add(p));
   if (!active) {
     global.clear();
     scoped.clear();
     if (user.status === "pending") global.add("page.profile");
   }
-  return { userId, status: user.status, level, isOwner, roles: list, global, scoped };
+  return { userId, status: isMapOwner ? "active" : user.status, level, isOwner, isMapOwner, isExecutive, roles: list, global, scoped };
 }
 
 export function can(a: Access, perm: Permission, team?: string): boolean {
@@ -95,6 +105,7 @@ export function levelFor(a: Access, team: string): number {
 /** จัดการคนอื่นได้เมื่อเป้าหมายลำดับต่ำกว่า (Owner จัดการได้ทุกคน) */
 export function outranks(actor: Access, target: Access, team?: string): boolean {
   if (actor.isOwner) return true;
+  if (target.isMapOwner) return false; // เจ้าของแมพไม่มียศเจ้าของในตาราง จึงต้องกันตรงนี้
   const targetLevel = Math.max(0, ...target.roles.map((r) => r.level)); // นับแม้เป้าหมายถูกระงับอยู่
   return actor.userId !== target.userId && (team ? levelFor(actor, team) : actor.level) > targetLevel;
 }

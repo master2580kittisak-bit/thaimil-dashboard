@@ -1,5 +1,5 @@
 /**
- * ควบคุมเกมจากเว็บ (!menu / !g / แบน) เฉพาะเจ้าของเว็บ
+ * ควบคุมเกมจากเว็บ (!menu / !g / แบน) เจ้าของเว็บ และบอร์ดบริหาร (มีข้อจำกัดใน checkBoard)
  * คำสั่งถูกเขียนลง DataStore แล้วส่งแค่เลขคำสั่งผ่าน MessagingService
  * สคริปต์ Server.WebControl ในแมพอ่าน ทำงาน และเขียนผลกลับมา
  */
@@ -43,9 +43,54 @@ export const banSchema = z.object({
   includeAlts: z.boolean().default(true),
 });
 
-async function requireOwner(db: Db, actorId: number) {
-  // ผูกกับบทบาทเจ้าของโดยตรง ไม่ใช่สิทธิ์ที่แจกต่อได้
-  if (!(await loadAccess(db, actorId))?.isOwner) throw new ActionError(403, "เฉพาะเจ้าของเว็บเท่านั้น");
+async function requireExecutive(db: Db, actorId: number) {
+  // ผูกกับบทบาทเจ้าของ/บอร์ดโดยตรง ไม่ใช่สิทธิ์ที่แจกต่อได้
+  const access = await loadAccess(db, actorId);
+  if (!access?.isExecutive) throw new ActionError(403, "เฉพาะเจ้าของเว็บหรือบอร์ดบริหาร");
+  return access;
+}
+
+type Grants = { titles: string[]; units: string[] };
+
+async function execGrants(db: Db): Promise<Grants> {
+  const rows = await db.query<{ kind: "title" | "unit"; item_id: string }>("SELECT kind,item_id FROM exec_grants ORDER BY item_id");
+  const of = (kind: string) => rows.filter((r) => r.kind === kind).map((r) => r.item_id);
+  return { titles: of("title"), units: of("unit") };
+}
+
+/** ข้อจำกัดของบอร์ดบริหาร (เจ้าของไม่ถูกจำกัด) */
+function checkBoard(command: GameCommand, allowed: Grants, inGame: Grants) {
+  const deny = (message: string) => new ActionError(403, message);
+  const may = (kind: "title" | "unit", id: string) => (kind === "title" ? allowed.titles : allowed.units).includes(id);
+  const blocked = "เจ้าของยังไม่ได้อนุญาตให้บอร์ดบริหารใช้รายการนี้";
+  switch (command.cmd) {
+    case "rainbow.give":
+    case "rainbow.remove":
+      throw deny("เรนโบว์จัดการได้เฉพาะเจ้าของเท่านั้น");
+    case "title.removeAll":
+    case "unit.removeAll":
+      throw deny("ถอดทั้งหมดได้เฉพาะเจ้าของ ให้ถอดทีละรายการที่ได้รับอนุญาต");
+    case "title.give":
+    case "title.remove":
+      if (!may("title", command.id)) throw deny(blocked);
+      return;
+    case "unit.give":
+    case "unit.remove":
+      if (!may("unit", command.id)) throw deny(blocked);
+      return;
+    case "def.save":
+      if (command.id && !may(command.kind, command.id)) throw deny(blocked);
+      return;
+    case "def.delete":
+      if (!may(command.kind, command.id)) throw deny(blocked);
+      return;
+    case "perms.set":
+      // เปลี่ยนได้เฉพาะรายการที่ตัวเองได้รับอนุญาต ที่เหลือต้องคงเดิม
+      for (const [kind, next, now] of [["title", command.titles, inGame.titles], ["unit", command.units, inGame.units]] as const) {
+        const changed = [...next.filter((x) => !now.includes(x)), ...now.filter((x) => !next.includes(x))];
+        if (changed.some((x) => !may(kind, x))) throw deny(blocked);
+      }
+  }
 }
 
 export function createGameControl(db: Db, cloud: OpenCloud, roblox: RobloxApi, { pollMs = 1000, polls = 12 } = {}) {
@@ -63,9 +108,30 @@ export function createGameControl(db: Db, cloud: OpenCloud, roblox: RobloxApi, {
       .map(([id, d]) => ({ id, text: d.text as string, bg: d.bgColor, fg: d.textColor, iconId: String(d.iconId ?? "") }))
       .sort((a, b) => a.text.localeCompare(b.text, "th"));
 
+  const inGamePerms = async (): Promise<Grants> => {
+    const perms = (await cloud.readEntry("GLOBAL_GRANT_PERMS")) as any;
+    return { titles: Object.keys(perms?.titles ?? {}), units: Object.keys(perms?.units ?? {}) };
+  };
+
   return {
+    /** เจ้าของติ๊กว่าบอร์ดบริหารใช้ Title/หน่วยงานไหนได้บ้าง */
+    async setExecGrants(actorId: number, grants: Grants) {
+      if (!(await loadAccess(db, actorId))?.isOwner) throw new ActionError(403, "เฉพาะเจ้าของเท่านั้น");
+      await db.tx(async (q) => {
+        await q.query("DELETE FROM exec_grants");
+        for (const [kind, ids] of [["title", grants.titles], ["unit", grants.units]] as const)
+          for (const item of new Set(ids)) await q.query("INSERT INTO exec_grants (kind,item_id) VALUES ($1,$2)", [kind, item]);
+        await audit(q, {
+          actorId,
+          source: "web",
+          action: "exec.grants",
+          detail: { result: `Title ${grants.titles.length} รายการ หน่วยงาน ${grants.units.length} รายการ` },
+        });
+      });
+    },
+
     async catalog(actorId: number) {
-      await requireOwner(db, actorId);
+      const access = await requireExecutive(db, actorId);
       const [titles, units, perms, catalog] = await Promise.all([
         defs("GLOBAL_TITLE_DEFS"),
         defs("GLOBAL_TEAMUNIT_DEFS"),
@@ -77,11 +143,14 @@ export function createGameControl(db: Db, cloud: OpenCloud, roblox: RobloxApi, {
         units,
         badges: Array.isArray(catalog?.badges) ? (catalog.badges as string[]) : [],
         perms: { titles: Object.keys(perms?.titles ?? {}), units: Object.keys(perms?.units ?? {}) },
+        /** true = ผู้ใช้นี้เป็นบอร์ดบริหาร ถูกจำกัดตาม allowed */
+        limited: !access.isOwner,
+        allowed: await execGrants(db),
       };
     },
 
     async holdings(actorId: number, name: string) {
-      await requireOwner(db, actorId);
+      await requireExecutive(db, actorId);
       const user = await find(name);
       const data = ((await cloud.readEntry(user.id)) ?? {}) as Record<string, unknown>;
       const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -90,7 +159,9 @@ export function createGameControl(db: Db, cloud: OpenCloud, roblox: RobloxApi, {
     },
 
     async run(actorId: number, command: GameCommand) {
-      await requireOwner(db, actorId);
+      const access = await requireExecutive(db, actorId);
+      if (!access.isOwner)
+        checkBoard(command, await execGrants(db), command.cmd === "perms.set" ? await inGamePerms() : { titles: [], units: [] });
       const [actor] = await db.query<{ name: string }>("SELECT discord_name AS name FROM users WHERE id=$1", [actorId]);
       const target = "username" in command ? await find(command.username) : null;
       const id = randomUUID();
@@ -143,12 +214,12 @@ export function createGameControl(db: Db, cloud: OpenCloud, roblox: RobloxApi, {
     },
 
     async bans(actorId: number) {
-      await requireOwner(db, actorId);
+      await requireExecutive(db, actorId);
       return cloud.listRestrictions();
     },
 
     async ban(actorId: number, input: z.infer<typeof banSchema>) {
-      await requireOwner(db, actorId);
+      await requireExecutive(db, actorId);
       const user = await find(input.username);
       if (user.id === (await cloud.keyOwner())) throw new ActionError(409, "แบนเจ้าของเกมไม่ได้");
       await cloud.setRestriction(user.id, {
@@ -167,7 +238,7 @@ export function createGameControl(db: Db, cloud: OpenCloud, roblox: RobloxApi, {
     },
 
     async unban(actorId: number, userId: string) {
-      await requireOwner(db, actorId);
+      await requireExecutive(db, actorId);
       await cloud.setRestriction(userId, { active: false, displayReason: "", privateReason: "", excludeAltAccounts: false });
       await audit(db, { actorId, source: "web", action: "game.unban", detail: { roblox: userId } });
     },

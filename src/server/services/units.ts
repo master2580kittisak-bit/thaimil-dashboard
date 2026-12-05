@@ -1,7 +1,7 @@
 /** ขอตั้งหน่วยใหม่ -> อนุมัติ -> อัปตราขึ้น Roblox -> ส่งรายชื่อหน่วยเข้าแมพ */
 import sharp from "sharp";
 import type { Db, Queryable } from "../db/index.js";
-import { can, loadAccess } from "./access.js";
+import { can, loadAccess, type Access } from "./access.js";
 import { audit } from "./audit.js";
 import { ActionError } from "./errors.js";
 import { canCreateUnit, UNIT_CREATE_DENIED } from "./levels.js";
@@ -21,6 +21,8 @@ export interface UnitInput {
 }
 
 const deny = (message: string) => new ActionError(403, message);
+/** ลำดับ 800+ หรือได้สิทธิ์ขอตั้งหน่วย (เช่น ผู้บัญชาการลูกเสือ) ทุกคำขอยังต้องรอผู้อนุมัติ */
+const mayRequestUnit = (a: Access) => canCreateUnit(a) || can(a, "unit.request");
 
 async function actorOf(q: Queryable, id: number) {
   const access = await loadAccess(q, id);
@@ -40,7 +42,7 @@ async function checkName(q: Queryable, name: string) {
 export function submitUnit(db: Db, userId: number, input: UnitInput): Promise<number> {
   return db.tx(async (q) => {
     // ลำดับของคนที่ยังไม่เปิดใช้งานหรือถูกระงับเป็น 0 จึงถูกกันด้วยกฎเดียวกัน
-    if (!canCreateUnit(await actorOf(q, userId))) throw deny(UNIT_CREATE_DENIED);
+    if (!mayRequestUnit(await actorOf(q, userId))) throw deny(UNIT_CREATE_DENIED);
     if ((await q.query("SELECT 1 FROM units WHERE requester_id=$1 AND status='pending'", [userId])).length)
       throw new ActionError(409, "คุณมีคำขอที่รออนุมัติอยู่แล้ว");
     await checkName(q, input.name);
@@ -54,7 +56,7 @@ export function submitUnit(db: Db, userId: number, input: UnitInput): Promise<nu
 }
 
 export async function saveUnitEmblem(db: Db, userId: number, unitId: number, input: Buffer) {
-  if (!canCreateUnit(await actorOf(db, userId))) throw deny(UNIT_CREATE_DENIED);
+  if (!mayRequestUnit(await actorOf(db, userId))) throw deny(UNIT_CREATE_DENIED);
   const bad = () => new ActionError(400, "รองรับเฉพาะรูป JPG, PNG หรือ WebP ที่ไม่เสียหาย");
   const open = () => sharp(input, { limitInputPixels: 40_000_000 });
   const meta = await open().metadata().catch(() => {
@@ -97,7 +99,7 @@ export async function listUnits(db: Db, viewerId: number) {
     [all, viewerId],
   );
   const [sync] = await db.query('SELECT dirty, error, synced_at AS "syncedAt" FROM unit_sync');
-  return { units, canApprove: all, canCreate: canCreateUnit(viewer), isOwner: viewer.isOwner, sync };
+  return { units, canApprove: all, canCreate: mayRequestUnit(viewer), isOwner: viewer.isExecutive, sync };
 }
 
 export function cancelUnit(db: Db, userId: number, unitId: number) {
@@ -146,7 +148,7 @@ export function decideUnit(db: Db, actorId: number, unitId: number, approve: boo
 /** ยุบหน่วย (เฉพาะเจ้าของเว็บ) เผื่ออนุมัติผิด */
 export function removeUnit(db: Db, actorId: number, unitId: number) {
   return db.tx(async (q) => {
-    if (!(await actorOf(q, actorId)).isOwner) throw deny("เฉพาะเจ้าของเว็บเท่านั้น");
+    if (!(await actorOf(q, actorId)).isExecutive) throw deny("เฉพาะเจ้าของเว็บหรือบอร์ดบริหาร");
     const [unit] = await q.query<{ name: string }>("UPDATE units SET status='removed' WHERE id=$1 AND status='approved' RETURNING name", [unitId]);
     if (!unit) throw new ActionError(404, "ไม่พบหน่วย");
     await q.query("UPDATE users SET primary_team=NULL WHERE primary_team=$1", [unit.name]);

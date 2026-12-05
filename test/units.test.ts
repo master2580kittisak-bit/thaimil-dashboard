@@ -227,20 +227,38 @@ describe("หน่วยใหม่และควบคุมเกม", () =
     uploadMode = "ok";
   });
 
-  it("ยุบหน่วยได้เฉพาะเจ้าของ และถูกเอาออกจากแมพ", async () => {
+  it("ยุบหน่วยได้เฉพาะเจ้าของหรือบอร์ดบริหาร และถูกเอาออกจากแมพ", async () => {
     const [unit] = await db.query<{ id: number }>("SELECT id FROM units WHERE name='กองบินทหารบก'");
-    expect((await board.call("DELETE", `/api/units/${unit!.id}`)).statusCode).toBe(403);
-    expect((await owner.call("DELETE", `/api/units/${unit!.id}`)).statusCode).toBe(200);
+    expect((await member.call("DELETE", `/api/units/${unit!.id}`)).statusCode).toBe(403);
+    expect((await board.call("DELETE", `/api/units/${unit!.id}`)).statusCode).toBe(200);
     expect(store.get(UNITS_KEY).teams.map((t: any) => t.name)).toEqual(["กองเรือเล็ก"]);
     expect((await db.query("SELECT primary_team FROM users WHERE id=$1", [member.id]))[0]!.primary_team).toBeNull();
   });
 
-  it("ควบคุมเกม: เฉพาะเจ้าของ แม้บอร์ดจะมีสิทธิ์ครบก็ใช้ไม่ได้", async () => {
-    for (const url of ["/api/game/catalog", "/api/game/bans", "/api/game/player?username=abc"])
-      expect((await board.call("GET", url)).statusCode).toBe(403);
-    expect((await board.call("POST", "/api/game/command", { cmd: "rainbow.give", username: "abc" })).statusCode).toBe(403);
-    expect((await board.call("POST", "/api/game/bans", { username: "abc", days: 1, displayReason: "x" })).statusCode).toBe(403);
-    expect(published.filter(([t]) => t === "WebCommand")).toHaveLength(0);
+  it("ควบคุมเกม: สมาชิกใช้ไม่ได้ บอร์ดใช้ได้แต่ให้เรนโบว์และ Title ที่ไม่ได้อนุญาตไม่ได้", async () => {
+    expect((await member.call("GET", "/api/game/catalog")).statusCode).toBe(403);
+    expect((await member.call("POST", "/api/game/command", { cmd: "title.give", username: "abc", id: "1" })).statusCode).toBe(403);
+    expect((await board.call("GET", "/api/game/catalog")).json()).toMatchObject({ limited: true, allowed: { titles: [], units: [] } });
+    expect((await owner.call("GET", "/api/game/catalog")).json().limited).toBe(false);
+    for (const command of [
+      { cmd: "rainbow.give", username: "abc" },
+      { cmd: "rainbow.remove", username: "abc" },
+      { cmd: "title.give", username: "abc", id: "1" },
+      { cmd: "title.removeAll", username: "abc" },
+      { cmd: "def.delete", kind: "title", id: "1" },
+      { cmd: "def.save", kind: "title", id: "1", text: "x", bg: [0, 0, 0], fg: [1, 1, 1] },
+      { cmd: "perms.set", titles: ["1"], units: [] },
+    ])
+      expect((await board.call("POST", "/api/game/command", command)).statusCode, command.cmd).toBe(403);
+    expect(published.filter(([topic]) => topic === "WebCommand")).toHaveLength(0);
+
+    expect((await board.call("PUT", "/api/game/exec-grants", { titles: ["1"], units: [] })).statusCode).toBe(403);
+    expect((await owner.call("PUT", "/api/game/exec-grants", { titles: ["1"], units: [] })).statusCode).toBe(200);
+    // อนุญาตแล้วผ่านด่านสิทธิ์ (404 = ไปถึงขั้นค้นชื่อผู้เล่น) ส่วนรายการอื่นและเรนโบว์ยังไม่ได้
+    expect((await board.call("POST", "/api/game/command", { cmd: "title.give", username: "nobody", id: "1" })).statusCode).toBe(404);
+    expect((await board.call("POST", "/api/game/command", { cmd: "title.give", username: "nobody", id: "2" })).statusCode).toBe(403);
+    expect((await board.call("POST", "/api/game/command", { cmd: "unit.give", username: "nobody", id: "1" })).statusCode).toBe(403);
+    expect((await board.call("POST", "/api/game/command", { cmd: "rainbow.give", username: "nobody" })).statusCode).toBe(403);
     expect((await owner.call("POST", "/api/game/command", { cmd: "shutdown" })).statusCode).toBe(400);
     expect((await owner.call("POST", "/api/game/command", { cmd: "title.give", username: "nobody", id: "1" })).statusCode).toBe(404);
   });

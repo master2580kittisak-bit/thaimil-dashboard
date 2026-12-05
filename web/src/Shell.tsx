@@ -2,6 +2,7 @@ import {
   Activity as ActivityIcon,
   BadgeCheck,
   BookOpen,
+  Tag,
   Tent,
   FilePlus2,
   Gamepad2,
@@ -39,7 +40,7 @@ import { Avatar } from "./shared";
 import { VersionBadge } from "./VersionBadge";
 import { play, setSoundEnabled, soundEnabled } from "./sound";
 
-export type Page = "scoutcamp" | "scoutreview" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+export type Page = "titlerequests" | "scoutcamp" | "scoutreview" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
 
 const GROUPS = ["ของฉัน", "ข่าวสาร", "การฝึก", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 type Group = (typeof GROUPS)[number];
@@ -70,13 +71,17 @@ const PAGES: PageInfo[] = [
   { id: "members", label: "สมาชิก", icon: Users, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view"] },
   { id: "activity", label: "ความเคลื่อนไหว", icon: ActivityIcon, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view", "member.activity"] },
   { id: "roles", label: "บทบาท", icon: ShieldCheck, group: "ระบบ", needs: ["page.admin", "role.manage"] },
-  { id: "units", label: "หน่วยงานใหม่", icon: FilePlus2, group: "ระบบ", needs: ["page.roster"], show: (me) => canCreateUnit(me) || me.permissions.includes("unit.approve") },
+  { id: "units", label: "หน่วยงานใหม่", icon: FilePlus2, group: "ระบบ", needs: ["page.roster"], show: (me) => canCreateUnit(me) || me.permissions.includes("unit.approve") || me.permissions.includes("unit.request") },
+  { id: "titlerequests", label: "สร้าง Title ใหม่", icon: Tag, group: "ระบบ", needs: [], show: (me) => isExecutive(me) || me.permissions.includes("title.request") },
   { id: "control", label: "ควบคุมเกม", icon: Gamepad2, group: "ระบบ", needs: [], ownerOnly: true },
   { id: "logs", label: "Log", icon: ScrollText, group: "ระบบ", needs: ["page.logs", "log.view"] },
 ];
 
+/** เจ้าของ (รวมเจ้าของแมพ) หรือบอร์ดบริหาร */
+const isExecutive = (me: Me) => me.isOwner || me.roles.some((r) => r.key === "board" && !r.teamScope);
+
 /** ซ่อนเมนูตามสิทธิ์ การตรวจจริงอยู่ที่เซิร์ฟเวอร์ */
-export const visiblePages = (me: Me) => PAGES.filter((p) => (!p.activeOnly || me.user.status === "active") && (!p.ownerOnly || me.isOwner) && (!p.show || p.show(me)) && p.needs.every((n) => me.permissions.includes(n)));
+export const visiblePages = (me: Me) => PAGES.filter((p) => (!p.activeOnly || me.user.status === "active") && (!p.ownerOnly || isExecutive(me)) && (!p.show || p.show(me)) && p.needs.every((n) => me.permissions.includes(n)));
 
 function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p: Page) => void }) {
   const { toast } = useFeedback();

@@ -91,7 +91,8 @@ describe("Phase 4", () => {
 
   it("สร้างบทบาท: ต้องต่ำกว่าตัวเอง และใส่สิทธิ์ที่ตัวเองไม่มีไม่ได้", async () => {
     expect((await board.call("POST", "/api/roles", role("สูงเกิน", 900, []))).statusCode).toBe(403);
-    expect((await board.call("POST", "/api/roles", role("แอบตั้งค่า", 10, ["system.settings"]))).statusCode).toBe(403);
+    // บอร์ดบริหารมีสิทธิ์เท่าเจ้าของแล้ว (คำสั่งเจ้าของ) จึงใส่สิทธิ์ตั้งค่าระบบได้
+    expect((await board.call("POST", "/api/roles", role("ผู้ดูแลระบบ", 10, ["system.settings"]))).statusCode).toBe(200);
     expect((await recruit.call("POST", "/api/roles", role("x", 1, []))).statusCode).toBe(403);
     const res = await board.call("POST", "/api/roles", role("ผู้บังคับกรม", 100, ["page.members", "member.view", "team.unlock", "team.lock", "rank.change", "role.assign"]));
     expect(res.statusCode).toBe(200);

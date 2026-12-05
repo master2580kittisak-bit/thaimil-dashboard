@@ -7,7 +7,7 @@ import { SystemCheck } from "./SystemCheck";
 
 type Kind = "title" | "unit";
 interface Def { id: string; text: string; bg?: { r: number; g: number; b: number }; fg?: { r: number; g: number; b: number }; iconId: string }
-interface Catalog { titles: Def[]; units: Def[]; badges: string[]; perms: { titles: string[]; units: string[] } }
+interface Catalog { titles: Def[]; units: Def[]; badges: string[]; perms: { titles: string[]; units: string[] }; limited: boolean; allowed: { titles: string[]; units: string[] } }
 interface BanRow { userId: string; active: boolean; startTime?: string; duration?: string; displayReason?: string }
 interface Player { user: { id: string; name: string; displayName: string }; titles: string[]; units: string[]; badges: string[]; ban: BanRow | null }
 
@@ -21,7 +21,7 @@ const DefChip = ({ d }: { d: Def }) => (
 );
 
 export function Control() {
-  const [tab, setTab] = useState<"player" | "defs" | "perms" | "bans" | "check">("player");
+  const [tab, setTab] = useState<"player" | "defs" | "perms" | "exec" | "bans" | "check">("player");
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,6 +31,7 @@ export function Control() {
   const [bans, setBans] = useState<BanRow[] | null>(null);
   const [draft, setDraft] = useState<{ kind: Kind; id: string | null; text: string; bg: string; fg: string; iconId: string } | null>(null);
   const [perms, setPerms] = useState<Catalog["perms"]>({ titles: [], units: [] });
+  const [grants, setGrants] = useState<Catalog["allowed"]>({ titles: [], units: [] });
   const [banForm, setBanForm] = useState({ username: "", days: "7", displayReason: "", privateReason: "", includeAlts: true });
   const { toast, confirm } = useFeedback();
 
@@ -38,6 +39,7 @@ export function Control() {
     const c = await api<Catalog>("/api/game/catalog");
     setCatalog(c);
     setPerms(c.perms);
+    setGrants(c.allowed);
     setError("");
   }, []);
   useEffect(() => {
@@ -106,6 +108,21 @@ export function Control() {
   }
 
   const defsOf = (kind: Kind) => (kind === "title" ? catalog!.titles : catalog!.units);
+  /** บอร์ดบริหารใช้ได้เฉพาะรายการที่เจ้าของอนุญาต (เซิร์ฟเวอร์ตรวจซ้ำ) */
+  const may = (kind: Kind, id: string) => !catalog!.limited || (kind === "title" ? catalog!.allowed.titles : catalog!.allowed.units).includes(id);
+
+  async function saveGrants() {
+    if ((await confirm({ title: "สิทธิ์บอร์ดบริหาร", body: "บันทึกรายการที่บอร์ดบริหารมอบ ถอด และแก้ได้?" })) === null) return;
+    setBusy(true);
+    try {
+      await api("/api/game/exec-grants", "PUT", grants);
+      toast("บันทึกแล้ว");
+      await loadCatalog();
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+    setBusy(false);
+  }
 
   const holdings = (kind: Kind) => {
     const held = kind === "title" ? player!.titles : player!.units;
@@ -117,7 +134,7 @@ export function Control() {
           {held.map((id) => (
             <span key={id} className="inline-flex items-center gap-1">
               {defs.find((d) => d.id === id) ? <DefChip d={defs.find((d) => d.id === id)!} /> : <Badge>{id}</Badge>}
-              <Button variant="ghost" icon={Trash2} className="!p-1" aria-label={`ถอด ${id}`} disabled={busy}
+              <Button variant="ghost" icon={Trash2} className="!p-1" aria-label={`ถอด ${id}`} disabled={busy || !may(kind, id)}
                 onClick={() => command(`ถอด${KIND[kind]}นี้จาก ${player!.user.name}?`, { cmd: `${kind}.remove`, username: player!.user.name, id }, () => look(player!.user.name))} />
             </span>
           ))}
@@ -130,9 +147,9 @@ export function Control() {
               if (d) command(`มอบ${KIND[kind]} "${d.text}" ให้ ${player!.user.name}?`, { cmd: `${kind}.give`, username: player!.user.name, id: d.id }, () => look(player!.user.name));
             }}>
             <option value="">+ มอบ{KIND[kind]}</option>
-            {defs.filter((d) => !held.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{d.text}</option>)}
+            {defs.filter((d) => !held.includes(d.id) && may(kind, d.id)).map((d) => <option key={d.id} value={d.id}>{d.text}</option>)}
           </select>
-          {held.length > 0 && (
+          {held.length > 0 && !catalog!.limited && (
             <Button variant="danger" disabled={busy} onClick={() => command(`ถอด${KIND[kind]}ทั้งหมดจาก ${player!.user.name}?`, { cmd: `${kind}.removeAll`, username: player!.user.name }, () => look(player!.user.name))}>ถอดทั้งหมด</Button>
           )}
         </div>
@@ -140,13 +157,13 @@ export function Control() {
     );
   };
 
-  const tabs = [["player", "ผู้เล่น", Users], ["defs", "คลัง Title / หน่วยงาน", Tag], ["perms", "สิทธิ์ยศ 20+", KeyRound], ["bans", "แบน", Ban], ["check", "ตรวจระบบ", Activity]] as const;
+  const tabs = [["player", "ผู้เล่น", Users], ["defs", "คลัง Title / หน่วยงาน", Tag], ["perms", "สิทธิ์ยศ 20+", KeyRound], ["exec", "สิทธิ์บอร์ดบริหาร", BadgeCheck], ["bans", "แบน", Ban], ["check", "ตรวจระบบ", Activity]] as const;
 
   return (
     <>
       <Notice>คำสั่งในหน้านี้มีผลกับเกมจริงทันที และบันทึก Log ทุกครั้ง ต้องมีเซิร์ฟเวอร์เกมเปิดอยู่ (ยกเว้นการแบน)</Notice>
       <div className="my-4 flex flex-wrap gap-2" role="tablist">
-        {tabs.map(([id, label, icon]) => (
+        {tabs.filter(([id]) => id !== "exec" || catalog?.limited === false).map(([id, label, icon]) => (
           <Button key={id} role="tab" aria-selected={tab === id} data-sound="nav" icon={icon} variant={tab === id ? "primary" : "secondary"} onClick={() => setTab(id)}>{label}</Button>
         ))}
       </div>
@@ -172,7 +189,8 @@ export function Control() {
                   <div className="grid gap-3 lg:grid-cols-2">{holdings("title")}{holdings("unit")}</div>
                   <Card className="space-y-3 p-4">
                     <h3 className="font-semibold">Rainbow และตรา <span className="text-xs font-normal text-gold">ทำได้เฉพาะตอนผู้เล่นออนไลน์</span></h3>
-                    <div className="flex flex-wrap gap-2">
+                    {catalog.limited && <p className="text-xs text-mute">เรนโบว์จัดการได้เฉพาะเจ้าของ</p>}
+                    <div className={cx("flex flex-wrap gap-2", catalog.limited && "hidden")}>
                       <Button icon={Palette} disabled={busy} onClick={() => command(`เปิด Rainbow ให้ ${player.user.name}?`, { cmd: "rainbow.give", username: player.user.name })}>เปิด Rainbow</Button>
                       <Button disabled={busy} onClick={() => command(`ปิด Rainbow ของ ${player.user.name}?`, { cmd: "rainbow.remove", username: player.user.name })}>ปิด Rainbow</Button>
                     </div>
@@ -201,8 +219,8 @@ export function Control() {
                     <div key={d.id} className="flex items-center gap-3 px-4 py-2">
                       <DefChip d={d} />
                       <span className="mr-auto font-mono text-xs text-mute">{d.id}</span>
-                      <Button onClick={() => setDraft({ kind, id: d.id, text: d.text, bg: hex(d.bg), fg: hex(d.fg), iconId: d.iconId })}>แก้ไข</Button>
-                      <Button variant="danger" icon={Trash2} aria-label={`ลบ ${d.text}`} disabled={busy}
+                      <Button disabled={!may(kind, d.id)} onClick={() => setDraft({ kind, id: d.id, text: d.text, bg: hex(d.bg), fg: hex(d.fg), iconId: d.iconId })}>แก้ไข</Button>
+                      <Button variant="danger" icon={Trash2} aria-label={`ลบ ${d.text}`} disabled={busy || !may(kind, d.id)}
                         onClick={() => command(`ลบ${KIND[kind]} "${d.text}" ออกจากคลังและทุกคนที่ถืออยู่?`, { cmd: "def.delete", kind, id: d.id }, loadCatalog)} />
                     </div>
                   ))}
@@ -220,7 +238,7 @@ export function Control() {
                     <h3 className="font-semibold">{group === "titles" ? "Title" : "หน่วยงาน"}</h3>
                     {(group === "titles" ? catalog.titles : catalog.units).map((d) => (
                       <div key={d.id} className="flex items-center gap-3">
-                        <Switch label={d.text} checked={perms[group].includes(d.id)}
+                        <Switch label={d.text} checked={perms[group].includes(d.id)} disabled={!may(group === "titles" ? "title" : "unit", d.id)}
                           onChange={(on) => setPerms({ ...perms, [group]: on ? [...perms[group], d.id] : perms[group].filter((x) => x !== d.id) })} />
                         <DefChip d={d} />
                       </div>
@@ -230,6 +248,30 @@ export function Control() {
               </div>
               <div className="mt-3 flex justify-end">
                 <Button variant="primary" icon={Send} loading={busy} onClick={() => command("บันทึกสิทธิ์ของยศ 20+?", { cmd: "perms.set", ...perms }, loadCatalog)}>บันทึกสิทธิ์</Button>
+              </div>
+            </>
+          )}
+
+          {tab === "exec" && !catalog.limited && (
+            <>
+              <p className="mb-3 text-sm text-mute">เปิดเฉพาะรายการที่ให้บอร์ดบริหารมอบ ถอด และแก้ได้ รายการที่ปิดอยู่บอร์ดแตะไม่ได้ และเรนโบว์เป็นของเจ้าของเสมอ</p>
+              <div className="grid gap-3 lg:grid-cols-2">
+                {(["titles", "units"] as const).map((group) => (
+                  <Card key={group} className="space-y-2 p-4">
+                    <h3 className="font-semibold">{group === "titles" ? "Title" : "หน่วยงาน"}</h3>
+                    {(group === "titles" ? catalog.titles : catalog.units).map((d) => (
+                      <div key={d.id} className="flex items-center gap-3">
+                        <Switch label={d.text} checked={grants[group].includes(d.id)}
+                          onChange={(on) => setGrants({ ...grants, [group]: on ? [...grants[group], d.id] : grants[group].filter((x) => x !== d.id) })} />
+                        <DefChip d={d} />
+                      </div>
+                    ))}
+                    {!(group === "titles" ? catalog.titles : catalog.units).length && <p className="text-sm text-mute">ยังไม่มีในคลัง</p>}
+                  </Card>
+                ))}
+              </div>
+              <div className="mt-3 flex justify-end">
+                <Button variant="primary" icon={Send} loading={busy} onClick={saveGrants}>บันทึก</Button>
               </div>
             </>
           )}

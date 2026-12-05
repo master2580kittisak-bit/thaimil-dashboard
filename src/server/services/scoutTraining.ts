@@ -252,14 +252,14 @@ export function createScoutTraining(db: Db, group: GroupService, alert: Alerter)
     const certified = new Set(await certifiedIds());
     return {
       enforced: await scoutEnforced(db),
-      canToggle: actor.isOwner,
+      canToggle: actor.isExecutive,
       affected: ranked.filter((r) => needsScoutCert(r.rank) && !certified.has(r.id)).length,
       deadlines,
     };
   }
 
   async function setEnforced(actorId: number, enforced: boolean) {
-    if (!(await access(actorId)).isOwner) throw new ActionError(403, "เปิดหรือปิดกฎได้เฉพาะเจ้าของเว็บ");
+    if (!(await access(actorId)).isExecutive) throw new ActionError(403, "เปิดหรือปิดกฎได้เฉพาะเจ้าของเว็บหรือบอร์ดบริหาร");
     await db.tx(async (q) => {
       await q.query("UPDATE scout_rule SET enforced=$1, changed_by=$2, changed_at=now()", [enforced, actorId]);
       // ปิดกฎ = ยกเลิกการนับถอยหลังทั้งหมด เปิดใหม่แล้วเริ่มนับใหม่เมื่อเจ้าตัวเห็นคำเตือน

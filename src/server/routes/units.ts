@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Access } from "../services/access.js";
 import type { Db } from "../db/index.js";
+import { createTitleRequests } from "../services/titleRequests.js";
 import { ActionError } from "../services/errors.js";
 import { banSchema, commandSchema, type GameControl } from "../services/gameControl.js";
 import type { Permission } from "../services/permissions.js";
@@ -80,6 +81,41 @@ export function unitAndGameRoutes(
 
   // ---------- ควบคุมเกม (ตรวจว่าเป็นเจ้าของใน GameControl ทุกคำสั่ง) ----------
   const limit = { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } };
+
+  app.put("/api/game/exec-grants", limit, async (req) => {
+    const me = await authed(req);
+    const ids = z.array(z.string().trim().min(1).max(60)).max(500);
+    await game.setExecGrants(me.userId, z.object({ titles: ids, units: ids }).parse(req.body));
+    return { ok: true };
+  });
+
+  // ---------- คำขอสร้าง Title ----------
+  const titles = createTitleRequests(db, game);
+  const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+  app.get("/api/title-requests", async (req) => titles.list((await authed(req)).userId));
+  app.post("/api/title-requests", limit, async (req) => {
+    const me = await authed(req);
+    const body = z
+      .object({
+        text: z.string().trim().min(1).max(40),
+        bg: hex,
+        fg: hex,
+        iconId: z.string().regex(/^\d{0,19}$/).default(""),
+        reason: z.string().trim().min(3).max(300),
+      })
+      .parse(req.body);
+    return titles.submit(me.userId, body);
+  });
+  app.delete<Params>("/api/title-requests/:id", limit, async (req) => {
+    await titles.cancel((await authed(req)).userId, id.parse(req.params.id));
+    return { ok: true };
+  });
+  app.post<Params>("/api/title-requests/:id/decision", limit, async (req) => {
+    const me = await authed(req);
+    const body = z.object({ approve: z.boolean(), note: z.string().trim().max(200).default("") }).parse(req.body);
+    await titles.decide(me.userId, id.parse(req.params.id), body.approve, body.note);
+    return { ok: true };
+  });
 
   app.get("/api/game/catalog", async (req) => game.catalog((await authed(req)).userId));
 

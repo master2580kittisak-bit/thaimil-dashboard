@@ -183,7 +183,7 @@ export function createSystemCheck(db: Db, config: Config, api: GroupApi, cloud: 
   ];
 
   return async (actorId: number) => {
-    if (!(await loadAccess(db, actorId))?.isOwner) throw new ActionError(403, "เฉพาะเจ้าของเว็บเท่านั้น");
+    if (!(await loadAccess(db, actorId))?.isExecutive) throw new ActionError(403, "เฉพาะเจ้าของเว็บหรือบอร์ดบริหาร");
     const checks = await Promise.all([
       single("group.read", "อ่านยศในกลุ่ม Roblox", groupRead),
       single("group.write", "ปรับยศในกลุ่ม Roblox", groupWrite),
