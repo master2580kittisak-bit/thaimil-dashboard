@@ -292,6 +292,11 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
     return deps.group.refresh(actor.userId);
   });
 
+  app.post("/api/admin/sync-rank1", { config: { rateLimit: { max: 6, timeWindow: "1 minute" } } }, async (req) => {
+    const actor = await authed(req);
+    return deps.group.syncRank1(actor.userId);
+  });
+
   app.get<{ Params: { userId: string } }>("/api/members/:userId/group", groupLimit, async (req) => {
     const actor = await authed(req);
     return deps.group.memberRoles(actor.userId, id.parse(req.params.userId));

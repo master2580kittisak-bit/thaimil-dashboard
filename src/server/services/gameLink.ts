@@ -16,6 +16,8 @@ import type { OpenCloud } from "./openCloud.js";
 export const GAME_LINK_PATH = "/api/game-link/events";
 export const GAME_LINK_TOPIC = "WebLink";
 export const GAME_PERMISSION_PATH = "/api/game-link/permission";
+export const GAME_RANK1_PATH = "/api/roblox/ensure-rank1";
+export const rank1Schema = z.object({ userId: z.union([z.number().int().positive(), z.string().regex(/^\d{1,20}$/)]).transform(String) });
 export const permissionSchema = z.object({ universeId: z.string().regex(/^\d{1,20}$/), robloxId: z.string().regex(/^\d{1,20}$/) });
 /** ลำดับบทบาทบนเว็บที่ใช้คำสั่งดูแลในเกมได้ (เช่น เปิดอมตะ) */
 export const GAME_STAFF_LEVEL = 800;

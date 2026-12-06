@@ -10,6 +10,19 @@ import { assertScoutRank, DEMOTE_TO_CODE, needsScoutCert } from "./scoutRankRule
 const OWNER_RANK = 255;
 const STALE_MS = 6 * 3600_000;
 
+/** บทบาทพลทหาร (OR-1, rank 1) ของกลุ่ม */
+export const rank1Role = <T extends GroupRole>(roles: T[]) => roles.find((r) => r.rank === 1 && isLadder(r));
+
+/**
+ * สมาชิกที่ควรได้พลทหาร: ถือแต่บทบาท rank 0-1 ที่ไม่ใช่ยศทหาร (เช่น สมาชิกเริ่มต้น หรือตำแหน่งเสริม)
+ * ใครถือยศทหาร บทบาท rank 2 ขึ้นไป หรือบทบาทที่ไม่รู้จัก ไม่แตะ (ระบบนี้ให้เพิ่มเท่านั้น ไม่เคยถอดหรือลดยศ)
+ */
+export const needsRank1 = (m: Membership, roles: GroupRole[]) =>
+  m.roleIds.every((id) => {
+    const r = roles.find((x) => x.id === id);
+    return !!r && r.rank <= 1 && !isLadder(r);
+  });
+
 /** รหัสยศในชื่อบทบาท เช่น "[OR-3] Lance Corporal | สิบตรี" -> "OR-3" */
 export const rankCode = (name: string) => code(name);
 const code = (name: string) => /^\[(O[RF]-[0-9A-Z]+)\]/.exec(name.trim())?.[1] ?? null;
@@ -130,7 +143,16 @@ export async function applyMembership(q: Queryable, userId: number, membership: 
   else await q.query("UPDATE users SET rank_from_group=false WHERE id=$1", [userId]);
 }
 
-export function createGroupService(db: Db, api: GroupApi) {
+export interface Rank1Options {
+  /** หน่วงระหว่างมอบยศแต่ละคนตอนซิงก์ทั้งกลุ่ม (กัน 429) */
+  delayMs?: number;
+  /** เวลาสูงสุดต่อการกดซิงก์หนึ่งครั้ง เหลือคนไหนให้กดซ้ำ */
+  budgetMs?: number;
+  /** กันเกมถามซ้ำคนเดิมถี่เกินไป */
+  cooldownMs?: number;
+}
+
+export function createGroupService(db: Db, api: GroupApi, { delayMs = 350, budgetMs = 40_000, cooldownMs = 20_000 }: Rank1Options = {}) {
   /** ให้ยศใหม่ก่อนค่อยถอดยศทหารเก่า: ถ้าล้มกลางทางจะไม่เหลือคนไร้ยศ */
   async function swap(targetId: number, membership: Membership, roles: GroupRole[], next: GroupRole) {
     const old = membership.roleIds
@@ -199,6 +221,13 @@ export function createGroupService(db: Db, api: GroupApi) {
   const account = async (userId: number) =>
     (await db.query<{ roblox_id: string; username: string }>("SELECT roblox_id,username FROM roblox_accounts WHERE user_id=$1", [userId]))[0];
 
+  /** ถ้าบัญชี Roblox นี้เชื่อมกับสมาชิกเว็บ ให้ยศบนเว็บตามกลุ่มทันที */
+  async function mirrorToWeb(robloxId: string, membership: Membership) {
+    const [linked] = await db.query<{ user_id: number }>("SELECT user_id FROM roblox_accounts WHERE roblox_id=$1", [robloxId]);
+    if (linked) await applyMembership(db, linked.user_id, membership);
+  }
+  const asked = new Map<string, number>();
+
   const highest = (m: Membership, roles: GroupRole[]) =>
     Math.max(0, ...m.roleIds.map((id) => roles.find((r) => r.id === id)?.rank ?? 0));
 
@@ -230,6 +259,60 @@ export function createGroupService(db: Db, api: GroupApi) {
       await fetchRoles();
       const result = await applyAll();
       await audit(db, { actorId, source: "web", action: "group.refresh" });
+      return result;
+    },
+
+    /**
+     * เกมถามตอนผู้เล่นเข้า: อยู่ในกลุ่มแต่ยังไม่มียศทหาร ให้พลทหาร (OR-1) เพิ่มทันที
+     * ไม่ถอดบทบาทเดิม ไม่แตะคนที่มียศทหารหรือบทบาท rank 2 ขึ้นไป
+     */
+    async ensureRank1(robloxId: string) {
+      const last = asked.get(robloxId) ?? 0;
+      if (Date.now() - last < cooldownMs) return { status: "cooldown" as const };
+      asked.set(robloxId, Date.now());
+      if (asked.size > 5000) for (const [k, t] of asked) if (Date.now() - t > cooldownMs) asked.delete(k);
+
+      const { roles } = await this.roles();
+      const target = rank1Role(roles);
+      if (!target) throw new ActionError(409, "ไม่พบยศพลทหาร [OR-1] ในกลุ่ม");
+      const membership = await api.getMembership(robloxId);
+      if (!membership) return { status: "not_in_group" as const };
+      if (!needsRank1(membership, roles)) return { status: "has_rank" as const };
+      await api.assignRole(membership.id, target.id);
+      await mirrorToWeb(robloxId, { ...membership, roleIds: [...membership.roleIds, target.id] });
+      await audit(db, { actorId: null, source: "system", action: "group.rank1", detail: { roblox: robloxId, via: "game" } });
+      return { status: "granted" as const };
+    },
+
+    /** ปุ่มแอดมิน: สแกนสมาชิกทั้งกลุ่มแล้วให้พลทหารคนที่ยังไม่มียศทหาร (ทำได้ไม่เกินเวลาที่กำหนด กดซ้ำเพื่อทำต่อ) */
+    async syncRank1(actorId: number) {
+      await requireChanger(actorId);
+      const roles = await fetchRoles();
+      const target = rank1Role(roles);
+      if (!target) throw new ActionError(409, "ไม่พบยศพลทหาร [OR-1] ในกลุ่ม");
+      const members = await api.listMemberships();
+      const pending = members.filter((m) => needsRank1(m, roles));
+      const started = Date.now();
+      let granted = 0;
+      let failed = 0;
+      let streak = 0;
+      let error: string | null = null;
+      for (const m of pending) {
+        if (Date.now() - started > budgetMs || streak >= 3) break;
+        try {
+          await api.assignRole(m.id, target.id);
+          await mirrorToWeb(m.userId, { ...m, roleIds: [...m.roleIds, target.id] });
+          granted++;
+          streak = 0;
+        } catch (err) {
+          failed++;
+          streak++;
+          error = (err as Error).message;
+        }
+        if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+      }
+      const result = { scanned: members.length, needed: pending.length, granted, failed, remaining: pending.length - granted - failed, error };
+      await audit(db, { actorId, source: "web", action: "group.sync_rank1", detail: result });
       return result;
     },
 

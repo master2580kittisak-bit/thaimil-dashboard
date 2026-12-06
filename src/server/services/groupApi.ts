@@ -33,14 +33,20 @@ export function groupApi(apiKey: string, groupId: string): GroupApi {
   async function call(what: string, url: string, init: RequestInit = {}): Promise<any> {
     if (!apiKey) throw new ActionError(503, "ยังไม่ได้ตั้งค่า ROBLOX_API_KEY");
     let res: Response;
-    try {
-      res = await fetch(url, {
-        ...init,
-        headers: { "x-api-key": apiKey, "content-type": "application/json" },
-        signal: AbortSignal.timeout(15_000),
-      });
-    } catch {
-      throw new ActionError(502, `ติดต่อ Roblox ไม่ได้ (${what})`);
+    // 429: รอตามที่ Roblox บอก (สูงสุด 5 วินาที) แล้วลองใหม่ไม่เกิน 2 ครั้ง
+    for (let attempt = 0; ; attempt++) {
+      try {
+        res = await fetch(url, {
+          ...init,
+          headers: { "x-api-key": apiKey, "content-type": "application/json" },
+          signal: AbortSignal.timeout(15_000),
+        });
+      } catch {
+        throw new ActionError(502, `ติดต่อ Roblox ไม่ได้ (${what})`);
+      }
+      if (res.status !== 429 || attempt >= 2) break;
+      const wait = Number(res.headers.get("retry-after"));
+      await new Promise((r) => setTimeout(r, Math.min(5000, Number.isFinite(wait) && wait > 0 ? wait * 1000 : 1000 * (attempt + 1))));
     }
     if (res.ok) return res.json().catch(() => ({}));
     console.error(`Roblox group ${what}: HTTP ${res.status}`);

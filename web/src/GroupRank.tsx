@@ -112,9 +112,36 @@ export function GroupPanel({ me }: { me: Me }) {
     setBusy(false);
   }
 
+  async function syncRank1() {
+    setBusy(true);
+    try {
+      const r = await api<{ scanned: number; needed: number; granted: number; failed: number; remaining: number; error: string | null }>("/api/admin/sync-rank1", "POST");
+      toast(
+        r.needed === 0
+          ? `สแกน ${r.scanned} คน ทุกคนมียศแล้ว`
+          : `ให้พลทหารแล้ว ${r.granted} จาก ${r.needed} คน${r.failed ? ` ไม่สำเร็จ ${r.failed}` : ""}${r.remaining ? ` เหลือ ${r.remaining} คน กดซ้ำเพื่อทำต่อ` : ""}${r.error ? ` (${r.error})` : ""}`,
+        r.failed ? "error" : undefined,
+      );
+      await load();
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+    setBusy(false);
+  }
+
   return (
     <>
-      <SectionTitle icon={Medal} aside={canRefresh && <Button icon={RefreshCw} loading={busy} onClick={refresh}>รีเฟรชยศจากกลุ่ม</Button>}>
+      <SectionTitle
+        icon={Medal}
+        aside={
+          canRefresh && (
+            <div className="flex gap-2">
+              <Button icon={Users} loading={busy} onClick={syncRank1}>ซิงค์ยศพลทหาร (สมาชิกใหม่)</Button>
+              <Button icon={RefreshCw} loading={busy} onClick={refresh}>รีเฟรชยศจากกลุ่ม</Button>
+            </div>
+          )
+        }
+      >
         ยศในกลุ่ม Roblox
       </SectionTitle>
       {error && <Notice tone="danger">{error}</Notice>}

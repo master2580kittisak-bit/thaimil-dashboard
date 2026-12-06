@@ -14,7 +14,7 @@ import type { DiscordOAuth } from "./services/auth.js";
 import type { GameControl } from "./services/gameControl.js";
 import { COMMIT, VERSION } from "./version.js";
 import { ActionError } from "./services/errors.js";
-import { checkGameAuth, GAME_LINK_PATH, GAME_PERMISSION_PATH, gameEventSchema, gamePermission, permissionSchema, receiveGameEvent } from "./services/gameLink.js";
+import { checkGameAuth, GAME_LINK_PATH, GAME_PERMISSION_PATH, GAME_RANK1_PATH, gameEventSchema, gamePermission, permissionSchema, rank1Schema, receiveGameEvent } from "./services/gameLink.js";
 import { GAME_SCOUT_PATH, scoutPermission } from "./services/scout.js";
 import { createScoutTraining } from "./services/scoutTraining.js";
 import { createGroupService } from "./services/group.js";
@@ -94,6 +94,7 @@ export async function buildApp(deps: Deps) {
       route !== INTERACTIONS_PATH &&
       route !== GAME_LINK_PATH &&
       route !== GAME_PERMISSION_PATH &&
+      route !== GAME_RANK1_PATH &&
       route !== GAME_SCOUT_PATH
     ) {
       return reply.code(403).send({ error: "คำขอมาจากต้นทางที่ไม่อนุญาต" });
@@ -167,6 +168,17 @@ export async function buildApp(deps: Deps) {
     GAME_PERMISSION_PATH,
     { bodyLimit: 1024, onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization) },
     async (req) => gamePermission(deps.db, config.ROBLOX_UNIVERSE_ID, permissionSchema.parse(req.body)),
+  );
+
+  // เกมแจ้งผู้เล่นที่เข้ากลุ่มแล้วยังไม่มียศทหาร เว็บให้พลทหาร (OR-1) แทน
+  app.post(
+    GAME_RANK1_PATH,
+    {
+      bodyLimit: 1024,
+      config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
+      onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization),
+    },
+    async (req) => group.ensureRank1(rank1Schema.parse(req.body).userId),
   );
 
   app.post(
