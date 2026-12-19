@@ -168,7 +168,7 @@ export function Login({ error: initialError, onDone }: { error: string; onDone: 
 
       <div className="relative flex flex-col px-5 pb-6 lg:min-h-dvh lg:border-l lg:border-white/10 lg:bg-panel lg:px-10">
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col lg:justify-center">
-          <img src={logo} alt="ชีวิตทหารไทย" width={720} height={399} className="relative mx-auto -mt-20 h-auto w-56 lg:mt-8 lg:w-64" />
+          <img src={logo} alt="ทหารสยาม | RTA" width={720} height={276} className="relative mx-auto -mt-16 h-auto w-64 lg:mt-8 lg:w-80" />
 
           {view === "login" && (
             <>

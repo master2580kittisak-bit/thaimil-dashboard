@@ -60,7 +60,7 @@ export function renderTraining(v: BoardView, baseUrl: string, now = Date.now()) 
           { name: "🎓 ครูคุมฝึก", value: clean(v.trainers.join(", ") || "ยังไม่มี", 900), inline: true },
           { name: "สถานะ", value: state },
         ],
-        footer: { text: `ชีวิตทหารไทย · การฝึก #${v.id}` },
+        footer: { text: `ทหารสยาม | RTA · การฝึก #${v.id}` },
       },
     ],
     components: [

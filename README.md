@@ -1,4 +1,4 @@
-# ชีวิตทหารไทย: ระบบสมาชิกและหลังบ้าน
+# ทหารสยาม | RTA: ระบบสมาชิกและหลังบ้าน
 
 ## ตั้งค่า Discord (https://discord.com/developers/applications)
 1. New Application ตั้งชื่อ "ชีวิตทหารไทย"

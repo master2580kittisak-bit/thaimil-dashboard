@@ -106,7 +106,7 @@ export function openCloud(apiKey: string, universeId: string): OpenCloud {
         JSON.stringify({
           assetType: "Image",
           displayName: name.slice(0, 50),
-          description: "ตราหน่วย ชีวิตทหารไทย",
+          description: "ตราหน่วย ทหารสยาม | RTA",
           creationContext: { creator: { userId: await keyOwner() } },
         }),
       );

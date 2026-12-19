@@ -85,7 +85,7 @@ export function interactionRoutes(app: FastifyInstance, deps: InteractionDeps) {
       const click = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parseCustomId(i.data?.custom_id) : null;
       if (i.type !== COMMAND && !click) return reply.code(400).send({ error: "unsupported" });
       if (deps.guildId && i.guild_id !== deps.guildId)
-        return { type: 4, data: { content: "บอทนี้ใช้ได้เฉพาะในเซิร์ฟเวอร์ของชีวิตทหารไทย", flags: EPHEMERAL } };
+        return { type: 4, data: { content: "บอทนี้ใช้ได้เฉพาะในเซิร์ฟเวอร์ของ ทหารสยาม | RTA", flags: EPHEMERAL } };
       if (click?.action === "apply" && i.type === COMPONENT) return applicationModal(click.trainingId);
       if (click && (click.action === "withdraw") !== (i.type === COMPONENT)) return reply.code(400).send({ error: "unsupported" });
       const actorDiscordId = String(i.member?.user?.id ?? i.user?.id ?? "");

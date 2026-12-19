@@ -96,7 +96,7 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 pb-4 pt-5">
-        <img src={logo} alt="ชีวิตทหารไทย" width={720} height={399} className="mx-auto h-auto w-40" />
+        <img src={logo} alt="ทหารสยาม | RTA" width={720} height={276} className="mx-auto h-auto w-48" />
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3" aria-label="เมนูหลัก">
