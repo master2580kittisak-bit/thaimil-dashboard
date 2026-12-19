@@ -30,6 +30,16 @@ export const TRAINER_TEAM = "กรมยุทธศึกษาทหารบ
 export const OVERRIDE_LEVEL = 800;
 /** ตั้งเกณฑ์คะแนนเลื่อนยศ */
 export const STEP_EDIT_LEVEL = 900;
+/** สั่งล็อกโซนลานฝึกได้: ครูฝึก, กรมยุทธ, หรือ 800+ */
+export const canLockZone = (
+  a: { status: string; isOwner: boolean; level: number; roles: { key: string | null; teamScope: string }[] },
+  primaryTeam: string | null,
+) =>
+  a.status === "active" &&
+  (a.isOwner ||
+    a.level >= OVERRIDE_LEVEL ||
+    primaryTeam === TRAINER_TEAM ||
+    a.roles.some((r) => (r.key === "trainer" && r.teamScope === "") || r.teamScope === TRAINER_TEAM));
 export const CONDUCT_MAX = 100;
 export const CONDUCT_BLOCK = 50;
 export const MAX_AWARD = 500;

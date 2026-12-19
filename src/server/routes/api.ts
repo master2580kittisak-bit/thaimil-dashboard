@@ -15,13 +15,16 @@ import { pointsRoutes } from "./points.js";
 import type { Assignments } from "../services/assignments.js";
 import { assignmentRoutes } from "./assignments.js";
 import type { TrainingService } from "../services/training.js";
+import type { GameStage } from "../services/gameStage.js";
+import { stageRoutes } from "./stage.js";
 import { trainingRoutes } from "./training.js";
 import type { GroupService } from "../services/group.js";
 import { createGameControl } from "../services/gameControl.js";
 import type { OpenCloud } from "../services/openCloud.js";
 import { createUnitWorker } from "../services/units.js";
 import { unitAndGameRoutes } from "./units.js";
-import { SESSION_COOKIE } from "./auth.js";
+import { newPassword, robloxName, SESSION_COOKIE } from "./auth.js";
+import { setFirstPassword } from "../services/robloxLogin.js";
 import { logActivity, touch } from "../services/activity.js";
 import { ownProfile } from "../services/profile.js";
 import { profileRoutes } from "./profile.js";
@@ -47,7 +50,7 @@ const roleBody = z.object({
   permissions: z.array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]])).max(ALL_PERMISSIONS.length),
 });
 
-export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService; points: Points; assignments: Assignments; training: TrainingService; scoutTraining: ScoutTraining; systemCheck: NonNullable<Deps["systemCheck"]> }) {
+export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService; points: Points; assignments: Assignments; training: TrainingService; scoutTraining: ScoutTraining; stage: GameStage; systemCheck: NonNullable<Deps["systemCheck"]> }) {
   const { db, config, roblox, syncer, notify } = deps;
   async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
     const token = req.cookies[SESSION_COOKIE];
@@ -70,6 +73,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
   assignmentRoutes(app, deps.assignments, authed);
   trainingRoutes(app, deps.training, authed);
   scoutTrainingRoutes(app, deps.scoutTraining, authed);
+  stageRoutes(app, deps.stage, authed);
   unitAndGameRoutes(app, db, authed, deps.processUnits ?? createUnitWorker(db, deps.cloud), deps.game ?? createGameControl(db, deps.cloud, roblox));
 
   async function checkTeam<T extends string | null | undefined>(team: T): Promise<T> {
@@ -111,7 +115,8 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
     );
     const [account] = await db.query(
       `SELECT roblox_id AS "robloxId", username, display_name AS "displayName", training_done AS "trainingDone",
-              unlocked_teams AS "unlockedTeams", synced_at AS "syncedAt"
+              unlocked_teams AS "unlockedTeams", synced_at AS "syncedAt",
+              EXISTS (SELECT 1 FROM roblox_credentials c WHERE c.user_id=roblox_accounts.user_id) AS "hasPassword"
          FROM roblox_accounts WHERE user_id=$1`,
       [access.userId],
     );
@@ -151,8 +156,14 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
 
   app.post("/api/me/roblox/start", limit, async (req) => {
     const me = await authed(req, "page.profile");
-    const body = z.object({ username: z.string().trim().regex(/^[A-Za-z0-9_]{3,20}$/) }).parse(req.body);
+    const body = z.object({ username: robloxName }).parse(req.body);
     await startLink(db, roblox, me.userId, body.username);
+    return { ok: true };
+  });
+
+  app.post("/api/me/password", limit, async (req) => {
+    const me = await authed(req, "page.profile");
+    await setFirstPassword(db, me.userId, z.object({ password: newPassword }).parse(req.body).password);
     return { ok: true };
   });
 

@@ -40,7 +40,7 @@ interface Trainee {
   id: number;
   userId: number;
   name: string;
-  discordId: string;
+  discordId: string | null;
   avatar: string | null;
   rank: string | null;
   roblox: string | null;
@@ -210,7 +210,7 @@ function ApplyDrawer({ t, onClose, onChanged }: { t: OpenItem; onClose: () => vo
               <input name="note" maxLength={200} className={cx(inputClass, "mt-1")} />
             </label>
             <label className="relative z-10 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-              <input type="checkbox" required className="size-4 shrink-0 accent-sky-400" />
+              <input type="checkbox" required className="size-4 shrink-0 accent-sky-tac" />
               ยืนยันว่าเข้าฝึกได้ตามเวลาที่ประกาศ
             </label>
             <Button type="submit" variant="primary" icon={Send} loading={busy} className="w-full">ส่งใบสมัคร</Button>
@@ -395,7 +395,7 @@ function NewTrainingForm({ options, onCreated }: { options: Options; onCreated: 
               <label key={t.userId} className="relative z-10 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm hover:bg-white/[0.05]">
                 <input
                   type="checkbox"
-                  className="size-4 shrink-0 accent-sky-400"
+                  className="size-4 shrink-0 accent-sky-tac"
                   checked={trainers.has(t.userId)}
                   onChange={() => {
                     const next = new Set(trainers);
@@ -652,7 +652,7 @@ function CourseForm({ course, onDone }: { course: Course | null; onDone: () => v
       </label>
       {course && (
         <label className="relative z-10 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-          <input type="checkbox" name="active" defaultChecked={course.active} className="size-4 accent-sky-400" />
+          <input type="checkbox" name="active" defaultChecked={course.active} className="size-4 accent-sky-tac" />
           เปิดใช้ (เลือกตอนประกาศฝึกได้)
         </label>
       )}
@@ -754,7 +754,7 @@ function ReviewCard({ item, onDone }: { item: QueueItem; onDone: () => Promise<v
             <label className="relative z-10 flex cursor-pointer items-center gap-3">
               <input
                 type="checkbox"
-                className="size-5 shrink-0 accent-sky-400"
+                className="size-5 shrink-0 accent-sky-tac"
                 aria-label={`ให้ ${a.name} ผ่าน`}
                 disabled={!!item.blocked || busy}
                 checked={passed.has(a.id)}

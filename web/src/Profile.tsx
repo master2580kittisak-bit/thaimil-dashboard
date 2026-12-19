@@ -1,4 +1,4 @@
-import { Clock, Gamepad2, GraduationCap, Image as ImageIcon, Lock, LockOpen, Shield } from "lucide-react";
+import { ArrowRight, Check, Clock, Gamepad2, GraduationCap, Image as ImageIcon, Lock, LockOpen, Shield } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Block, ImageKind } from "../../src/server/services/profileOptions";
@@ -6,11 +6,42 @@ import type { Me } from "./api";
 import { Badge, Card, cx, Notice, SectionTitle } from "./components";
 import { Banner, Effects, Framed, imageUrl } from "./decor";
 import { TEAM_INFO, teamNames } from "./teamInfo";
+import { DiscordMark } from "./Login";
+import parade from "./assets/parade.webp";
 import { RobloxLink } from "./RobloxLink";
 import { MyScoutBadge } from "./ScoutCamp";
 import { Avatar, Rank, RoleChip, StatusBadge, Timeline } from "./shared";
 
-export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
+/** สิ่งที่เหลือก่อนบัญชีเปิดใช้งาน ทำครบแล้วระบบเปิดให้เอง */
+function Checklist({ me }: { me: Me }) {
+  const steps: [string, string, boolean][] = [
+    ["เชื่อมบัญชี Roblox", "ยืนยันในกล่องบัญชี Roblox ด้านล่าง", !!me.roblox],
+    ["ฝึกทหารพื้นฐานในแมพให้จบ", "ฝึกจบแล้วกดตรวจสถานะจากแมพ", !!me.roblox?.trainingDone],
+    ...(me.guildRequired ? [["อยู่ในเซิร์ฟเวอร์ Discord ของเรา", me.user.discordId ? "เข้าร่วมแล้วออกจากระบบและเข้าใหม่" : "ไม่สะดวกใช้ Discord ให้แจ้งทีมงานเปิดบัญชีให้ได้", !!me.user.inGuild] as [string, string, boolean]] : []),
+  ];
+  const next = steps.findIndex(([, , done]) => !done);
+  return (
+    <Card className="mt-4 p-5">
+      <h3 className="font-semibold">บัญชียังไม่เปิดใช้งาน</h3>
+      <p className="mt-0.5 text-sm text-mute">ทำครบแล้วระบบเปิดให้เอง หรือให้ทีมงานเปิดให้ก็ได้</p>
+      <ol className="mt-4 grid gap-3 md:grid-cols-3">
+        {steps.map(([title, hint, done], i) => (
+          <li key={title} className={cx("flex gap-3 rounded-xl border p-3.5", i === next ? "border-sky-tac/50 bg-sky-tac/8" : "border-white/10")}>
+            <span className={cx("grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold", done ? "bg-emerald-tac text-obsidian" : "bg-white/10")}>
+              {done ? <Check className="size-4" aria-label="เสร็จแล้ว" /> : i + 1}
+            </span>
+            <span className="min-w-0 text-sm">
+              <span className={cx("block font-medium", done && "text-mute")}>{title}</span>
+              {!done && <span className="block text-mute">{hint}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
+export function Profile({ me, onChanged, error }: { me: Me; onChanged: () => void; error?: string }) {
   const u = me.user;
   const roblox = me.roblox;
   const look = me.profile;
@@ -31,6 +62,18 @@ export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
       <>
         <SectionTitle icon={Gamepad2}>บัญชี Roblox</SectionTitle>
         <RobloxLink me={me} onChanged={onChanged} />
+        {!u.discordId && (
+          <Card className="mt-3 flex flex-wrap items-center gap-3 p-5">
+            <DiscordMark className="size-6 text-[#8b95ff]" />
+            <div className="mr-auto min-w-48 flex-1 text-sm">
+              <div className="font-semibold">ยังไม่ได้เชื่อม Discord</div>
+              <div className="text-mute">เชื่อมแล้วจะใช้คำสั่งบอทและเข้าเว็บด้วย Discord ได้ บัญชีเดิมไม่หาย</div>
+            </div>
+            <a href="/auth/discord?link=1" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#5865F2] px-4 text-sm font-semibold text-white transition hover:brightness-110">
+              เชื่อม Discord <ArrowRight className="size-4" aria-hidden />
+            </a>
+          </Card>
+        )}
       </>
     ),
     teams: (
@@ -46,7 +89,7 @@ export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
           {teamNames().map((team) => {
             const open = unlocked.has(team);
             const Icon = open ? LockOpen : Lock;
-            const color = TEAM_INFO[team]?.color ?? "#4cc9ff";
+            const color = TEAM_INFO[team]?.color ?? "#e4bb5b";
             return (
               <li
                 key={team}
@@ -90,22 +133,21 @@ export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
       )}
 
       <Card className="orbit overflow-hidden">
-        {url("banner") ? <Banner src={url("banner")} className="h-36 sm:h-52" /> : <div className="radar absolute inset-0" aria-hidden />}
-        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-olive via-emerald-tac to-gold" aria-hidden />
+        {url("banner") ? <Banner src={url("banner")} className="h-36 sm:h-52" /> : <Banner src={parade} className="h-32 object-[50%_42%] sm:h-44" />}
         <Effects effect={look.effect} />
-        <div className={cx("relative flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:text-left", url("banner") && "-mt-12 sm:items-end")}>
+        <div className={"relative -mt-14 flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:items-start sm:text-left"}>
           <Framed frame={look.frame}>
             <Avatar m={u} className={cx("size-24 text-3xl", look.frame === "none" && "ring-2 !ring-gold/50")} />
           </Framed>
           {/* ให้ตัวหนังสืออยู่ใต้รูปปก มีแค่รูปโปรไฟล์ที่คร่อมขอบ */}
-          <div className={cx("min-w-0 flex-1", url("banner") && "sm:pt-12")}>
+          <div className={"min-w-0 flex-1 sm:pt-12"}>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-              <h2 className="text-gradient break-all text-3xl font-bold">{u.name}</h2>
+              <h2 className="text-gradient break-all text-2xl font-bold sm:text-3xl">{u.name}</h2>
               <StatusBadge s={u.status} />
             </div>
             <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 sm:justify-start">
               <Rank name={u.rank} />
-              <span className="font-mono text-xs text-mute">ID {u.discordId}</span>
+              {u.discordId && <span className="font-mono text-xs text-mute">ID {u.discordId}</span>}
               <span className="text-xs text-mute">สมัครเมื่อ {new Date(u.createdAt).toLocaleDateString("th-TH")}</span>
             </div>
             <div className="mt-3 flex flex-wrap justify-center gap-1.5 sm:justify-start">
@@ -125,8 +167,9 @@ export function Profile({ me, onChanged }: { me: Me; onChanged: () => void }) {
         </div>
       </Card>
 
-      {u.status === "pending" && <Notice>บัญชีรอเปิดใช้งาน: เชื่อมบัญชี Roblox และฝึกทหารพื้นฐานในแมพให้จบ หรือรอทีมงานเปิดให้</Notice>}
-      {me.guildRequired && !u.inGuild && <Notice>ยังไม่พบคุณในเซิร์ฟเวอร์ Discord ของเรา เข้าร่วมแล้วออกจากระบบและเข้าใหม่</Notice>}
+      {error && <Notice tone="danger">{error}</Notice>}
+      {u.status === "pending" && <Checklist me={me} />}
+      {u.status === "active" && me.guildRequired && u.discordId && !u.inGuild && <Notice>ยังไม่พบคุณในเซิร์ฟเวอร์ Discord ของเรา เข้าร่วมแล้วออกจากระบบและเข้าใหม่</Notice>}
       {u.status === "suspended" && <Notice tone="danger">บัญชีของคุณถูกระงับ กรุณาติดต่อทีมงาน</Notice>}
 
       {look.layout.map((block) => (

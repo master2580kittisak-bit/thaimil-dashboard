@@ -91,7 +91,7 @@ function rankProblem(t: Pick<Training, "fromOrder" | "fromName" | "toOrder" | "t
   return `ยศของคุณไม่ตรงเงื่อนไข (${rankRange(t.fromName, t.toName)})`;
 }
 
-export function createTraining(db: Db, points: Points, alert: Alerter, board: TrainingBoard) {
+export function createTraining(db: Db, points: Points, alert: Alerter, board: TrainingBoard, changed: () => void = () => {}) {
   async function access(userId: number) {
     const a = await loadAccess(db, userId);
     if (!a) throw new ActionError(404, "ไม่พบสมาชิก");
@@ -146,11 +146,13 @@ export function createTraining(db: Db, points: Points, alert: Alerter, board: Tr
   };
 
   /** อัปเดตข้อความ Discord (พลาดได้ งานเบื้องหลังจะลองใหม่) */
-  const publish = (id: number) =>
-    board.sync(id).catch((err) => {
+  const publish = (id: number) => {
+    changed();
+    return board.sync(id).catch((err) => {
       console.error("training board:", (err as Error).message);
       return false;
     });
+  };
 
   const nameOf = async (userId: number) =>
     (await db.query<{ name: string }>("SELECT discord_name AS name FROM users WHERE id=$1", [userId]))[0]!.name;

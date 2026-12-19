@@ -13,7 +13,7 @@ import { AssignDesk, MyTasks, ReviewDesk } from "./Assignments";
 import { api, ApiError, type Me } from "./api";
 import { Control } from "./Control";
 import { Customize } from "./Customize";
-import { FeedbackProvider, Skeleton } from "./components";
+import { FeedbackProvider, Skeleton, useFeedback } from "./components";
 import { Handbook } from "./Handbook";
 import { Login } from "./Login";
 import { Logs } from "./Logs";
@@ -29,16 +29,25 @@ import { WhatsNew } from "./WhatsNew";
 import { TitleRequests } from "./TitleRequests";
 import { ScoutReviewPage, ScoutTrainingPage, ScoutWarning } from "./ScoutCamp";
 import { Shell, visiblePages, type Page } from "./Shell";
+import { GameAnnounce, ZoneLock } from "./Stage";
 import { Courses, MyTrainings, TrainingBoardPage, TrainingDesk, TrainingReview } from "./Training";
 import { installClickSounds } from "./sound";
 import { setCustomTeams } from "./teamInfo";
 import { Units } from "./Units";
 
+const LOGIN_ERRORS: Record<string, string> = {
+  login: "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่",
+  link: "เชื่อม Discord ไม่สำเร็จ กรุณาลองใหม่",
+  linktaken: "Discord นี้มีบัญชีในเว็บอยู่แล้ว กรุณาติดต่อทีมงานให้รวมบัญชี",
+};
+
 function App() {
+  const { toast } = useFeedback();
   const [me, setMe] = useState<Me | null | undefined>(undefined);
-  const [error, setError] = useState(
-    new URLSearchParams(location.search).has("error") ? "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่" : "",
-  );
+  const [error, setError] = useState(() => {
+    const code = new URLSearchParams(location.search).get("error");
+    return code ? (LOGIN_ERRORS[code] ?? LOGIN_ERRORS.login!) : "";
+  });
   // ?page= ใช้กับลิงก์จาก Discord หน้าที่ไม่มีสิทธิ์จะตกไปหน้าโปรไฟล์เอง
   const [page, setPage] = useState<Page>((new URLSearchParams(location.search).get("page") as Page) || "profile");
 
@@ -52,19 +61,13 @@ function App() {
     });
   }, []);
   useEffect(load, [load]);
-  useEffect(installClickSounds, []);
-  // แสงบนการ์ดตามตำแหน่งเมาส์ (ฟังที่เดียวทั้งเว็บ)
+  // กลับมาจากการเชื่อม Discord หรือ error: แจ้งครั้งเดียวแล้วล้างออกจากลิงก์
   useEffect(() => {
-    const move = (e: PointerEvent) => {
-      const card = (e.target as Element).closest?.<HTMLElement>(".card");
-      if (!card) return;
-      const box = card.getBoundingClientRect();
-      card.style.setProperty("--mx", `${e.clientX - box.left}px`);
-      card.style.setProperty("--my", `${e.clientY - box.top}px`);
-    };
-    document.addEventListener("pointermove", move, { passive: true });
-    return () => document.removeEventListener("pointermove", move);
+    const query = new URLSearchParams(location.search);
+    if (query.has("linked")) toast("เชื่อม Discord แล้ว ครั้งหน้าเข้าเว็บด้วย Discord ได้เลย");
+    if (query.has("linked") || query.has("error")) history.replaceState(null, "", "/");
   }, []);
+  useEffect(installClickSounds, []);
 
   if (me === undefined)
     return (
@@ -74,18 +77,20 @@ function App() {
         <Skeleton className="h-64" />
       </div>
     );
-  if (!me) return <Login error={error} />;
+  if (!me) return <Login error={error} onDone={() => { setError(""); load(); }} />;
 
   const current = visiblePages(me).some((p) => p.id === page) ? page : "profile";
   return (
     <>
     {/* อยู่นอก Shell: เปลี่ยนหน้าแล้วคำเตือนไม่เด้งซ้ำ */}
-    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onScout={() => setPage("scoutcamp")} />}
+    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onProfile={() => setPage("profile")} />}
     {me.user.status !== "suspended" && <ScoutWarning onSubmit={() => setPage("scoutcamp")} />}
     <Shell me={me} page={current} onNavigate={setPage}>
       {current === "scoutcamp" && <ScoutTrainingPage />}
       {current === "titlerequests" && <TitleRequests />}
       {current === "scoutreview" && <ScoutReviewPage />}
+      {current === "zones" && <ZoneLock />}
+      {current === "gameannounce" && <GameAnnounce />}
       {current === "trainings" && <TrainingBoardPage />}
       {current === "mytrainings" && <MyTrainings />}
       {current === "traindesk" && <TrainingDesk />}
@@ -97,7 +102,7 @@ function App() {
       {current === "points" && <MyPoints />}
       {current === "scores" && <Scoreboard />}
       {current === "trainer" && <TrainerDesk me={me} />}
-      {current === "profile" && <Profile me={me} onChanged={load} />}
+      {current === "profile" && <Profile me={me} onChanged={load} error={error} />}
       {current === "customize" && <Customize me={me} onChanged={load} />}
       {current === "activity" && <Activity />}
       {current === "news" && <News me={me} categories={["news", "event"]} />}

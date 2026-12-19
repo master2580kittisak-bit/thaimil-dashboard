@@ -95,7 +95,7 @@ export function MemberDrawer({ me, member: m, roles, teams, ranks, onClose, relo
           <Avatar m={m} className="size-16 text-xl" />
           <div className="min-w-0">
             <div className="break-all text-lg font-semibold">{m.name}</div>
-            <div className="font-mono text-xs text-mute">{m.discordId}</div>
+            <div className="font-mono text-xs text-mute">{m.discordId ?? "ไม่มี Discord"}</div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <StatusBadge s={m.status} />
               <Rank name={m.rank} />

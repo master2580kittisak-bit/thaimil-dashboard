@@ -16,8 +16,8 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 
 // ---------- Button ----------
 const VARIANTS = {
-  primary: "sheen bg-gradient-to-r from-emerald-tac to-sky-tac text-obsidian font-semibold shadow-lg shadow-sky-tac/25 hover:brightness-110",
-  gold: "sheen bg-gradient-to-r from-gold to-amber-300 text-obsidian font-semibold shadow-lg shadow-gold/20 hover:brightness-110",
+  primary: "bg-sky-tac text-obsidian font-semibold hover:brightness-110",
+  gold: "bg-gold text-obsidian font-semibold hover:brightness-110",
   secondary: "border border-white/10 bg-white/[0.06] text-ink hover:bg-white/[0.12] hover:border-sky-tac/40",
   ghost: "text-mute hover:text-ink hover:bg-white/[0.07]",
   danger: "border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20",
@@ -55,9 +55,7 @@ export const Card = ({ className, children }: { className?: string; children: Re
 
 export const SectionTitle = ({ icon: Icon, children, aside }: { icon: LucideIcon; children: ReactNode; aside?: ReactNode }) => (
   <div className="mb-3 mt-8 flex flex-wrap items-center gap-2.5">
-    <span className="grid size-8 place-items-center rounded-xl border border-sky-tac/25 bg-gradient-to-br from-sky-tac/20 to-emerald-tac/10">
-      <Icon className="size-4 text-sky-tac" aria-hidden />
-    </span>
+    <Icon className="size-5 text-sky-tac" aria-hidden />
     <h2 className="text-lg font-semibold">{children}</h2>
     <div className="ml-auto">{aside}</div>
   </div>
@@ -67,7 +65,7 @@ export const SectionTitle = ({ icon: Icon, children, aside }: { icon: LucideIcon
 const TONES = {
   neutral: "border-white/10 bg-white/[0.06] text-mute",
   ok: "border-emerald-tac/35 bg-emerald-tac/12 text-emerald-tac",
-  warn: "border-gold/40 bg-gold/12 text-gold",
+  warn: "border-amber-tac/40 bg-amber-tac/12 text-amber-tac",
   danger: "border-danger/40 bg-danger/12 text-danger",
 };
 export type Tone = keyof typeof TONES;
@@ -88,7 +86,7 @@ export const Notice = ({ tone = "warn", children }: { tone?: "warn" | "danger"; 
 
 // ---------- Form ----------
 export const inputClass =
-  "min-h-11 w-full rounded-xl border border-white/10 bg-obsidian/60 px-3.5 py-2 text-sm text-ink transition placeholder:text-mute/70 hover:border-white/20 focus:border-sky-tac/60 focus:shadow-[0_0_0_4px_rgb(76_201_255/0.12)] disabled:opacity-50";
+  "min-h-11 w-full rounded-xl border border-white/10 bg-obsidian/60 px-3.5 py-2 text-sm text-ink transition placeholder:text-mute/70 hover:border-white/20 focus:border-sky-tac/60 focus:shadow-[0_0_0_4px_rgb(228_187_91/0.14)] disabled:opacity-50";
 
 export function Switch({
   checked,
@@ -113,7 +111,7 @@ export function Switch({
         "relative h-6 w-11 shrink-0 rounded-full border transition disabled:opacity-35",
         // ขยายพื้นที่แตะโดยไม่ขยายตัวสวิตช์
         "before:absolute before:-inset-2.5 before:content-['']",
-        checked ? "border-emerald-tac/60 bg-gradient-to-r from-emerald-tac to-sky-tac shadow-[0_0_14px_-2px_rgb(52_227_166/0.8)]" : "border-white/15 bg-white/10",
+        checked ? "border-emerald-tac/60 bg-emerald-tac" : "border-white/15 bg-white/10",
       )}
     >
       <span className={cx("absolute top-0.5 size-4.5 rounded-full bg-ink shadow transition-all", checked ? "left-5.5" : "left-0.5")} />
@@ -317,7 +315,7 @@ export const SkeletonRows = ({ rows = 5 }: { rows?: number }) => (
 
 export const Empty = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-sky-tac/20 bg-white/[0.02] px-4 py-12 text-center text-sm text-mute">
-    <span className="float grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-sky-tac/20 to-violet-tac/10">
+    <span className="grid size-14 place-items-center rounded-2xl bg-white/[0.05]">
       <Inbox className="size-6 text-sky-tac" aria-hidden />
     </span>
     {children}

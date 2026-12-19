@@ -24,12 +24,12 @@ interface Data {
 }
 
 const KPI: [keyof Data["counts"], string, LucideIcon, string][] = [
-  ["total", "สมาชิกทั้งหมด", Users, "#4cc9ff"],
-  ["active", "ใช้งานได้", CircleCheck, "#34e3a6"],
-  ["pending", "รอเปิดใช้งาน", Hourglass, "#f2c75c"],
-  ["suspended", "ถูกระงับ", Ban, "#ff7a7a"],
-  ["linked", "เชื่อม Roblox แล้ว", Link2, "#a78bfa"],
-  ["trained", "ฝึกจบแล้ว", GraduationCap, "#5eead4"],
+  ["total", "สมาชิกทั้งหมด", Users, "#e4bb5b"],
+  ["active", "ใช้งานได้", CircleCheck, "#84d27a"],
+  ["pending", "รอเปิดใช้งาน", Hourglass, "#f2a65a"],
+  ["suspended", "ถูกระงับ", Ban, "#ff8577"],
+  ["linked", "เชื่อม Roblox แล้ว", Link2, "#c9a66b"],
+  ["trained", "ฝึกจบแล้ว", GraduationCap, "#b3cd8f"],
 ];
 
 function Bars({ rows, total, gold }: { rows: [string, number][]; total: number; gold?: boolean }) {
@@ -44,7 +44,7 @@ function Bars({ rows, total, gold }: { rows: [string, number][]; total: number; 
           </div>
           <div className="h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
             <div
-              className={cx("bar-grow h-full rounded-full bg-gradient-to-r", gold ? "from-amber-500 to-gold shadow-[0_0_10px_rgb(242_199_92/0.6)]" : "from-sky-tac to-emerald-tac shadow-[0_0_10px_rgb(76_201_255/0.6)]")}
+              className={cx("bar-grow h-full rounded-full", gold ? "bg-gold" : "bg-emerald-tac")}
               style={{ width: `${total ? Math.min(100, (count / total) * 100) : 0}%` }}
             />
           </div>

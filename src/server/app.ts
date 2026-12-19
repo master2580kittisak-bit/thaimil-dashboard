@@ -12,6 +12,7 @@ import { apiRoutes } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
 import type { DiscordOAuth } from "./services/auth.js";
 import type { GameControl } from "./services/gameControl.js";
+import { createGameStage, type GameStage } from "./services/gameStage.js";
 import { COMMIT, VERSION } from "./version.js";
 import { ActionError } from "./services/errors.js";
 import { checkGameAuth, GAME_LINK_PATH, GAME_PERMISSION_PATH, GAME_RANK1_PATH, gameEventSchema, gamePermission, permissionSchema, rank1Schema, receiveGameEvent } from "./services/gameLink.js";
@@ -46,6 +47,8 @@ export interface Deps {
   alert?: Alerter;
   /** ข้อความประกาศฝึกใน Discord */
   board?: TrainingBoard;
+  /** ประกาศกลางจอ ป้ายนักเรียน และล็อกโซนในแมพ */
+  stage?: GameStage;
   /** ทำงานต่อหลังตอบผู้ใช้แล้ว (บน Vercel คือ waitUntil) */
   background?: (task: Promise<unknown>) => void;
   /** true = ให้คำขอของผู้ใช้ช่วยขยับงานค้าง (ใช้เมื่อไม่มีตัวจับเวลารันค้าง) */
@@ -119,15 +122,20 @@ export async function buildApp(deps: Deps) {
   const board =
     deps.board ??
     createTrainingBoard(deps.db, { botToken: config.DISCORD_BOT_TOKEN, channelId: config.DISCORD_TRAINING_CHANNEL_ID, baseUrl: config.BASE_URL });
-  const jobs = deps.jobs ?? createJobs(deps.db, syncer, processUnits, deps.notify ?? (async () => {}), () => board.runDue());
+  const stage = deps.stage ?? createGameStage(deps.db, cloud, !!deps.cloud || !!config.ROBLOX_API_KEY);
+  const jobs =
+    deps.jobs ?? createJobs(deps.db, syncer, processUnits, deps.notify ?? (async () => {}), () => board.runDue(), () => stage.sync());
   const robloxGroup = deps.groupApi ?? groupApi(config.ROBLOX_GROUP_API_KEY || config.ROBLOX_API_KEY, config.ROBLOX_GROUP_ID);
   const group = createGroupService(deps.db, robloxGroup);
   const alert = deps.alert ?? discordAlerter(config.DISCORD_BOT_TOKEN, config.DISCORD_RANK_CHANNEL_ID);
   const points = createPoints(deps.db, group, alert);
   const scoutTraining = createScoutTraining(deps.db, group, alert);
   const assignments = createAssignments(deps.db, points, alert);
-  const training = createTraining(deps.db, points, alert, board);
   const background = deps.background ?? ((task: Promise<unknown>) => void task.catch((err) => app.log.error(err)));
+  // การฝึกเปลี่ยน = ป้ายนักเรียนในแมพอาจเปลี่ยน ส่งเบื้องหลังไม่ให้ปุ่มใน Discord ช้าเกิน 3 วินาที
+  const training = createTraining(deps.db, points, alert, board, () => {
+    if (stage.enabled) background(stage.sync());
+  });
 
   if (deps.autoJobs) {
     // ต้องเรียก waitUntil ก่อนคำตอบถูกส่งออก จึงใช้ onSend
@@ -204,8 +212,8 @@ export async function buildApp(deps: Deps) {
       if (req.method === "GET" && url.startsWith("/api/") && url !== "/api/cron") await group.ensure();
     });
   }
-  authRoutes(app, deps);
-  apiRoutes(app, { ...deps, points, assignments, training, scoutTraining, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
+  authRoutes(app, { ...deps, group });
+  apiRoutes(app, { ...deps, stage, points, assignments, training, scoutTraining, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 
   const webDir = fileURLToPath(new URL("../../dist/web/", import.meta.url));
   // บน Vercel ไฟล์หน้าเว็บเสิร์ฟจาก CDN และห้ามโหลด @fastify/static:

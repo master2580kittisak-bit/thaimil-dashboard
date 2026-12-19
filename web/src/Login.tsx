@@ -1,40 +1,274 @@
-import { ArrowRight, ShieldCheck } from "lucide-react";
-import { Notice } from "./components";
+/** หน้าเข้าสู่ระบบ: ชื่อ Roblox + รหัสผ่านของเว็บ หรือ Discord */
+import { ArrowLeft, Copy, ExternalLink, Eye, EyeOff, LogIn } from "lucide-react";
+import { useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import { api } from "./api";
+import logo from "./assets/logo.webp";
+import mascot from "./assets/mascot.webp";
+import paradeSmall from "./assets/parade-sm.webp";
+import parade from "./assets/parade.webp";
+import { Button, cx, inputClass, Notice, useFeedback } from "./components";
 import { VersionBadge } from "./VersionBadge";
 
-const DiscordMark = () => (
-  <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
+export const DiscordMark = ({ className = "size-5" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden>
     <path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.2a18.3 18.3 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18a19.9 19.9 0 0 0 6 3l1.3-2.1a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4a12.9 12.9 0 0 1-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.1-.8-9.6-3.6-13.6ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z" />
   </svg>
 );
 
-export function Login({ error }: { error: string }) {
+interface Pending {
+  robloxId: string;
+  username: string;
+  code: string;
+  expiresAt: string;
+}
+
+// มือถือสลับไปแอป Roblox แล้วกลับมา หน้าเว็บอาจโหลดใหม่ จึงจำขั้นที่ค้างไว้
+const PENDING_KEY = "roblox-login";
+function readPending(): Pending | null {
+  try {
+    const p = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null") as Pending | null;
+    return p && new Date(p.expiresAt).getTime() > Date.now() ? p : null;
+  } catch {
+    return null;
+  }
+}
+function storePending(p: Pending | null) {
+  try {
+    if (p) sessionStorage.setItem(PENDING_KEY, JSON.stringify(p));
+    else sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // เก็บไม่ได้ก็ยังใช้งานต่อได้ ถ้าไม่โหลดหน้าใหม่
+  }
+}
+
+const Field = ({ label, children }: { label: string; children: ReactNode }) => (
+  <label className="block">
+    <span className="mb-1.5 block text-sm font-medium">{label}</span>
+    {children}
+  </label>
+);
+
+// 16px กัน iPhone ซูมหน้าเองตอนแตะช่องกรอก
+const field = cx(inputClass, "min-h-12 !text-base");
+
+const UsernameInput = (props: ComponentProps<"input">) => (
+  <input
+    {...props}
+    name="username"
+    autoComplete="username"
+    autoCapitalize="none"
+    autoCorrect="off"
+    spellCheck={false}
+    required
+    pattern="\s*[A-Za-z0-9_]{3,20}\s*"
+    title="Username ของ Roblox 3 ถึง 20 ตัว (อังกฤษ ตัวเลข และ _)"
+    className={field}
+  />
+);
+
+function PasswordInput(props: ComponentProps<"input">) {
+  const [show, setShow] = useState(false);
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden p-5">
-      <div className="radar pointer-events-none absolute inset-0" aria-hidden />
-      <div className="pointer-events-none absolute left-1/2 top-1/2 size-[56rem] -translate-x-1/2 -translate-y-1/2" aria-hidden>
-        <div className="radar-rings absolute inset-0 rounded-full" />
-        <div className="radar-beam absolute inset-24 animate-sweep rounded-full" />
+    <span className="relative block">
+      <input {...props} type={show ? "text" : "password"} maxLength={128} required className={cx(field, "pr-12")} />
+      <button
+        type="button"
+        onClick={() => setShow(!show)}
+        aria-label={show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+        className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-xl text-mute hover:text-ink"
+      >
+        {show ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+      </button>
+    </span>
+  );
+}
+
+const Step = ({ n, title, children }: { n: number; title: string; children?: ReactNode }) => (
+  <li className="flex gap-3">
+    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold">{n}</span>
+    <div className="min-w-0 flex-1">
+      <p className="text-sm font-medium">{title}</p>
+      {children}
+    </div>
+  </li>
+);
+
+export function Login({ error: initialError, onDone }: { error: string; onDone: () => void }) {
+  const [pending, setPending] = useState(readPending);
+  const [view, setView] = useState<"login" | "name" | "code">(pending ? "code" : "login");
+  const [username, setUsername] = useState(pending?.username ?? "");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState(initialError);
+  const [busy, setBusy] = useState(false);
+  const { toast } = useFeedback();
+
+  function go(next: typeof view) {
+    setView(next);
+    setPassword("");
+    setError("");
+    if (next !== "code") {
+      setPending(null);
+      storePending(null);
+    }
+  }
+
+  const submit = (work: () => Promise<void>) => async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await work();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy(false);
+  };
+
+  const login = submit(async () => {
+    await api("/auth/roblox/login", "POST", { username: username.trim(), password });
+    onDone();
+  });
+  const start = submit(async () => {
+    const next = await api<Pending>("/auth/roblox/start", "POST", { username: username.trim() });
+    go("code");
+    setPending(next);
+    storePending(next);
+  });
+  const finish = submit(async () => {
+    await api("/auth/roblox/finish", "POST", { password });
+    storePending(null);
+    onDone();
+  });
+
+  async function copy(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast("คัดลอกรหัสแล้ว");
+    } catch {
+      toast("คัดลอกไม่ได้ กดค้างที่รหัสเพื่อคัดลอกเอง", "error");
+    }
+  }
+
+  const back = (
+    <button type="button" onClick={() => go("login")} className="-ml-1 mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-1 text-sm text-mute hover:text-ink">
+      <ArrowLeft className="size-4" aria-hidden /> กลับไปหน้าเข้าสู่ระบบ
+    </button>
+  );
+  const alert = error && <Notice tone="danger">{error}</Notice>;
+
+  return (
+    <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_30rem]">
+      <div className="relative h-52 overflow-hidden sm:h-72 lg:h-auto">
+        <picture>
+          <source media="(min-width: 640px)" srcSet={parade} />
+          <img src={paradeSmall} alt="" className="absolute inset-0 size-full object-cover object-[50%_35%] lg:object-center" />
+        </picture>
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-obsidian to-transparent lg:hidden" aria-hidden />
       </div>
 
-      <div className="card orbit relative w-full max-w-sm animate-pop !rounded-[2rem] p-8 text-center backdrop-blur-xl">
-        <div className="float mx-auto grid size-20 place-items-center rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/30 to-gold/5 shadow-[0_0_45px_-6px_rgb(242_199_92/0.65)]">
-          <ShieldCheck className="size-10 text-gold" aria-hidden />
+      <div className="relative flex flex-col px-5 pb-6 lg:min-h-dvh lg:border-l lg:border-white/10 lg:bg-panel lg:px-10">
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col lg:justify-center">
+          <img src={logo} alt="ชีวิตทหารไทย" width={720} height={399} className="relative mx-auto -mt-20 h-auto w-56 lg:mt-8 lg:w-64" />
+
+          {view === "login" && (
+            <>
+              <h1 className="mt-5 text-2xl font-bold">เข้าสู่ระบบ</h1>
+              {alert}
+              <form onSubmit={login} className="mt-4 space-y-4">
+                <Field label="ชื่อผู้ใช้ Roblox (Username)">
+                  <UsernameInput value={username} onChange={(e) => setUsername(e.target.value)} />
+                </Field>
+                <Field label="รหัสผ่านของเว็บนี้">
+                  <PasswordInput name="password" aria-label="รหัสผ่านของเว็บนี้" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                </Field>
+                <Button type="submit" variant="primary" icon={LogIn} loading={busy} className="min-h-12 w-full !text-base">เข้าสู่ระบบ</Button>
+              </form>
+              <button type="button" onClick={() => go("name")} className="mt-2 min-h-11 text-sm font-medium text-sky-tac underline-offset-4 hover:underline">
+                สมัครหรือลืมรหัส
+              </button>
+
+              <div className="my-4 flex items-center gap-3 text-sm text-mute" aria-hidden>
+                <span className="h-px flex-1 bg-white/10" />หรือ<span className="h-px flex-1 bg-white/10" />
+              </div>
+              <a href="/auth/discord" className="flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-[#5865F2] px-4 font-semibold text-white transition hover:brightness-110 active:scale-[0.98]">
+                <DiscordMark /> เข้าสู่ระบบด้วย Discord
+              </a>
+              <p className="mt-3 text-sm text-mute">เคยใช้เว็บนี้ด้วย Discord แล้ว ให้เข้าด้วย Discord เหมือนเดิม แล้วตั้งรหัสผ่านได้ในหน้าโปรไฟล์</p>
+            </>
+          )}
+
+          {view === "name" && (
+            <div className="mt-4">
+              {back}
+              <div className="flex items-end gap-3">
+                <div className="min-w-0 flex-1 pb-1">
+                  <h1 className="text-2xl font-bold">สมัครหรือตั้งรหัสใหม่</h1>
+                  <p className="mt-1 text-sm text-mute">ยืนยันว่าเป็นเจ้าของบัญชี Roblox ใช้เวลาไม่กี่นาที</p>
+                </div>
+                <img src={mascot} alt="" className="h-24 w-auto shrink-0" />
+              </div>
+              {alert}
+              <form onSubmit={start} className="mt-4 space-y-4">
+                <Field label="ชื่อผู้ใช้ Roblox (Username)">
+                  <UsernameInput value={username} onChange={(e) => setUsername(e.target.value)} />
+                </Field>
+                <Button type="submit" variant="primary" loading={busy} className="min-h-12 w-full !text-base">ขอรหัสยืนยัน</Button>
+              </form>
+              <p className="mt-3 text-sm text-mute">เคยใช้เว็บนี้ด้วย Discord แต่ยังไม่ได้เชื่อม Roblox ให้เข้าด้วย Discord ก่อน จะได้ไม่มีบัญชีซ้ำ</p>
+            </div>
+          )}
+
+          {view === "code" && pending && (
+            <div className="mt-4">
+              {back}
+              <h1 className="text-2xl font-bold">ยืนยันบัญชี {pending.username}</h1>
+              <form onSubmit={finish} className="mt-4">
+                <ol className="space-y-5">
+                  <Step n={1} title="คัดลอกรหัสนี้">
+                    <div className="mt-2 flex items-center gap-2 rounded-xl border border-sky-tac/40 bg-sky-tac/8 p-2 pl-3.5">
+                      <code className="min-w-0 flex-1 select-all break-words font-mono text-base font-semibold">{pending.code}</code>
+                      <Button icon={Copy} onClick={() => copy(pending.code)}>คัดลอก</Button>
+                    </div>
+                  </Step>
+                  <Step n={2} title="วางในช่อง About ของโปรไฟล์ Roblox แล้วกด Save">
+                    <a
+                      href={`https://www.roblox.com/users/${pending.robloxId}/profile`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-sky-tac underline-offset-4 hover:underline"
+                    >
+                      เปิดโปรไฟล์ Roblox <ExternalLink className="size-3.5" aria-hidden />
+                    </a>
+                  </Step>
+                  <Step n={3} title="ตั้งรหัสผ่านสำหรับเว็บนี้">
+                    <input type="hidden" name="username" autoComplete="username" value={pending.username} />
+                    <div className="mt-2">
+                      <PasswordInput
+                        name="new-password"
+                        autoComplete="new-password"
+                        aria-label="รหัสผ่านใหม่"
+                        minLength={8}
+                        placeholder="อย่างน้อย 8 ตัว"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-sm text-mute">ห้ามใช้รหัสเดียวกับ Roblox ทีมงานจะไม่ขอรหัสผ่านจากคุณ</p>
+                  </Step>
+                </ol>
+                {alert}
+                <Button type="submit" variant="primary" loading={busy} className="mt-5 min-h-12 w-full !text-base">ตรวจและเข้าสู่ระบบ</Button>
+              </form>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 text-sm text-mute">
+                <span>รหัสใช้ได้ถึง {new Date(pending.expiresAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })} น.</span>
+                <button type="button" onClick={() => go("name")} className="min-h-10 font-medium text-sky-tac underline-offset-4 hover:underline">ขอรหัสใหม่</button>
+              </div>
+              <p className="mt-1 text-sm text-amber-tac">ถ้ามีคนส่งรหัสนี้มาให้คุณวาง อย่าทำ เขาจะเข้าบัญชีของคุณได้</p>
+            </div>
+          )}
         </div>
-        <h1 className="text-gradient mt-6 text-4xl font-bold tracking-tight">ชีวิตทหารไทย</h1>
-        <p className="mt-1 text-sm text-mute">ศูนย์บัญชาการสมาชิก</p>
-        {error && <Notice tone="danger">{error}</Notice>}
-        <a
-          href="/auth/discord"
-          className="sheen group mt-8 flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#5865F2] to-[#7c6cff] px-5 py-3 font-semibold text-white shadow-xl shadow-[#5865F2]/40 transition hover:-translate-y-1 hover:brightness-110 active:scale-95"
-        >
-          <DiscordMark />
-          เข้าสู่ระบบด้วย Discord
-          <ArrowRight className="size-4 transition group-hover:translate-x-1" aria-hidden />
-        </a>
-        <p className="mt-5 text-xs text-mute">ใช้บัญชี Discord เดียวกับที่อยู่ในเซิร์ฟเวอร์ของแมพ</p>
+        <VersionBadge className="mt-6 text-right" />
       </div>
-      <VersionBadge className="absolute bottom-3 right-4" />
     </main>
   );
 }

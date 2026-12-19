@@ -151,7 +151,7 @@ export function Roster() {
       <div className="flex flex-wrap gap-2">
         <label className="relative basis-full sm:min-w-52 sm:flex-1 sm:basis-0">
           <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-mute" aria-hidden />
-          <input type="search" className={cx(inputClass, "pl-9")} aria-label="ค้นหากำลังพล" placeholder="ค้นหาชื่อ Discord, Roblox หรือยศ" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input type="search" className={cx(inputClass, "pl-9")} aria-label="ค้นหากำลังพล" placeholder="ค้นหาชื่อสมาชิก, Roblox หรือยศ" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
         <select className={cx(inputClass, "!w-auto")} aria-label="กรองตามสังกัดที่ปลดล็อก" value={team} onChange={(e) => setTeam(e.target.value)}>
           <option value="">ทุกสังกัด</option>

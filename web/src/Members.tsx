@@ -50,7 +50,7 @@ export function Members({ me, onChanged }: { me: Me; onChanged: () => void }) {
             type="search"
             className={cx(inputClass, "pl-10")}
             aria-label="ค้นหาสมาชิก"
-            placeholder="ค้นหาชื่อ Discord, Discord ID หรือ Roblox Username"
+            placeholder="ค้นหาชื่อสมาชิก, Discord ID หรือ Roblox Username"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -94,7 +94,7 @@ export function Members({ me, onChanged }: { me: Me; onChanged: () => void }) {
                       <Avatar m={m} />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{m.name}</span>
-                        <span className="block truncate font-mono text-xs text-mute">{m.discordId}</span>
+                        <span className="block truncate font-mono text-xs text-mute">{m.discordId ?? "ไม่มี Discord"}</span>
                       </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-2 md:flex-col md:items-start md:gap-1">

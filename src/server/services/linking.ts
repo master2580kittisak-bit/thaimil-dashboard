@@ -15,8 +15,9 @@ const WORDS = (
   "pencil window basket candle ladder bottle button blanket pillow bicycle kite drum piano violin guitar rocket"
 ).split(" ");
 
-const makeCode = () => Array.from({ length: 5 }, () => WORDS[randomInt(WORDS.length)]).join(" ");
+export const makeCode = () => Array.from({ length: 5 }, () => WORDS[randomInt(WORDS.length)]).join(" ");
 const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
+export const aboutHasCode = (about: string, code: string) => normalize(about).includes(code);
 
 const taken = () => new ActionError(409, "บัญชี Roblox นี้ถูกเชื่อมกับสมาชิกอื่นแล้ว กรุณาติดต่อทีมงาน");
 const alreadyLinked = () => new ActionError(409, "คุณเชื่อมบัญชี Roblox แล้ว หากต้องการเปลี่ยนให้ติดต่อทีมงาน");
@@ -44,7 +45,7 @@ export async function verifyLink(db: Db, roblox: RobloxApi, userId: number): Pro
   if (!pending) throw new ActionError(409, "รหัสหมดอายุแล้ว กรุณาขอรหัสใหม่");
 
   const about = await roblox.getAbout(pending.roblox_id);
-  if (!normalize(about).includes(pending.code))
+  if (!aboutHasCode(about, pending.code))
     throw new ActionError(409, "ยังไม่พบรหัสในช่อง About กด Save ในหน้าโปรไฟล์ Roblox แล้วลองอีกครั้ง");
 
   const user = await roblox.findUser(pending.username);
@@ -97,6 +98,10 @@ export function unlink(db: Db, actorId: number, targetId: number) {
     if (!target) throw new ActionError(404, "ไม่พบสมาชิก");
     if (!actor || !can(actor, "member.suspend")) throw new ActionError(403, "คุณไม่มีสิทธิ์ทำคำสั่งนี้");
     if (!outranks(actor, target)) throw new ActionError(403, "จัดการได้เฉพาะคนที่ลำดับต่ำกว่าคุณ");
+    // คนที่เข้าด้วย Roblox อย่างเดียว ถอดแล้วจะเข้าเว็บไม่ได้อีกเลย
+    if ((await q.query("SELECT 1 FROM users WHERE id=$1 AND discord_id IS NULL", [targetId])).length)
+      throw new ActionError(409, "สมาชิกคนนี้เข้าเว็บด้วย Roblox อย่างเดียว ต้องเชื่อม Discord ก่อนจึงถอดได้ (หรือใช้ระงับบัญชี)");
+    await q.query("DELETE FROM roblox_credentials WHERE user_id=$1", [targetId]);
     const [removed] = await q.query<{ username: string }>(
       "DELETE FROM roblox_accounts WHERE user_id=$1 RETURNING username",
       [targetId],

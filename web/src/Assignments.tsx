@@ -36,7 +36,7 @@ interface Review {
   id: number;
   round: number;
   name: string;
-  discordId: string;
+  discordId: string | null;
   avatar: string | null;
   rank: string | null;
   title: string;
@@ -212,7 +212,7 @@ function Checks<T extends string | number>({ label, items, selected, onToggle }:
       <div className="max-h-56 overflow-y-auto">
         {shown.map(([value, name, sub]) => (
           <label key={value} className="relative z-10 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm hover:bg-white/[0.05]">
-            <input type="checkbox" className="size-4 shrink-0 accent-sky-400" checked={selected.has(value)} onChange={() => onToggle(value)} />
+            <input type="checkbox" className="size-4 shrink-0 accent-sky-tac" checked={selected.has(value)} onChange={() => onToggle(value)} />
             <span className="min-w-0 flex-1 break-words">{name}</span>
             {sub && <span className="max-w-[45%] truncate text-xs text-mute">{sub}</span>}
           </label>

@@ -13,6 +13,6 @@ export const Framed = ({ frame, children }: { frame: Frame; children: ReactNode 
 
 export const Effects = ({ effect }: { effect: Effect }) => (effect === "none" ? null : <span className={cx("fx", `fx-${effect}`)} aria-hidden />);
 
-/** รูปปกที่อาจไม่มี: ไม่มีรูปจะแสดงลายเรดาร์แทน */
+/** รูปปกที่อาจไม่มี: ไม่มีรูปจะแสดงพื้นสีเขียวแทน */
 export const Banner = ({ src, className }: { src?: string; className: string }) =>
   src ? <img src={src} alt="" className={cx("w-full object-cover", className)} /> : <div className={cx("radar w-full", className)} aria-hidden />;

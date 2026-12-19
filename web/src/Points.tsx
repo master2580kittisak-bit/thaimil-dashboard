@@ -8,7 +8,7 @@ import { Avatar, Rank, time } from "./shared";
 interface Score {
   userId: number;
   name: string;
-  discordId: string;
+  discordId: string | null;
   avatar: string | null;
   rank: string | null;
   inGroup: boolean;
@@ -31,7 +31,7 @@ interface Desk {
 }
 interface Promotion { promoted: string | null; error: string | null }
 
-const conductColor = (v: number) => (v >= 80 ? "#34e3a6" : v >= 50 ? "#f2c75c" : "#ff7a7a");
+const conductColor = (v: number) => (v >= 80 ? "#84d27a" : v >= 50 ? "#f2a65a" : "#ff8577");
 
 function Progress({ score, big }: { score: Score; big?: boolean }) {
   const percent = score.next ? Math.min(100, (score.points / score.next.required) * 100) : 0;
@@ -44,7 +44,7 @@ function Progress({ score, big }: { score: Score; big?: boolean }) {
         <span className="shrink-0 font-mono">{score.points}{score.next && `/${score.next.required}`}</span>
       </div>
       <div className={cx("overflow-hidden rounded-full bg-white/[0.06]", big ? "h-3.5" : "h-2")}>
-        <div className="bar-grow h-full rounded-full bg-gradient-to-r from-sky-tac to-emerald-tac shadow-[0_0_10px_rgb(76_201_255/0.6)]" style={{ width: `${percent}%` }} />
+        <div className="bar-grow h-full rounded-full bg-sky-tac" style={{ width: `${percent}%` }} />
       </div>
     </div>
   );

@@ -16,6 +16,7 @@ import {
   STAFF_LEVEL,
   STEP_EDIT_LEVEL,
   TRAINER_TEAM,
+  canLockZone,
 } from "./levels.js";
 
 const EVIDENCE_MAX_BYTES = 250 * 1024;
@@ -32,7 +33,7 @@ export type Alerter = (alert: Alert) => Promise<boolean>;
 export interface Score {
   userId: number;
   name: string;
-  discordId: string;
+  discordId: string | null;
   avatar: string | null;
   rank: string | null;
   inGroup: boolean;
@@ -69,7 +70,7 @@ async function scores(q: Queryable, where: string, params: unknown[]): Promise<(
   const rows = await q.query<{
     userId: number;
     name: string;
-    discordId: string;
+    discordId: string | null;
     avatar: string | null;
     rank: string | null;
     rankId: number | null;
@@ -121,7 +122,7 @@ export function createPoints(db: Db, group: GroupService, alert: Alerter) {
     const view =
       a.status === "active" &&
       (staff || user?.primary_team === TRAINER_TEAM || a.roles.some((r) => r.key === "trainer" || r.teamScope === TRAINER_TEAM));
-    return { view, staff, assign: assignLevel(a) > 0, editSteps: a.isOwner || a.level >= STEP_EDIT_LEVEL, override: a.isOwner || a.level >= OVERRIDE_LEVEL };
+    return { view, staff, zone: canLockZone(a, user?.primary_team ?? null), assign: assignLevel(a) > 0, editSteps: a.isOwner || a.level >= STEP_EDIT_LEVEL, override: a.isOwner || a.level >= OVERRIDE_LEVEL };
   }
 
   /** ผู้ให้/หักคะแนนต้องเป็น 500+ และอยู่ลำดับสูงกว่าเป้าหมาย */

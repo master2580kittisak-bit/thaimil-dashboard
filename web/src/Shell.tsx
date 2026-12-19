@@ -21,6 +21,8 @@ import {
   NotebookPen,
   Stamp,
   Medal,
+  Lock,
+  RadioTower,
   TrendingUp,
   Megaphone,
   Menu,
@@ -34,13 +36,15 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { canCreateUnit } from "../../src/server/services/levels";
+import { STAGE_READY } from "../../src/server/services/stageOptions";
 import { api, type Me } from "./api";
 import { Button, cx, Drawer, useFeedback } from "./components";
 import { Avatar } from "./shared";
+import logo from "./assets/logo.webp";
 import { VersionBadge } from "./VersionBadge";
 import { play, setSoundEnabled, soundEnabled } from "./sound";
 
-export type Page = "titlerequests" | "scoutcamp" | "scoutreview" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+export type Page = "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
 
 const GROUPS = ["ของฉัน", "ข่าวสาร", "การฝึก", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 type Group = (typeof GROUPS)[number];
@@ -66,6 +70,8 @@ const PAGES: PageInfo[] = [
   { id: "courses", label: "หลักสูตร", icon: NotebookPen, group: "ครูฝึก", needs: [], show: (me) => me.trainer.assign },
   { id: "assign", label: "สั่งงาน", icon: ClipboardList, group: "ครูฝึก", needs: [], show: (me) => me.trainer.assign },
   { id: "review", label: "ตรวจงาน", icon: ListChecks, group: "ครูฝึก", needs: [], show: (me) => me.trainer.staff },
+  { id: "zones", label: "ล็อกโซนลานฝึก", icon: Lock, group: "ครูฝึก", needs: [], activeOnly: true, show: (me) => STAGE_READY && me.trainer.zone },
+  { id: "gameannounce", label: "ประกาศในแมพ", icon: RadioTower, group: "ครูฝึก", needs: [], activeOnly: true, show: (me) => STAGE_READY && me.trainer.assign },
   { id: "overview", label: "ภาพรวม", icon: LayoutDashboard, group: "ผู้บังคับบัญชา", needs: ["page.admin"] },
   { id: "trainreview", label: "ตรวจการฝึก", icon: Stamp, group: "ผู้บังคับบัญชา", needs: [], show: (me) => me.trainer.override },
   { id: "members", label: "สมาชิก", icon: Users, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view"] },
@@ -89,14 +95,8 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
   const top = [...me.roles].sort((a, b) => b.level - a.level)[0];
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 px-5 py-5">
-        <span className="orbit grid size-11 place-items-center rounded-2xl border border-gold/30 bg-gradient-to-br from-gold/25 to-gold/5">
-          <ShieldCheck className="size-6 text-gold drop-shadow-[0_0_8px_rgb(242_199_92/0.8)]" aria-hidden />
-        </span>
-        <div>
-          <div className="text-gradient text-base font-bold leading-tight">ชีวิตทหารไทย</div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-mute">Command</div>
-        </div>
+      <div className="px-5 pb-4 pt-5">
+        <img src={logo} alt="ชีวิตทหารไทย" width={720} height={399} className="mx-auto h-auto w-40" />
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3" aria-label="เมนูหลัก">
@@ -105,7 +105,7 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
           if (!items.length) return null;
           return (
             <div key={group} className="mb-5">
-              <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-mute/60">{group}</div>
+              <div className="px-3 pb-1.5 text-xs font-medium text-mute/80">{group}</div>
               {items.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
@@ -114,13 +114,12 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
                   aria-current={id === page ? "page" : undefined}
                   onClick={() => onNavigate(id)}
                   className={cx(
-                    "group relative mb-1 flex min-h-10 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition duration-200",
+                    "group relative mb-0.5 flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
                     id === page
-                      ? "bg-gradient-to-r from-sky-tac/20 via-emerald-tac/10 to-transparent font-semibold text-ink"
-                      : "text-mute hover:translate-x-1 hover:bg-white/[0.06] hover:text-ink",
+                      ? "bg-sky-tac/14 font-semibold text-ink"
+                      : "text-mute hover:bg-white/[0.05] hover:text-ink",
                   )}
                 >
-                  {id === page && <span className="absolute left-0 h-5 w-1 rounded-r-full bg-gradient-to-b from-sky-tac to-emerald-tac shadow-[0_0_12px_rgb(76_201_255/0.9)]" aria-hidden />}
                   <Icon className={cx("size-4 transition", id === page ? "text-sky-tac" : "group-hover:text-sky-tac")} aria-hidden />
                   {label}
                 </button>
@@ -131,7 +130,7 @@ function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p:
       </nav>
 
       <div className="card m-3 flex items-center gap-3 !rounded-2xl p-3">
-        <Avatar m={me.user} className="size-10 !ring-2 !ring-sky-tac/50" />
+        <Avatar m={me.user} className="size-10 !ring-sky-tac/50" />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium">{me.user.name}</div>
           <div className="truncate text-xs" style={{ color: top?.color }}>{top?.name ?? "สมาชิก"}</div>
@@ -162,12 +161,12 @@ function BottomNav({ me, page, onNavigate, onMore }: { me: Me; page: Page; onNav
   const inMore = !tabs.some((t) => t.id === page);
   return (
     <div className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] lg:hidden">
-      <div className="flex gap-1 rounded-3xl border border-white/10 bg-panel/85 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl">
+      <div className="flex gap-1 rounded-3xl border border-white/10 bg-panel/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl">
         {tabs.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" data-tab data-sound="nav" aria-current={id === page ? "page" : undefined} onClick={() => onNavigate(id)}
             className={cx(item, id === page ? "font-semibold text-ink" : "text-mute")}>
-            {id === page && <span className="absolute inset-0 animate-pop rounded-2xl bg-gradient-to-b from-sky-tac/25 to-emerald-tac/10" aria-hidden />}
-            <Icon className={cx("relative size-5", id === page && "text-sky-tac drop-shadow-[0_0_6px_rgb(76_201_255/0.9)]")} aria-hidden />
+            {id === page && <span className="absolute inset-0 animate-pop rounded-2xl bg-sky-tac/14" aria-hidden />}
+            <Icon className={cx("relative size-5", id === page && "text-sky-tac")} aria-hidden />
             <span className="relative">{TAB_LABEL[id] ?? label}</span>
           </button>
         ))}
@@ -193,7 +192,7 @@ function SystemStatus() {
     online === null ? ["bg-mute", "กำลังตรวจ"] : online ? ["bg-emerald-tac", "ระบบออนไลน์"] : ["bg-danger", "ติดต่อระบบไม่ได้"];
   return (
     <span className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-mute">
-      <span className={cx("size-2 rounded-full", color, online && "animate-pulse shadow-[0_0_8px_rgb(52_227_166)]")} aria-hidden />
+      <span className={cx("size-2 rounded-full", color)} aria-hidden />
       <span className="max-sm:sr-only">{text}</span>
     </span>
   );
@@ -220,7 +219,6 @@ function SoundToggle() {
 export function Shell({ me, page, onNavigate, children }: { me: Me; page: Page; onNavigate: (p: Page) => void; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const info = PAGES.find((p) => p.id === page)!;
-  const Icon = info.icon;
   const go = (p: Page) => {
     setOpen(false);
     onNavigate(p);
@@ -228,7 +226,7 @@ export function Shell({ me, page, onNavigate, children }: { me: Me; page: Page; 
   };
   return (
     <div className="lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r border-white/10 bg-panel/60 backdrop-blur-xl lg:block">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r border-white/10 bg-panel lg:block">
         <Sidebar me={me} page={page} onNavigate={go} />
       </aside>
       {open && (
@@ -239,10 +237,10 @@ export function Shell({ me, page, onNavigate, children }: { me: Me; page: Page; 
       <header className="sticky top-0 z-10 border-b border-white/10 bg-obsidian/70 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 lg:px-8">
           <Button variant="ghost" icon={Menu} aria-label="เปิดเมนู" className="lg:hidden" onClick={() => setOpen(true)} />
-          <span key={`icon-${page}`} className="hidden size-10 animate-pop place-items-center rounded-2xl bg-gradient-to-br from-sky-tac to-emerald-tac text-obsidian shadow-lg shadow-sky-tac/30 sm:grid">
-            <Icon className="size-5" aria-hidden />
-          </span>
-          <h1 key={page} className="mr-auto min-w-0 animate-rise truncate text-xl font-bold">{info.label}</h1>
+          <div className="mr-auto min-w-0">
+            <p className="truncate text-xs leading-tight text-mute max-sm:hidden">{info.group}</p>
+            <h1 className="truncate text-xl font-bold leading-tight">{info.label}</h1>
+          </div>
           <SoundToggle />
           <SystemStatus />
         </div>

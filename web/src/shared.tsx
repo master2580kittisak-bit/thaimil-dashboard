@@ -45,7 +45,7 @@ export function Avatar({ m, className = "size-10" }: { m: Pick<Member, "discordI
   return m.avatar ? (
     <img className={base} src={`https://cdn.discordapp.com/avatars/${m.discordId}/${m.avatar}.png?size=128`} alt="" />
   ) : (
-    <span className={cx(base, "grid place-items-center bg-gradient-to-br from-olive/40 to-raised font-semibold")}>
+    <span className={cx(base, "grid place-items-center bg-raised bg-gradient-to-br from-olive/40 to-raised font-semibold")}>
       {m.name.slice(0, 1)}
     </span>
   );
@@ -126,6 +126,9 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "game.command": ["คำสั่งเกมจากเว็บ", Bot, "text-gold"],
   "game.ban": ["แบนผู้เล่น", Ban, "text-danger"],
   "game.unban": ["ปลดแบนผู้เล่น", UserCheck, "text-emerald-tac"],
+  "game.announce": ["ประกาศในแมพ", Megaphone, "text-gold"],
+  "zone.lock": ["ล็อกโซนลานฝึก", Ban, "text-danger"],
+  "zone.unlock": ["ปลดล็อกโซนลานฝึก", CircleCheck, "text-emerald-tac"],
   "group.rank": ["ปรับยศในกลุ่ม Roblox", Medal, "text-gold"],
   "group.merge": ["รวมยศ/บทบาทตามกลุ่ม", RefreshCw, "text-olive"],
   "course.create": ["สร้างหลักสูตร", Medal, "text-sky-tac"],
@@ -151,6 +154,8 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "conduct.revoke": ["คืนคะแนนความประพฤติ", CircleCheck, "text-emerald-tac"],
   "group.refresh": ["รีเฟรชยศจากกลุ่ม", RefreshCw, "text-olive"],
   "owner.bootstrap": ["ตั้งเจ้าของเว็บคนแรก", Crown, "text-gold"],
+  "discord.link": ["เชื่อมบัญชี Discord", Link2, "text-emerald-tac"],
+  "auth.password": ["ตั้งรหัสผ่านเข้าเว็บ", Lock, "text-gold"],
   "roblox.link": ["เชื่อมบัญชี Roblox", Link2, "text-emerald-tac"],
   "roblox.unlink": ["ยกเลิกการเชื่อม Roblox", Unlink, "text-danger"],
   "team.unlock": ["ปลดล็อกสังกัด", LockOpen, "text-emerald-tac"],
