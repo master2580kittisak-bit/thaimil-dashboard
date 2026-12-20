@@ -142,7 +142,14 @@ export function robloxApi(apiKey: string, universeId: string): RobloxApi {
     },
 
     async getAbout(userId) {
-      const res = await request(`https://users.roblox.com/v1/users/${encodeURIComponent(userId)}`);
+      // ธ.ค. 2569: users.roblox.com เลิกส่ง description แล้ว ต้องอ่าน about ผ่าน Open Cloud (ใช้ key)
+      const id = encodeURIComponent(userId);
+      if (apiKey) {
+        const res = await cloud(`https://apis.roblox.com/cloud/v2/users/${id}`);
+        if (!res.ok) throw fail("อ่านโปรไฟล์", res.status);
+        return ((await res.json()) as { about?: string }).about ?? "";
+      }
+      const res = await request(`https://users.roblox.com/v1/users/${id}`);
       if (!res.ok) throw fail("อ่านโปรไฟล์", res.status);
       return ((await res.json()) as { description?: string }).description ?? "";
     },
