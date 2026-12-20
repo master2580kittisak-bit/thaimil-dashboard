@@ -125,12 +125,12 @@ export function News({
                 </Badge>
                 <span className="ml-auto font-mono text-xs text-mute">{time(a.createdAt)}</span>
                 {manage && (
-                  <>
+                  <div className="flex max-sm:w-full max-sm:justify-end">
                     <Button variant="ghost" icon={Pin} aria-label={a.pinned ? "เลิกปักหมุด" : "ปักหมุด"} title={a.pinned ? "เลิกปักหมุด" : "ปักหมุด"} disabled={busy}
                       onClick={() => act(a.pinned ? "เลิกปักหมุดแล้ว" : "ปักหมุดแล้ว", () => api(`/api/announcements/${a.id}`, "PUT", body({ ...toDraft(a), pinned: !a.pinned })))} />
                     <Button variant="ghost" icon={Pencil} aria-label={`แก้ไข ${a.title}`} onClick={() => setDraft(toDraft(a))} />
                     <Button variant="ghost" icon={Trash2} aria-label={`ลบ ${a.title}`} className="hover:!text-danger" onClick={() => remove(a)} />
-                  </>
+                  </div>
                 )}
               </div>
               <h3 className="mt-3 break-words text-lg font-semibold">{a.title}</h3>

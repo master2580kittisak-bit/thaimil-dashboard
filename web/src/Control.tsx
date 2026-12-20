@@ -328,10 +328,10 @@ export function Control() {
             <label className="block text-sm">ข้อความ
               <input className={cx(inputClass, "mt-1")} required maxLength={40} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
             </label>
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-4">
               <label className="text-sm">สีพื้น<input type="color" className="mt-1 block h-9 w-16" value={draft.bg} onChange={(e) => setDraft({ ...draft, bg: e.target.value })} /></label>
               <label className="text-sm">สีตัวอักษร<input type="color" className="mt-1 block h-9 w-16" value={draft.fg} onChange={(e) => setDraft({ ...draft, fg: e.target.value })} /></label>
-              <label className="flex-1 text-sm">Image ID ไอคอน<input className={cx(inputClass, "mt-1")} pattern="\d{0,19}" value={draft.iconId} onChange={(e) => setDraft({ ...draft, iconId: e.target.value })} /></label>
+              <label className="min-w-0 flex-1 basis-48 text-sm">Image ID ไอคอน<input className={cx(inputClass, "mt-1")} pattern="\d{0,19}" value={draft.iconId} onChange={(e) => setDraft({ ...draft, iconId: e.target.value })} /></label>
             </div>
             <p className="text-xs text-mute">ข้อความจะผ่านตัวกรองของ Roblox ในเกมก่อนบันทึก</p>
             <div className="flex justify-end gap-2">

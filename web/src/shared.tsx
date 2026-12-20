@@ -184,6 +184,25 @@ export const describe = (l: Log) =>
 
 export const time = (iso: string) => new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
 
+/** "อีก 2 วัน" หรือ "เลยมา 3 ชม." */
+export function fromNow(iso: string) {
+  const ms = new Date(iso).getTime() - Date.now();
+  const min = Math.max(1, Math.round(Math.abs(ms) / 60_000));
+  const text = min < 60 ? `${min} นาที` : min < 48 * 60 ? `${Math.round(min / 60)} ชม.` : `${Math.round(min / 1440)} วัน`;
+  return ms >= 0 ? `อีก ${text}` : `เลยมา ${text}`;
+}
+
+/** วันที่แบบแผ่นปฏิทิน */
+export const DateTile = ({ iso }: { iso: string }) => {
+  const d = new Date(iso);
+  return (
+    <span className="grid w-12 shrink-0 overflow-hidden rounded-xl bg-raised text-center" aria-hidden>
+      <span className="bg-sky-tac py-0.5 text-[11px] font-semibold leading-4 text-obsidian">{d.toLocaleDateString("th-TH", { month: "short" })}</span>
+      <span className="py-1 font-mono text-lg font-semibold leading-6">{d.getDate()}</span>
+    </span>
+  );
+};
+
 export function Timeline({ logs }: { logs: Log[] }) {
   if (!logs.length) return <Empty>ยังไม่มีประวัติ</Empty>;
   return (

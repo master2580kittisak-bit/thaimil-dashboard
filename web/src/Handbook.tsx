@@ -1,7 +1,7 @@
 import { BookOpen, Compass, KeyRound, Medal, Shield } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Me } from "./api";
-import { Button, Card, cx, Notice, SkeletonRows } from "./components";
+import { Card, cx, Notice, Segmented, SkeletonRows } from "./components";
 import { News } from "./News";
 import { RoleGuide } from "./RoleGuide";
 import { TEAM_INFO, teamNames } from "./teamInfo";
@@ -66,13 +66,7 @@ export function Handbook({ me }: { me: Me }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("guide");
   return (
     <>
-      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="หมวดข้อมูล">
-        {TABS.map(([id, label, icon]) => (
-          <Button key={id} role="tab" aria-selected={tab === id} data-sound="nav" icon={icon} variant={tab === id ? "primary" : "secondary"} onClick={() => setTab(id)}>
-            {label}
-          </Button>
-        ))}
-      </div>
+      <div className="mb-5"><Segmented label="หมวดข้อมูล" items={TABS} value={tab} onChange={setTab} /></div>
 
       {tab === "guide" && (
         <ol className="space-y-3">

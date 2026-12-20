@@ -16,9 +16,9 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 
 // ---------- Button ----------
 const VARIANTS = {
-  primary: "bg-sky-tac text-obsidian font-semibold hover:brightness-110",
-  gold: "bg-gold text-obsidian font-semibold hover:brightness-110",
-  secondary: "border border-white/10 bg-white/[0.06] text-ink hover:bg-white/[0.12] hover:border-sky-tac/40",
+  primary: "btn-solid bg-sky-tac text-obsidian font-semibold hover:brightness-110",
+  gold: "btn-solid bg-gold text-obsidian font-semibold hover:brightness-110",
+  secondary: "btn-solid bg-raised text-ink hover:brightness-120",
   ghost: "text-mute hover:text-ink hover:bg-white/[0.07]",
   danger: "border border-danger/40 bg-danger/10 text-danger hover:bg-danger/20",
 };
@@ -38,7 +38,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={cx(
-        "inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm transition duration-200 active:scale-95 disabled:opacity-45 disabled:active:scale-100",
+        "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm transition duration-150 active:scale-[0.97] disabled:opacity-45 disabled:active:scale-100",
         VARIANTS[variant],
         className,
       )}
@@ -56,7 +56,7 @@ export const Card = ({ className, children }: { className?: string; children: Re
 export const SectionTitle = ({ icon: Icon, children, aside }: { icon: LucideIcon; children: ReactNode; aside?: ReactNode }) => (
   <div className="mb-3 mt-8 flex flex-wrap items-center gap-2.5">
     <Icon className="size-5 text-sky-tac" aria-hidden />
-    <h2 className="text-lg font-semibold">{children}</h2>
+    <h2 className="text-xl font-semibold">{children}</h2>
     <div className="ml-auto">{aside}</div>
   </div>
 );
@@ -86,7 +86,7 @@ export const Notice = ({ tone = "warn", children }: { tone?: "warn" | "danger"; 
 
 // ---------- Form ----------
 export const inputClass =
-  "min-h-11 w-full rounded-xl border border-white/10 bg-obsidian/60 px-3.5 py-2 text-sm text-ink transition placeholder:text-mute/70 hover:border-white/20 focus:border-sky-tac/60 focus:shadow-[0_0_0_4px_rgb(228_187_91/0.14)] disabled:opacity-50";
+  "min-h-12 w-full rounded-xl border border-white/12 bg-obsidian/70 px-3.5 py-2 text-sm text-ink transition placeholder:text-mute/70 hover:border-white/20 focus:border-sky-tac/60 focus:shadow-[0_0_0_4px_rgb(228_187_91/0.14)] disabled:opacity-50";
 
 export function Switch({
   checked,
@@ -120,12 +120,16 @@ export function Switch({
 }
 
 // ---------- Modal / Drawer ----------
-function Dialog({ onClose, className, labelledBy, children }: { onClose: () => void; className: string; labelledBy: string; children: ReactNode }) {
+export function Dialog({ onClose, className, labelledBy, children }: { onClose: () => void; className: string; labelledBy: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = ref.current!;
     if (!el.open) el.showModal();
-    return () => el.close();
+    play("open");
+    return () => {
+      el.close();
+      play("close");
+    };
   }, []);
   return (
     <dialog
@@ -153,7 +157,7 @@ const Header = ({ title, onClose }: { title: ReactNode; onClose: () => void }) =
 
 export const Modal = ({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) => (
   <Dialog onClose={onClose} labelledBy={title} className={cx("mx-auto mb-0 mt-auto w-full sm:my-auto sm:w-[calc(100%-2rem)]", wide ? "sm:max-w-2xl" : "sm:max-w-md")}>
-    <div className="max-h-[88dvh] animate-sheet overflow-y-auto rounded-t-3xl border border-white/10 bg-panel pb-[env(safe-area-inset-bottom)] shadow-2xl sm:animate-pop sm:rounded-3xl">
+    <div className="max-h-[88dvh] animate-sheet overflow-y-auto rounded-t-3xl bg-panel pb-[env(safe-area-inset-bottom)] shadow-2xl sm:animate-pop sm:rounded-3xl">
       <Header title={title} onClose={onClose} />
       <div className="p-5">{children}</div>
     </div>
@@ -181,7 +185,7 @@ export const Drawer = ({
   >
     <div
       className={cx(
-        "flex h-full flex-col bg-panel/95 shadow-2xl",
+        "flex h-full flex-col bg-panel shadow-2xl",
         side === "right"
           ? "animate-sheet rounded-t-3xl border-t border-white/10 sm:animate-slide sm:rounded-none sm:border-l sm:border-t-0"
           : "animate-slide border-r border-white/10",
@@ -285,14 +289,13 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             className={cx(
-              "flex animate-pop items-start gap-3 rounded-2xl border bg-raised/95 px-4 py-3 text-sm shadow-2xl backdrop-blur",
-              t.kind === "ok" ? "border-emerald-tac/50 shadow-emerald-tac/20" : "border-danger/50 shadow-danger/20",
+              "flex animate-pop items-start gap-3 rounded-2xl bg-raised px-4 py-3.5 text-sm shadow-2xl",
             )}
           >
             {t.kind === "ok" ? (
-              <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-tac" aria-label="สำเร็จ" />
+              <CircleCheck className="size-5 shrink-0 text-emerald-tac" aria-label="สำเร็จ" />
             ) : (
-              <CircleX className="mt-0.5 size-4 shrink-0 text-danger" aria-label="ผิดพลาด" />
+              <CircleX className="size-5 shrink-0 text-danger" aria-label="ผิดพลาด" />
             )}
             <span>{t.text}</span>
           </div>
@@ -314,13 +317,42 @@ export const SkeletonRows = ({ rows = 5 }: { rows?: number }) => (
 );
 
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-sky-tac/20 bg-white/[0.02] px-4 py-12 text-center text-sm text-mute">
+  <div className="flex flex-col items-center gap-3 rounded-3xl bg-panel/60 px-4 py-14 text-center text-sm text-mute">
     <span className="grid size-14 place-items-center rounded-2xl bg-white/[0.05]">
       <Inbox className="size-6 text-sky-tac" aria-hidden />
     </span>
     {children}
   </div>
 );
+
+/** แถบความคืบหน้าทรงบั้งยศ 10 บั้ง */
+export function Chevrons({ value, max, label }: { value: number; max: number; label: string }) {
+  const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+  return (
+    <div className="flex" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(value, max)}>
+      {Array.from({ length: 10 }, (_, i) => (
+        <span key={i} className="chevron" style={{ "--fill": `${Math.min(1, Math.max(0, ratio * 10 - i)) * 100}%`, animationDelay: `${i * 45}ms` } as React.CSSProperties} />
+      ))}
+    </div>
+  );
+}
+
+/** แท็บเลือกในหน้า เลื่อนซ้ายขวาได้บนมือถือ */
+export function Segmented<T extends string>({ label, items, value, onChange }: { label: string; items: readonly (readonly [T, string, LucideIcon?])[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="no-bar -mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+      <div className="inline-flex gap-1 rounded-2xl bg-panel p-1" role="group" aria-label={label}>
+        {items.map(([id, text, Icon]) => (
+          <button key={id} type="button" data-sound="nav" aria-pressed={id === value} onClick={() => onChange(id)}
+            className={cx("inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm transition-colors", id === value ? "bg-sky-tac font-semibold text-obsidian" : "text-mute hover:bg-white/[0.06] hover:text-ink")}>
+            {Icon && <Icon className="size-4" aria-hidden />}
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** ตัวเลขนับขึ้นตอนเข้าหน้า (ปิดการเคลื่อนไหวในเครื่องแล้วจะแสดงค่าจริงทันที) */
 export function CountUp({ value }: { value: number }) {

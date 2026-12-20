@@ -157,22 +157,31 @@ export function Login({ error: initialError, onDone }: { error: string; onDone: 
   const alert = error && <Notice tone="danger">{error}</Notice>;
 
   return (
-    <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_30rem]">
-      <div className="relative h-52 overflow-hidden sm:h-72 lg:h-auto">
-        <picture>
-          <source media="(min-width: 640px)" srcSet={parade} />
-          <img src={paradeSmall} alt="" className="absolute inset-0 size-full object-cover object-[50%_35%] lg:object-center" />
-        </picture>
-        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-obsidian to-transparent lg:hidden" aria-hidden />
-      </div>
+    <main className="relative grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[30rem_1fr] lg:grid-rows-1 lg:p-6">
+      <picture>
+        <source media="(min-width: 640px)" srcSet={parade} />
+        <img src={paradeSmall} alt="" className="absolute inset-x-0 top-0 h-72 w-full object-cover object-[50%_35%] lg:h-full lg:object-center" />
+      </picture>
+      <div className="absolute inset-x-0 top-0 h-72 bg-gradient-to-t from-obsidian via-transparent to-transparent lg:hidden" aria-hidden />
 
-      <div className="relative flex flex-col px-5 pb-6 lg:min-h-dvh lg:border-l lg:border-white/10 lg:bg-panel lg:px-10">
+      <div className="relative row-start-2 mt-36 flex flex-col px-5 pb-6 lg:row-start-1 lg:mt-0 lg:animate-rise lg:rounded-3xl lg:bg-obsidian/96 lg:px-10 lg:shadow-2xl">
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col lg:justify-center">
-          <img src={logo} alt="ทหารสยาม | RTA" width={720} height={276} className="relative mx-auto -mt-16 h-auto w-64 lg:mt-8 lg:w-80" />
+          <img src={logo} alt="ทหารสยาม | RTA" width={720} height={276} className="mx-auto h-auto w-72 lg:mt-6 lg:w-80" />
+
+          {view !== "code" && (
+            <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-panel p-1" role="group" aria-label="เลือกวิธีเข้าใช้งาน">
+              {([["login", "เข้าสู่ระบบ"], ["name", "สมัครหรือลืมรหัส"]] as const).map(([id, text]) => (
+                <button key={id} type="button" data-sound="nav" aria-pressed={view === id} onClick={() => go(id)}
+                  className={cx("min-h-11 rounded-xl px-2 text-sm transition-colors", view === id ? "bg-raised font-semibold text-ink" : "text-mute hover:text-ink")}>
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
 
           {view === "login" && (
             <>
-              <h1 className="mt-5 text-2xl font-bold">เข้าสู่ระบบ</h1>
+              <h1 className="sr-only">เข้าสู่ระบบ</h1>
               {alert}
               <form onSubmit={login} className="mt-4 space-y-4">
                 <Field label="ชื่อผู้ใช้ Roblox (Username)">
@@ -183,10 +192,6 @@ export function Login({ error: initialError, onDone }: { error: string; onDone: 
                 </Field>
                 <Button type="submit" variant="primary" icon={LogIn} loading={busy} className="min-h-12 w-full !text-base">เข้าสู่ระบบ</Button>
               </form>
-              <button type="button" onClick={() => go("name")} className="mt-2 min-h-11 text-sm font-medium text-sky-tac underline-offset-4 hover:underline">
-                สมัครหรือลืมรหัส
-              </button>
-
               <div className="my-4 flex items-center gap-3 text-sm text-mute" aria-hidden>
                 <span className="h-px flex-1 bg-white/10" />หรือ<span className="h-px flex-1 bg-white/10" />
               </div>
@@ -198,8 +203,7 @@ export function Login({ error: initialError, onDone }: { error: string; onDone: 
           )}
 
           {view === "name" && (
-            <div className="mt-4">
-              {back}
+            <div className="mt-5">
               <div className="flex items-end gap-3">
                 <div className="min-w-0 flex-1 pb-1">
                   <h1 className="text-2xl font-bold">สมัครหรือตั้งรหัสใหม่</h1>

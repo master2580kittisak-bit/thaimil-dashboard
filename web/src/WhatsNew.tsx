@@ -2,16 +2,16 @@
  * แจ้งอัปเดตระบบ: เด้งครั้งแรกที่เข้าเว็บหลังอัปเดต (จำต่อบัญชีในเบราว์เซอร์)
  * ประกาศรอบใหม่: เปลี่ยน RELEASE และรายการ ITEMS แล้วทุกคนจะเห็นอีกครั้งหนึ่ง
  */
-import { KeyRound, Link2, Palette, type LucideIcon } from "lucide-react";
+import { House, LayoutGrid, Volume2, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, Modal } from "./components";
 
-const RELEASE = "2026-12-19-roblox-login";
+const RELEASE = "2026-12-20-command-center";
 
 const ITEMS: [LucideIcon, string, string][] = [
-  [KeyRound, "เข้าเว็บด้วยชื่อ Roblox ได้แล้ว", "ตั้งรหัสผ่านในหน้าโปรไฟล์ ครั้งหน้าเข้าได้โดยไม่ต้องใช้ Discord"],
-  [Link2, "เข้าด้วย Discord ได้เหมือนเดิม", "บัญชี ยศ และคะแนนเดิมอยู่ครบ ใช้ได้ทั้งสองทางในบัญชีเดียว"],
-  [Palette, "หน้าเว็บโฉมใหม่", "สีและโลโก้ชุดเดียวกับในแมพ เมนูอยู่ที่เดิม"],
+  [House, "หน้าหลักใหม่", "เข้าเว็บมาแล้วเห็นเลยว่าต้องทำอะไรต่อ พร้อมงาน การฝึก และประกาศล่าสุด"],
+  [LayoutGrid, "เมนูหาง่ายขึ้น", "หน้าต่างๆ จัดเป็นหมวด กดปุ่มเมนูแล้วพิมพ์ชื่อหน้าที่ต้องการได้"],
+  [Volume2, "เสียงใหม่ทั้งเว็บ", "ปรับความดังหรือปิดได้ กดรูปโปรไฟล์มุมขวาบน"],
 ];
 
 const storageKey = (userId: number) => `whatsnew:${userId}`;

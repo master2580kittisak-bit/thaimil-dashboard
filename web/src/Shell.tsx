@@ -1,252 +1,248 @@
-import {
-  Activity as ActivityIcon,
-  BadgeCheck,
-  BookOpen,
-  Tag,
-  Tent,
-  FilePlus2,
-  Gamepad2,
-  Flag,
-  Palette,
-  Contact,
-  LayoutDashboard,
-  LogOut,
-  ClipboardCheck,
-  ClipboardList,
-  ListChecks,
-  ListTodo,
-  GraduationCap,
-  School,
-  CalendarCheck,
-  NotebookPen,
-  Stamp,
-  Medal,
-  Lock,
-  RadioTower,
-  TrendingUp,
-  Megaphone,
-  Menu,
-  ScrollText,
-  ShieldCheck,
-  UserRound,
-  Users,
-  Volume2,
-  VolumeX,
-  type LucideIcon,
-} from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { canCreateUnit } from "../../src/server/services/levels";
-import { STAGE_READY } from "../../src/server/services/stageOptions";
+/** โครงเว็บ: จอใหญ่มีแถบหมวดด้านซ้าย มือถือมีแถบล่าง หน้าในหมวดเดียวกันสลับด้วยแท็บด้านบน */
+import { LayoutGrid, LogOut, Search, UserRound, Volume2, VolumeX, WifiOff, X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { api, type Me } from "./api";
-import { Button, cx, Drawer, useFeedback } from "./components";
-import { Avatar } from "./shared";
-import logo from "./assets/logo.webp";
+import emblem from "./assets/favicon.png";
+import { Button, cx, Dialog, inputClass, Modal, Switch, useFeedback } from "./components";
+import { PageTile } from "./Home";
+import { GROUP_LOOK, GROUPS, PAGES, visiblePages, type Page } from "./pages";
+import { Avatar, Rank, RoleChip } from "./shared";
+import { play, setSoundEnabled, setSoundVolume, soundEnabled, soundVolume, subscribeSound } from "./sound";
 import { VersionBadge } from "./VersionBadge";
-import { play, setSoundEnabled, soundEnabled } from "./sound";
 
-export type Page = "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+type Go = (p: Page) => void;
 
-const GROUPS = ["ของฉัน", "ข่าวสาร", "การฝึก", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
-type Group = (typeof GROUPS)[number];
-
-interface PageInfo { id: Page; label: string; icon: LucideIcon; group: Group; needs: string[]; activeOnly?: boolean; ownerOnly?: boolean; show?: (me: Me) => boolean }
-
-const PAGES: PageInfo[] = [
-  { id: "profile", label: "โปรไฟล์", icon: UserRound, group: "ของฉัน", needs: [] },
-  { id: "points", label: "คะแนนและยศ", icon: TrendingUp, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
-  { id: "tasks", label: "งานที่ได้รับ", icon: ListTodo, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
-  { id: "customize", label: "แต่งโปรไฟล์", icon: Palette, group: "ของฉัน", needs: [], activeOnly: true },
-  { id: "news", label: "ประกาศ", icon: Megaphone, group: "ข่าวสาร", needs: ["page.profile"] },
-  { id: "handbook", label: "ศูนย์ข้อมูล", icon: BookOpen, group: "ข่าวสาร", needs: ["page.profile"] },
-  { id: "trainings", label: "ประกาศฝึกและใบสมัคร", icon: GraduationCap, group: "การฝึก", needs: ["page.profile"], activeOnly: true },
-  { id: "mytrainings", label: "การฝึกของฉัน", icon: CalendarCheck, group: "การฝึก", needs: ["page.profile"], activeOnly: true },
-  { id: "scoutcamp", label: "อบรมค่ายลูกเสือ", icon: Tent, group: "การฝึก", needs: ["page.profile"] },
-  { id: "scoutreview", label: "อนุมัติอบรมลูกเสือ", icon: BadgeCheck, group: "ผู้บังคับบัญชา", needs: ["scout.review"] },
-  { id: "roster", label: "ทำเนียบกำลังพล", icon: Contact, group: "กำลังพล", needs: ["page.roster"] },
-  { id: "scores", label: "ตารางคะแนน", icon: Medal, group: "กำลังพล", needs: ["page.roster"] },
-  { id: "regiments", label: "ศูนย์บัญชาการกรม", icon: Flag, group: "กำลังพล", needs: ["page.roster"] },
-  { id: "trainer", label: "คะแนนและความประพฤติ", icon: ClipboardCheck, group: "ครูฝึก", needs: [], show: (me) => me.trainer.view },
-  { id: "traindesk", label: "จัดการการฝึก", icon: School, group: "ครูฝึก", needs: [], show: (me) => me.trainer.assign },
-  { id: "courses", label: "หลักสูตร", icon: NotebookPen, group: "ครูฝึก", needs: [], show: (me) => me.trainer.assign },
-  { id: "assign", label: "สั่งงาน", icon: ClipboardList, group: "ครูฝึก", needs: [], show: (me) => me.trainer.assign },
-  { id: "review", label: "ตรวจงาน", icon: ListChecks, group: "ครูฝึก", needs: [], show: (me) => me.trainer.staff },
-  { id: "zones", label: "ล็อกโซนลานฝึก", icon: Lock, group: "ครูฝึก", needs: [], activeOnly: true, show: (me) => STAGE_READY && me.trainer.zone },
-  { id: "gameannounce", label: "ประกาศในแมพ", icon: RadioTower, group: "ครูฝึก", needs: [], activeOnly: true, show: (me) => STAGE_READY && me.trainer.assign },
-  { id: "overview", label: "ภาพรวม", icon: LayoutDashboard, group: "ผู้บังคับบัญชา", needs: ["page.admin"] },
-  { id: "trainreview", label: "ตรวจการฝึก", icon: Stamp, group: "ผู้บังคับบัญชา", needs: [], show: (me) => me.trainer.override },
-  { id: "members", label: "สมาชิก", icon: Users, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view"] },
-  { id: "activity", label: "ความเคลื่อนไหว", icon: ActivityIcon, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view", "member.activity"] },
-  { id: "roles", label: "บทบาท", icon: ShieldCheck, group: "ระบบ", needs: ["page.admin", "role.manage"] },
-  { id: "units", label: "หน่วยงานใหม่", icon: FilePlus2, group: "ระบบ", needs: ["page.roster"], show: (me) => canCreateUnit(me) || me.permissions.includes("unit.approve") || me.permissions.includes("unit.request") },
-  { id: "titlerequests", label: "สร้าง Title ใหม่", icon: Tag, group: "ระบบ", needs: [], show: (me) => isExecutive(me) || me.permissions.includes("title.request") },
-  { id: "control", label: "ควบคุมเกม", icon: Gamepad2, group: "ระบบ", needs: [], ownerOnly: true },
-  { id: "logs", label: "Log", icon: ScrollText, group: "ระบบ", needs: ["page.logs", "log.view"] },
-];
-
-/** เจ้าของ (รวมเจ้าของแมพ) หรือบอร์ดบริหาร */
-const isExecutive = (me: Me) => me.isOwner || me.roles.some((r) => r.key === "board" && !r.teamScope);
-
-/** ซ่อนเมนูตามสิทธิ์ การตรวจจริงอยู่ที่เซิร์ฟเวอร์ */
-export const visiblePages = (me: Me) => PAGES.filter((p) => (!p.activeOnly || me.user.status === "active") && (!p.ownerOnly || isExecutive(me)) && (!p.show || p.show(me)) && p.needs.every((n) => me.permissions.includes(n)));
-
-function Sidebar({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: (p: Page) => void }) {
-  const { toast } = useFeedback();
+function Rail({ me, page, onNavigate, onMenu }: { me: Me; page: Page; onNavigate: Go; onMenu: () => void }) {
   const pages = visiblePages(me);
-  const top = [...me.roles].sort((a, b) => b.level - a.level)[0];
+  const group = PAGES.find((p) => p.id === page)!.group;
+  const item = "group flex w-full flex-col items-center gap-1 rounded-2xl py-1.5 text-xs transition-colors";
+  const tile = "grid h-9 w-14 place-items-center rounded-xl transition-colors";
   return (
-    <div className="flex h-full flex-col">
-      <div className="px-5 pb-4 pt-5">
-        <img src={logo} alt="ทหารสยาม | RTA" width={720} height={276} className="mx-auto h-auto w-48" />
-      </div>
-
-      <nav className="flex-1 overflow-y-auto px-3" aria-label="เมนูหลัก">
-        {GROUPS.map((group) => {
-          const items = pages.filter((p) => p.group === group);
-          if (!items.length) return null;
+    <aside className="no-bar fixed inset-y-0 left-0 z-20 hidden w-24 flex-col items-center gap-1 overflow-y-auto bg-panel px-2 py-3 lg:flex">
+      <img src={emblem} alt="ทหารสยาม | RTA" className="mb-2 size-14 shrink-0 rounded-2xl" />
+      <nav className="w-full space-y-0.5" aria-label="หมวดหลัก">
+        {GROUPS.map((g) => {
+          const first = pages.find((p) => p.group === g);
+          if (!first) return null;
+          const [Icon, label] = GROUP_LOOK[g];
+          const on = g === group;
           return (
-            <div key={group} className="mb-5">
-              <div className="px-3 pb-1.5 text-xs font-medium text-mute/80">{group}</div>
-              {items.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  data-sound="nav"
-                  aria-current={id === page ? "page" : undefined}
-                  onClick={() => onNavigate(id)}
-                  className={cx(
-                    "group relative mb-0.5 flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                    id === page
-                      ? "bg-sky-tac/14 font-semibold text-ink"
-                      : "text-mute hover:bg-white/[0.05] hover:text-ink",
-                  )}
-                >
-                  <Icon className={cx("size-4 transition", id === page ? "text-sky-tac" : "group-hover:text-sky-tac")} aria-hidden />
-                  {label}
-                </button>
-              ))}
-            </div>
+            <button key={g} type="button" data-sound="nav" aria-current={on ? "true" : undefined} onClick={() => onNavigate(first.id)} className={cx(item, on ? "font-semibold text-ink" : "text-mute hover:text-ink")}>
+              <span className={cx(tile, on ? "bg-sky-tac text-obsidian" : "group-hover:bg-white/[0.07]")}><Icon className="size-5" aria-hidden /></span>
+              {label}
+            </button>
           );
         })}
       </nav>
-
-      <div className="card m-3 flex items-center gap-3 !rounded-2xl p-3">
-        <Avatar m={me.user} className="size-10 !ring-sky-tac/50" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">{me.user.name}</div>
-          <div className="truncate text-xs" style={{ color: top?.color }}>{top?.name ?? "สมาชิก"}</div>
-          {me.user.rankFromGroup && <div className="truncate text-xs text-gold" title={me.user.rank ?? ""}>{me.user.rank}</div>}
-        </div>
-        <Button
-          variant="ghost"
-          icon={LogOut}
-          aria-label="ออกจากระบบ"
-          title="ออกจากระบบ"
-          className="relative z-10"
-          onClick={() => api("/auth/logout", "POST").then(() => location.assign("/"), (e) => toast(e.message, "error"))}
-        />
-      </div>
-      <VersionBadge className="-mt-1 pb-2 text-center" />
-    </div>
+      <button type="button" data-sound="none" onClick={onMenu} className={cx(item, "mt-auto text-mute hover:text-ink")}>
+        <span className={cx(tile, "group-hover:bg-white/[0.07]")}><LayoutGrid className="size-5" aria-hidden /></span>
+        เมนูทั้งหมด
+      </button>
+    </aside>
   );
 }
 
-/** แถบเมนูล่างบนมือถือ: หน้าที่ใช้บ่อย 4 อย่าง + ปุ่มเปิดเมนูทั้งหมด */
-const TAB_ORDER: Page[] = ["profile", "trainings", "tasks", "points", "news", "members", "roster", "overview", "regiments", "handbook"];
-const TAB_LABEL: Partial<Record<Page, string>> = { trainings: "ฝึก", tasks: "งาน", points: "คะแนน", roster: "ทำเนียบ", regiments: "กรม", handbook: "ข้อมูล" };
+/** แท็บของหน้าที่อยู่หมวดเดียวกัน */
+function SectionTabs({ me, page, onNavigate }: { me: Me; page: Page; onNavigate: Go }) {
+  const group = PAGES.find((p) => p.id === page)!.group;
+  const pages = visiblePages(me).filter((p) => p.group === group);
+  const current = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = current.current;
+    // เลื่อนเฉพาะแถบแท็บ ไม่เลื่อนทั้งหน้า
+    el?.parentElement?.scrollTo({ left: el.offsetLeft - (el.parentElement.clientWidth - el.clientWidth) / 2 });
+  }, [page]);
+  if (pages.length < 2) return null;
+  return (
+    <nav className="no-bar relative mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 lg:px-7" aria-label={`หน้าในหมวด${group}`}>
+      {pages.map(({ id, label }) => (
+        <button key={id} ref={id === page ? current : undefined} type="button" data-sound="nav" aria-current={id === page ? "page" : undefined} onClick={() => onNavigate(id)}
+          className={cx("relative min-h-11 shrink-0 whitespace-nowrap px-3 text-sm transition-colors", id === page ? "font-semibold text-ink" : "text-mute hover:text-ink")}>
+          {label}
+          {id === page && <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-t-full bg-sky-tac" aria-hidden />}
+        </button>
+      ))}
+    </nav>
+  );
+}
 
-function BottomNav({ me, page, onNavigate, onMore }: { me: Me; page: Page; onNavigate: (p: Page) => void; onMore: () => void }) {
+/** เมนูทุกหน้า แยกตามหมวด พิมพ์ค้นหาได้ */
+function Launcher({ me, page, onNavigate, onClose }: { me: Me; page: Page; onNavigate: Go; onClose: () => void }) {
+  const [search, setSearch] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  // มือถือไม่โฟกัสให้ แป้นพิมพ์จะได้ไม่เด้งบังเมนู
+  useEffect(() => {
+    if (matchMedia("(pointer: fine)").matches) input.current?.focus();
+  }, []);
+  const q = search.trim().toLowerCase();
+  const shown = visiblePages(me).filter((p) => !q || `${p.label} ${p.hint} ${p.group}`.toLowerCase().includes(q));
+  return (
+    <Dialog onClose={onClose} labelledBy="เมนูทั้งหมด" className="mx-auto mb-0 mt-auto w-full sm:my-auto sm:w-[calc(100%-2rem)] sm:max-w-4xl">
+      <div className="flex h-[88dvh] animate-sheet flex-col rounded-t-3xl bg-obsidian sm:h-[min(44rem,85dvh)] sm:animate-pop sm:rounded-3xl">
+        <form className="flex items-center gap-2 p-4" onSubmit={(e) => { e.preventDefault(); if (q && shown[0]) onNavigate(shown[0].id); }}>
+          <label className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-4 size-4 text-mute" aria-hidden />
+            <input ref={input} type="search" value={search} onChange={(e) => setSearch(e.target.value)} className={cx(inputClass, "pl-10")} placeholder="พิมพ์ชื่อเมนู เช่น งาน ฝึก ยศ" aria-label="ค้นหาเมนู" enterKeyHint="go" />
+          </label>
+          <Button variant="ghost" data-sound="none" icon={X} aria-label="ปิดเมนู" onClick={onClose} />
+        </form>
+        <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          {!shown.length && <p className="py-12 text-center text-sm text-mute">ไม่พบเมนูชื่อนี้ ลองคำที่สั้นลง</p>}
+          {GROUPS.map((group) => {
+            const items = shown.filter((p) => p.group === group);
+            if (!items.length) return null;
+            return (
+              <section key={group}>
+                {group !== "หน้าหลัก" && <h2 className="mb-2 text-sm font-semibold text-mute">{group}</h2>}
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {items.map((p) => <PageTile key={p.id} id={p.id} current={p.id === page} onClick={() => onNavigate(p.id)} />)}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/** แถบล่างบนมือถือ: หน้าที่ใช้บ่อย 4 อย่าง + ปุ่มเมนู */
+const TAB_ORDER: Page[] = ["home", "trainings", "tasks", "points", "profile", "news", "handbook", "roster"];
+const TAB_LABEL: Partial<Record<Page, string>> = { trainings: "ฝึก", tasks: "งาน", points: "คะแนน", roster: "ทำเนียบ", handbook: "ข้อมูล" };
+
+function BottomNav({ me, page, onNavigate, onMenu }: { me: Me; page: Page; onNavigate: Go; onMenu: () => void }) {
   const allowed = visiblePages(me);
   const tabs = TAB_ORDER.map((id) => allowed.find((p) => p.id === id)).filter((p) => !!p).slice(0, 4);
-  const item = "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] transition active:scale-90";
-  const inMore = !tabs.some((t) => t.id === page);
+  const inMenu = !tabs.some((t) => t.id === page); // หน้านี้ไม่มีในแถบล่าง
+  const item = "flex min-h-15 flex-1 flex-col items-center justify-center gap-0.5 text-xs transition active:scale-90";
+  const tile = "grid h-7 w-12 place-items-center rounded-full transition-colors";
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] lg:hidden">
-      <div className="flex gap-1 rounded-3xl border border-white/10 bg-panel/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl">
-        {tabs.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" data-tab data-sound="nav" aria-current={id === page ? "page" : undefined} onClick={() => onNavigate(id)}
-            className={cx(item, id === page ? "font-semibold text-ink" : "text-mute")}>
-            {id === page && <span className="absolute inset-0 animate-pop rounded-2xl bg-sky-tac/14" aria-hidden />}
-            <Icon className={cx("relative size-5", id === page && "text-sky-tac")} aria-hidden />
-            <span className="relative">{TAB_LABEL[id] ?? label}</span>
-          </button>
-        ))}
-        <button type="button" data-tab onClick={onMore} className={cx(item, inMore ? "font-semibold text-sky-tac" : "text-mute")}>
-          <Menu className="size-5" aria-hidden />
-          <span>เมนู</span>
+    <nav className="fixed inset-x-0 bottom-0 z-20 flex bg-panel px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_30px_rgb(0_0_0/0.45)] lg:hidden" aria-label="เมนูลัด">
+      {tabs.map(({ id, label, icon: Icon }) => (
+        <button key={id} type="button" data-sound="nav" aria-current={id === page ? "page" : undefined} onClick={() => onNavigate(id)} className={cx(item, id === page ? "font-semibold text-ink" : "text-mute")}>
+          <span className={cx(tile, id === page && "bg-sky-tac text-obsidian")}><Icon className="size-5" aria-hidden /></span>
+          {TAB_LABEL[id] ?? label}
         </button>
-      </div>
-    </div>
+      ))}
+      <button type="button" data-sound="none" onClick={onMenu} className={cx(item, inMenu ? "font-semibold text-ink" : "text-mute")}>
+        <span className={cx(tile, inMenu && "bg-sky-tac text-obsidian")}><LayoutGrid className="size-5" aria-hidden /></span>
+        เมนู
+      </button>
+    </nav>
   );
 }
 
-function SystemStatus() {
-  const [online, setOnline] = useState<boolean | null>(null);
+/** เตือนเฉพาะตอนติดต่อเซิร์ฟเวอร์ไม่ได้จริง */
+function useOffline() {
+  const [offline, setOffline] = useState(false);
   useEffect(() => {
-    const check = () => fetch("/healthz").then((r) => setOnline(r.ok), () => setOnline(false));
+    const check = () => fetch("/healthz").then((r) => setOffline(r.status >= 500), () => setOffline(true));
     check();
     // ถามไม่ถี่ และเฉพาะตอนดูหน้าอยู่ ฐานข้อมูล Neon จะได้พักได้
     const timer = setInterval(() => !document.hidden && check(), 5 * 60_000);
     return () => clearInterval(timer);
   }, []);
-  const [color, text] =
-    online === null ? ["bg-mute", "กำลังตรวจ"] : online ? ["bg-emerald-tac", "ระบบออนไลน์"] : ["bg-danger", "ติดต่อระบบไม่ได้"];
-  return (
-    <span className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-mute">
-      <span className={cx("size-2 rounded-full", color)} aria-hidden />
-      <span className="max-sm:sr-only">{text}</span>
-    </span>
-  );
+  return offline;
 }
 
-function SoundToggle() {
-  const [on, setOn] = useState(soundEnabled);
-  return (
-    <Button
-      variant="ghost"
-      icon={on ? Volume2 : VolumeX}
-      aria-label={on ? "ปิดเสียง" : "เปิดเสียง"}
-      aria-pressed={on}
-      title={on ? "ปิดเสียง" : "เปิดเสียง"}
-      onClick={() => {
-        setSoundEnabled(!on);
-        setOn(!on);
-        if (!on) play("success");
-      }}
-    />
-  );
-}
+const useSoundOn = () => useSyncExternalStore(subscribeSound, soundEnabled);
+const toggleSound = (on: boolean) => {
+  setSoundEnabled(on);
+  if (on) play("on");
+};
 
-export function Shell({ me, page, onNavigate, children }: { me: Me; page: Page; onNavigate: (p: Page) => void; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const info = PAGES.find((p) => p.id === page)!;
-  const go = (p: Page) => {
-    setOpen(false);
-    onNavigate(p);
-    window.scrollTo({ top: 0 });
-  };
+function Account({ me, onNavigate, onClose }: { me: Me; onNavigate: Go; onClose: () => void }) {
+  const { toast } = useFeedback();
+  const on = useSoundOn();
+  const volume = useSyncExternalStore(subscribeSound, soundVolume);
   return (
-    <div className="lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r border-white/10 bg-panel lg:block">
-        <Sidebar me={me} page={page} onNavigate={go} />
-      </aside>
-      {open && (
-        <Drawer title="เมนู" side="left" onClose={() => setOpen(false)}>
-          <Sidebar me={me} page={page} onNavigate={go} />
-        </Drawer>
-      )}
-      <header className="sticky top-0 z-10 border-b border-white/10 bg-obsidian/70 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 lg:px-8">
-          <Button variant="ghost" icon={Menu} aria-label="เปิดเมนู" className="lg:hidden" onClick={() => setOpen(true)} />
-          <div className="mr-auto min-w-0">
-            <p className="truncate text-xs leading-tight text-mute max-sm:hidden">{info.group}</p>
-            <h1 className="truncate text-xl font-bold leading-tight">{info.label}</h1>
-          </div>
-          <SoundToggle />
-          <SystemStatus />
+    <Modal title="บัญชีและเสียง" onClose={onClose}>
+      <div className="flex items-center gap-4">
+        <Avatar m={me.user} className="size-16 text-2xl" />
+        <div className="min-w-0">
+          <div className="break-words text-lg font-semibold">{me.user.name}</div>
+          <Rank name={me.user.rank} />
         </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">{me.roles.map((r) => <RoleChip key={`${r.id}${r.teamScope}`} role={r} />)}</div>
+
+      <div className="mt-5 rounded-2xl bg-obsidian/60 p-4">
+        <div className="flex items-center gap-3 text-sm">
+          {on ? <Volume2 className="size-5 text-sky-tac" aria-hidden /> : <VolumeX className="size-5 text-mute" aria-hidden />}
+          <span className="mr-auto font-medium">เสียงเอฟเฟกต์</span>
+          <Switch label="เสียงเอฟเฟกต์" checked={on} onChange={toggleSound} />
+        </div>
+        <label className={cx("mt-4 flex items-center gap-3 text-sm", !on && "opacity-45")}>
+          ความดัง
+          <input type="range" min={0} max={100} step={5} value={volume} disabled={!on} onChange={(e) => setSoundVolume(Number(e.target.value))}
+            onPointerUp={() => play("success")} onKeyUp={() => play("success")} className="h-11 min-w-0 flex-1 accent-sky-tac" />
+          <span className="w-9 text-right font-mono">{volume}</span>
+        </label>
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        <Button data-sound="nav" icon={UserRound} onClick={() => onNavigate("profile")}>ดูโปรไฟล์</Button>
+        <Button variant="danger" icon={LogOut} onClick={() => api("/auth/logout", "POST").then(() => location.assign("/"), (e) => toast(e.message, "error"))}>ออกจากระบบ</Button>
+      </div>
+      <VersionBadge className="mt-4 text-center" />
+    </Modal>
+  );
+}
+
+export function Shell({ me, page, onNavigate, children }: { me: Me; page: Page; onNavigate: Go; children: ReactNode }) {
+  const [panel, setPanel] = useState<"menu" | "account" | null>(null);
+  const offline = useOffline();
+  const sound = useSoundOn();
+  const info = PAGES.find((p) => p.id === page)!;
+  const go: Go = (p) => {
+    setPanel(null);
+    onNavigate(p);
+  };
+  useEffect(() => {
+    document.title = `${info.label} · ทหารสยาม | RTA`;
+  }, [info.label]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // ไม่เปิดซ้อนกล่องที่กำลังกรอกอยู่
+      if ((e.ctrlKey || e.metaKey) && e.code === "KeyK" && !document.querySelector("dialog[open]")) {
+        e.preventDefault();
+        setPanel("menu");
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="lg:pl-24">
+      <Rail me={me} page={page} onNavigate={go} onMenu={() => setPanel("menu")} />
+      <header className="sticky top-0 z-10 bg-obsidian/92 shadow-[0_1px_0_rgb(214_206_170/0.12)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center gap-1.5 px-4 py-2.5 lg:px-8">
+          <img src={emblem} alt="" className="mr-1.5 size-9 rounded-xl lg:hidden" />
+          <div className="mr-auto min-w-0">
+            <h1 className="truncate text-xl font-bold leading-tight lg:text-2xl">{info.label}</h1>
+            <p className="truncate text-xs text-mute max-sm:hidden">{info.hint}</p>
+          </div>
+          <button type="button" data-sound="none" onClick={() => setPanel("menu")} className="hidden min-h-11 w-56 items-center gap-2 rounded-xl bg-panel px-3.5 text-sm text-mute transition-colors hover:bg-raised hover:text-ink md:flex">
+            <Search className="size-4" aria-hidden /> ค้นหาเมนู
+            <kbd className="ml-auto rounded-md bg-white/[0.08] px-1.5 py-0.5 font-sans text-xs">Ctrl K</kbd>
+          </button>
+          <Button variant="ghost" data-sound="none" icon={sound ? Volume2 : VolumeX} aria-label={sound ? "ปิดเสียง" : "เปิดเสียง"} title={sound ? "ปิดเสียง" : "เปิดเสียง"} onClick={() => toggleSound(!sound)} />
+          <button type="button" data-sound="none" aria-label="บัญชีและเสียง" onClick={() => setPanel("account")} className="grid size-11 place-items-center rounded-full transition active:scale-95">
+            <Avatar m={me.user} className="size-10 !ring-2 !ring-sky-tac/70" />
+          </button>
+        </div>
+        <SectionTabs me={me} page={page} onNavigate={go} />
+        {offline && (
+          <p role="alert" className="flex items-center justify-center gap-2 bg-danger px-4 py-1.5 text-sm font-medium text-obsidian">
+            <WifiOff className="size-4 shrink-0" aria-hidden /> ติดต่อระบบไม่ได้ ข้อมูลอาจไม่ล่าสุด
+          </p>
+        )}
       </header>
-      <main key={page} className="page mx-auto max-w-6xl px-4 pb-32 pt-5 lg:px-8 lg:pb-16">{children}</main>
-      <BottomNav me={me} page={page} onNavigate={go} onMore={() => setOpen(true)} />
+      <main key={page} className="page mx-auto max-w-6xl px-4 pb-28 pt-5 lg:px-8 lg:pb-16">{children}</main>
+      <BottomNav me={me} page={page} onNavigate={go} onMenu={() => setPanel("menu")} />
+      {panel === "menu" && <Launcher me={me} page={page} onNavigate={go} onClose={() => setPanel(null)} />}
+      {panel === "account" && <Account me={me} onNavigate={go} onClose={() => setPanel(null)} />}
     </div>
   );
 }

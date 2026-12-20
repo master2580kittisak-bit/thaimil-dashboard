@@ -101,7 +101,7 @@ export function TitleRequests() {
               <div className="flex flex-wrap items-end gap-4">
                 <label className="text-sm">สีพื้น<input type="color" className="mt-1 block h-9 w-16" value={form.bg} onChange={(e) => setForm({ ...form, bg: e.target.value })} /></label>
                 <label className="text-sm">สีตัวอักษร<input type="color" className="mt-1 block h-9 w-16" value={form.fg} onChange={(e) => setForm({ ...form, fg: e.target.value })} /></label>
-                <label className="flex-1 text-sm">Image ID ไอคอน (ถ้ามี)<input className={cx(inputClass, "mt-1")} pattern="\d{0,19}" value={form.iconId} onChange={(e) => setForm({ ...form, iconId: e.target.value })} /></label>
+                <label className="min-w-0 flex-1 basis-48 text-sm">Image ID ไอคอน (ถ้ามี)<input className={cx(inputClass, "mt-1")} pattern="\d{0,19}" value={form.iconId} onChange={(e) => setForm({ ...form, iconId: e.target.value })} /></label>
                 <Chip {...form} />
               </div>
               <label className="block text-sm">

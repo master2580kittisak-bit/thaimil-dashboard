@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { MAX_AWARD, MAX_TRAINEES, MAX_TRAINING_IMAGES, ATTENDANCE_EARLY_MINUTES } from "../../src/server/services/levels";
 import { api } from "./api";
 import { Badge, Button, Card, cx, Drawer, Empty, inputClass, Notice, SectionTitle, SkeletonRows, useFeedback, type Tone } from "./components";
-import { Avatar, Rank, time } from "./shared";
+import { Avatar, DateTile, Rank, time } from "./shared";
 import { AddImages, Images, uploadImages, useList } from "./upload";
 
 type Status = "open" | "review" | "approved" | "rejected" | "cancelled";
@@ -25,8 +25,8 @@ interface TrainingCard {
   closeNote: string | null;
   reviewNote: string | null;
 }
-interface OpenItem extends TrainingCard { applied: boolean; started: boolean; blocked: string | null }
-interface MyItem extends TrainingCard {
+export interface OpenItem extends TrainingCard { applied: boolean; started: boolean; blocked: string | null }
+export interface MyItem extends TrainingCard {
   attendance: "present" | "absent" | null;
   result: "passed" | "failed" | null;
   awarded: number | null;
@@ -99,7 +99,7 @@ function Seats({ taken, capacity }: { taken: number; capacity: number }) {
         <span className={cx("font-mono", taken >= capacity && "text-gold")}>{taken}/{capacity}</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
-        <div className="h-full rounded-full bg-gradient-to-r from-sky-tac to-emerald-tac" style={{ width: `${Math.min(100, (taken / capacity) * 100)}%` }} />
+        <div className="h-full rounded-full bg-emerald-tac" style={{ width: `${Math.min(100, (taken / capacity) * 100)}%` }} />
       </div>
     </div>
   );
@@ -128,7 +128,8 @@ function Facts({ t }: { t: TrainingCard }) {
 function ListRow({ t, onClick, children }: { t: TrainingCard; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" data-training onClick={onClick} className="relative z-10 flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-left transition hover:bg-sky-tac/[0.07]">
-      <span className="min-w-0 flex-1 basis-56">
+      <DateTile iso={t.startsAt} />
+      <span className="min-w-0 flex-1 basis-44">
         <span className="block break-words text-sm font-medium">{t.title}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-mute">
           <CalendarClock className="size-3.5 shrink-0" aria-hidden />
@@ -235,9 +236,10 @@ export function TrainingBoardPage() {
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {items.map((t) => (
-            <Card key={t.id} className="flex flex-col gap-3 p-4">
-              <div className="flex flex-wrap items-start gap-2">
-                <h3 className="min-w-0 flex-1 break-words font-semibold">{t.title}</h3>
+            <Card key={t.id} className="flex flex-col gap-4 p-5">
+              <div className="flex items-start gap-3">
+                <DateTile iso={t.startsAt} />
+                <h3 className="min-w-0 flex-1 break-words text-lg font-semibold leading-snug">{t.title}</h3>
                 {t.applied ? <Badge tone="ok" icon={Check}>สมัครแล้ว</Badge> : t.started ? <Badge>ปิดรับ</Badge> : t.taken >= t.capacity ? <Badge tone="warn">เต็ม</Badge> : <Badge tone="ok">เปิดรับ</Badge>}
               </div>
               <Facts t={t} />

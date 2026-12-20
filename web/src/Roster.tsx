@@ -192,7 +192,7 @@ export function Roster() {
                   <ul className="divide-y divide-white/5">
                     {rest.map((p) => (
                       <li key={p.id}>
-                        <button type="button" onClick={() => setSelected(p)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.04]">
+                        <button type="button" onClick={() => setSelected(p)} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 px-4 py-3 text-left transition hover:bg-white/[0.04] sm:flex">
                           <Portrait p={p} className="size-10 ring-1 ring-white/15" />
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-1 text-sm font-medium">
@@ -201,8 +201,8 @@ export function Roster() {
                             </span>
                             <span className="block truncate font-mono text-xs text-mute">{p.robloxName ? `@${p.robloxName}` : "ยังไม่เชื่อม Roblox"}</span>
                           </span>
-                          <Rank name={p.rank} />
-                          <ChevronRight className="size-4 text-mute" aria-hidden />
+                          <span className="min-w-0 max-sm:col-start-2 max-sm:row-start-2"><Rank name={p.rank} /></span>
+                          <ChevronRight className="size-4 text-mute max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1" aria-hidden />
                         </button>
                       </li>
                     ))}

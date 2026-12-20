@@ -3,7 +3,7 @@ import { CalendarClock, Check, ClipboardList, ListChecks, Send, Undo2, X } from 
 import { useEffect, useState, type FormEvent } from "react";
 import { MAX_AWARD, MAX_TASK_IMAGES } from "../../src/server/services/levels";
 import { api } from "./api";
-import { Badge, Button, Card, cx, Drawer, Empty, inputClass, Notice, SectionTitle, SkeletonRows, useFeedback, type Tone } from "./components";
+import { Badge, Button, Card, cx, Drawer, Empty, inputClass, Notice, SectionTitle, Segmented, SkeletonRows, useFeedback, type Tone } from "./components";
 import { Avatar, Rank, time } from "./shared";
 import { AddImages, Images, uploadImages, useList } from "./upload";
 
@@ -17,7 +17,7 @@ const STATUS: Record<Status, [string, Tone]> = {
 const StatusTag = ({ status, cancelled }: { status: Status; cancelled?: boolean }) =>
   cancelled && status !== "approved" ? <Badge>ยกเลิกแล้ว</Badge> : <Badge tone={STATUS[status][1]}>{STATUS[status][0]}</Badge>;
 
-interface MyTask {
+export interface MyTask {
   id: number;
   title: string;
   detail: string;
@@ -158,13 +158,8 @@ export function MyTasks() {
   return (
     <>
       {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        {(["all", "pending", "returned", "submitted", "approved"] as const).map((f) => (
-          <Button key={f} variant={filter === f ? "primary" : "secondary"} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {f === "all" ? "ทั้งหมด" : STATUS[f][0]}
-          </Button>
-        ))}
-      </div>
+      <Segmented label="กรองงานตามสถานะ" value={filter} onChange={setFilter}
+        items={(["all", "pending", "returned", "submitted", "approved"] as const).map((f) => [f, f === "all" ? "ทั้งหมด" : STATUS[f][0]] as const)} />
       <div className="mt-4 space-y-3">
         {!shown ? (
           !error && <SkeletonRows />

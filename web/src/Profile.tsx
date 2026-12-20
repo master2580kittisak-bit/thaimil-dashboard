@@ -13,7 +13,7 @@ import { MyScoutBadge } from "./ScoutCamp";
 import { Avatar, Rank, RoleChip, StatusBadge, Timeline } from "./shared";
 
 /** สิ่งที่เหลือก่อนบัญชีเปิดใช้งาน ทำครบแล้วระบบเปิดให้เอง */
-function Checklist({ me }: { me: Me }) {
+export function Checklist({ me }: { me: Me }) {
   const steps: [string, string, boolean][] = [
     ["เชื่อมบัญชี Roblox", "ยืนยันในกล่องบัญชี Roblox ด้านล่าง", !!me.roblox],
     ["ฝึกทหารพื้นฐานในแมพให้จบ", "ฝึกจบแล้วกดตรวจสถานะจากแมพ", !!me.roblox?.trainingDone],
@@ -125,7 +125,7 @@ export function Profile({ me, onChanged, error }: { me: Me; onChanged: () => voi
       {/* พื้นหลังของเจ้าของโปรไฟล์ หรี่ลงให้ตัวหนังสือยังอ่านง่าย */}
       {/* ต้องวางที่ body: อนิเมชันของ <main> ทำให้ position:fixed อ้างอิงกล่องหน้าแทนจอ */}
       {url("background") && createPortal(
-        <div className="pointer-events-none fixed inset-0 -z-10 lg:left-64" aria-hidden>
+        <div className="pointer-events-none fixed inset-0 -z-10 lg:left-24" aria-hidden>
           <img src={url("background")} alt="" className="size-full object-cover opacity-35" />
           <div className="absolute inset-0 bg-obsidian/50" />
         </div>,

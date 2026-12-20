@@ -2,7 +2,9 @@ import "@fontsource/ibm-plex-sans-thai/400.css";
 import "@fontsource/ibm-plex-sans-thai/500.css";
 import "@fontsource/ibm-plex-sans-thai/600.css";
 import "@fontsource/ibm-plex-sans-thai/700.css";
-import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/chakra-petch/500.css";
+import "@fontsource/chakra-petch/600.css";
+import "@fontsource/chakra-petch/700.css";
 import "@fontsource/jetbrains-mono/600.css";
 import "./styles.css";
 
@@ -13,8 +15,9 @@ import { AssignDesk, MyTasks, ReviewDesk } from "./Assignments";
 import { api, ApiError, type Me } from "./api";
 import { Control } from "./Control";
 import { Customize } from "./Customize";
-import { FeedbackProvider, Skeleton, useFeedback } from "./components";
+import { FeedbackProvider, useFeedback } from "./components";
 import { Handbook } from "./Handbook";
+import { Home } from "./Home";
 import { Login } from "./Login";
 import { Logs } from "./Logs";
 import { Members } from "./Members";
@@ -28,18 +31,22 @@ import { Roster } from "./Roster";
 import { WhatsNew } from "./WhatsNew";
 import { TitleRequests } from "./TitleRequests";
 import { ScoutReviewPage, ScoutTrainingPage, ScoutWarning } from "./ScoutCamp";
-import { Shell, visiblePages, type Page } from "./Shell";
+import { visiblePages, type Page } from "./pages";
+import { Shell } from "./Shell";
 import { GameAnnounce, ZoneLock } from "./Stage";
 import { Courses, MyTrainings, TrainingBoardPage, TrainingDesk, TrainingReview } from "./Training";
-import { installClickSounds } from "./sound";
+import { installClickSounds, play } from "./sound";
 import { setCustomTeams } from "./teamInfo";
 import { Units } from "./Units";
+import logo from "./assets/logo.webp";
 
 const LOGIN_ERRORS: Record<string, string> = {
   login: "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่",
   link: "เชื่อม Discord ไม่สำเร็จ กรุณาลองใหม่",
   linktaken: "Discord นี้มีบัญชีในเว็บอยู่แล้ว กรุณาติดต่อทีมงานให้รวมบัญชี",
 };
+
+const pageFromUrl = () => (new URLSearchParams(location.search).get("page") as Page) || "home";
 
 function App() {
   const { toast } = useFeedback();
@@ -49,7 +56,18 @@ function App() {
     return code ? (LOGIN_ERRORS[code] ?? LOGIN_ERRORS.login!) : "";
   });
   // ?page= ใช้กับลิงก์จาก Discord หน้าที่ไม่มีสิทธิ์จะตกไปหน้าโปรไฟล์เอง
-  const [page, setPage] = useState<Page>((new URLSearchParams(location.search).get("page") as Page) || "profile");
+  const [page, setPage] = useState<Page>(pageFromUrl);
+  // หน้าอยู่ในลิงก์: ปุ่มย้อนกลับของมือถือและเบราว์เซอร์พากลับหน้าก่อน ไม่หลุดออกจากเว็บ
+  const navigate = useCallback((next: Page) => {
+    if (next !== pageFromUrl()) history.pushState(null, "", next === "home" ? "/" : `/?page=${next}`);
+    setPage(next);
+    window.scrollTo({ top: 0 });
+  }, []);
+  useEffect(() => {
+    const back = () => setPage(pageFromUrl());
+    addEventListener("popstate", back);
+    return () => removeEventListener("popstate", back);
+  }, []);
 
   const load = useCallback(() => {
     api<Me>("/api/me").then((data) => {
@@ -71,21 +89,26 @@ function App() {
 
   if (me === undefined)
     return (
-      <div className="mx-auto max-w-4xl space-y-3 p-6" role="status" aria-label="กำลังโหลด">
-        <Skeleton className="h-40" />
-        <Skeleton className="h-24" />
-        <Skeleton className="h-64" />
+      <div className="grid min-h-dvh place-items-center p-6" role="status" aria-label="กำลังโหลด">
+        <div className="w-64">
+          <img src={logo} alt="ทหารสยาม | RTA" width={720} height={276} className="h-auto w-full" />
+          <div className="mt-6 flex" aria-hidden>
+            {Array.from({ length: 10 }, (_, i) => <span key={i} className="chevron chevron-load" style={{ animationDelay: `${i * 90}ms` }} />)}
+          </div>
+        </div>
       </div>
     );
-  if (!me) return <Login error={error} onDone={() => { setError(""); load(); }} />;
+  if (!me) return <Login error={error} onDone={() => { setError(""); play("fanfare"); load(); }} />;
 
-  const current = visiblePages(me).some((p) => p.id === page) ? page : "profile";
+  const allowed = visiblePages(me);
+  const current = allowed.some((p) => p.id === page) ? page : allowed[0]!.id;
   return (
     <>
     {/* อยู่นอก Shell: เปลี่ยนหน้าแล้วคำเตือนไม่เด้งซ้ำ */}
-    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onProfile={() => setPage("profile")} />}
-    {me.user.status !== "suspended" && <ScoutWarning onSubmit={() => setPage("scoutcamp")} />}
-    <Shell me={me} page={current} onNavigate={setPage}>
+    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onProfile={() => navigate("profile")} />}
+    {me.user.status !== "suspended" && <ScoutWarning onSubmit={() => navigate("scoutcamp")} />}
+    <Shell me={me} page={current} onNavigate={navigate}>
+      {current === "home" && <Home me={me} onNavigate={navigate} onChanged={load} />}
       {current === "scoutcamp" && <ScoutTrainingPage />}
       {current === "titlerequests" && <TitleRequests />}
       {current === "scoutreview" && <ScoutReviewPage />}

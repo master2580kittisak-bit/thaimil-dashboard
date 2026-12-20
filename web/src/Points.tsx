@@ -2,10 +2,10 @@
 import { Award, ChevronRight, ImagePlus, Medal, Minus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, type Me } from "./api";
-import { Badge, Button, Card, cx, Drawer, Empty, inputClass, Notice, SectionTitle, Skeleton, SkeletonRows, useFeedback } from "./components";
+import { Badge, Button, Card, Chevrons, cx, Drawer, Empty, inputClass, Notice, SectionTitle, Skeleton, SkeletonRows, useFeedback } from "./components";
 import { Avatar, Rank, time } from "./shared";
 
-interface Score {
+export interface Score {
   userId: number;
   name: string;
   discordId: string | null;
@@ -43,9 +43,13 @@ function Progress({ score, big }: { score: Score; big?: boolean }) {
         </span>
         <span className="shrink-0 font-mono">{score.points}{score.next && `/${score.next.required}`}</span>
       </div>
-      <div className={cx("overflow-hidden rounded-full bg-white/[0.06]", big ? "h-3.5" : "h-2")}>
-        <div className="bar-grow h-full rounded-full bg-sky-tac" style={{ width: `${percent}%` }} />
-      </div>
+      {big ? (
+        score.next && <Chevrons value={score.points} max={score.next.required} label="คะแนนเลื่อนยศ" />
+      ) : (
+        <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="bar-grow h-full rounded-full bg-sky-tac" style={{ width: `${percent}%` }} />
+        </div>
+      )}
     </div>
   );
 }
