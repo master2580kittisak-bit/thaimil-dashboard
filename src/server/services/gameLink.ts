@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { Db, Queryable } from "../db/index.js";
 import { loadAccess } from "./access.js";
 import { ActionError } from "./errors.js";
+import { feedSchema, saveFeed } from "./gameFeed.js";
 import { saveScoutRun, scoutRunSchema } from "./scout.js";
 import type { OpenCloud } from "./openCloud.js";
 
@@ -48,6 +49,7 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   z.object({ ...envelope, type: z.literal("hello"), data: empty }),
   z.object({ ...envelope, type: z.literal("pong"), data: z.object({ nonce: z.guid() }) }),
   z.object({ ...envelope, type: z.literal("scout_run"), data: scoutRunSchema }),
+  z.object({ ...envelope, type: z.literal("feed"), data: feedSchema }),
 ]);
 export type GameEvent = z.infer<typeof gameEventSchema>;
 
@@ -69,6 +71,7 @@ export async function receiveGameEvent(q: Queryable, universeId: string, e: Game
     [e.id, e.type, e.placeId, e.jobId, JSON.stringify(e.data)],
   );
   if (rows.length && e.type === "scout_run") await saveScoutRun(q, e.id, e.data);
+  if (rows.length && e.type === "feed") await saveFeed(q, e.id, e.placeId, e.jobId, e.data, now);
   return rows.length > 0;
 }
 

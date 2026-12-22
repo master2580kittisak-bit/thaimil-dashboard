@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Deps } from "../app.js";
 import { logActivity, pruneActivity } from "../services/activity.js";
@@ -7,11 +7,17 @@ import { ActionError } from "../services/errors.js";
 import type { GroupService } from "../services/group.js";
 import { activateIfEligible, CODE_MINUTES, syncPlayer } from "../services/linking.js";
 import { createSession, endSession, SESSION_DAYS, sessionUser, upsertMember } from "../services/auth.js";
+import { createPasskeys } from "../services/passkeys.js";
+import { audit } from "../services/audit.js";
 import { connectDiscord, finishRobloxLogin, passwordLogin, PASSWORD_MIN, startRobloxLogin } from "../services/robloxLogin.js";
 
 export const SESSION_COOKIE = "sid";
 const STATE_COOKIE = "oauth_state";
 const CODE_COOKIE = "rb_code";
+const PASSKEY_COOKIE = "pk_chal";
+
+// คำตอบจากอุปกรณ์ ตรวจโครงสร้างคร่าว ๆ ที่นี่ ส่วนลายเซ็นตรวจใน @simplewebauthn/server
+const credentialJson = z.looseObject({ id: z.string().min(1).max(1400), rawId: z.string().max(1400), type: z.literal("public-key"), response: z.looseObject({}) });
 
 export const robloxName = z.string().trim().regex(/^[A-Za-z0-9_]{3,20}$/);
 export const newPassword = z.string().min(PASSWORD_MIN).max(128);
@@ -91,6 +97,56 @@ export function authRoutes(app: FastifyInstance, { db, config, discord, roblox, 
     await group.syncMember(userId).catch((err) => req.log.warn(`group rank sync: ${(err as Error).message}`));
     await signIn(reply, userId);
     return { ok: true, isNew };
+  });
+
+  // ---------- Passkey (สแกนหน้า / ลายนิ้วมือ) ----------
+  const passkeys = createPasskeys(db, config.BASE_URL);
+  const pkCookie = { ...cookie, path: "/", maxAge: 300 };
+  async function currentUser(req: FastifyRequest) {
+    const sid = req.cookies[SESSION_COOKIE];
+    const userId = sid ? await sessionUser(db, sid) : null;
+    if (!userId) throw new ActionError(401, "กรุณาเข้าสู่ระบบ");
+    return userId;
+  }
+
+  app.post("/auth/passkey/options", strict, async (_req, reply) => {
+    const { options, token } = await passkeys.loginOptions();
+    reply.setCookie(PASSKEY_COOKIE, token, pkCookie);
+    return options;
+  });
+
+  app.post("/auth/passkey/verify", strict, async (req, reply) => {
+    const { response } = z.object({ response: credentialJson }).parse(req.body);
+    const token = req.cookies[PASSKEY_COOKIE];
+    reply.clearCookie(PASSKEY_COOKIE, cookie);
+    const userId = await passkeys.loginVerify(token, response as never);
+    await signIn(reply, userId);
+    return { ok: true };
+  });
+
+  app.get("/api/passkeys", async (req) => ({ items: await passkeys.list(await currentUser(req)) }));
+
+  app.post("/api/passkeys/options", strict, async (req, reply) => {
+    const { options, token } = await passkeys.registerOptions(await currentUser(req));
+    reply.setCookie(PASSKEY_COOKIE, token, pkCookie);
+    return options;
+  });
+
+  app.post("/api/passkeys", strict, async (req, reply) => {
+    const userId = await currentUser(req);
+    const body = z.object({ response: credentialJson, name: z.string().trim().min(1).max(40) }).parse(req.body);
+    const token = req.cookies[PASSKEY_COOKIE];
+    reply.clearCookie(PASSKEY_COOKIE, cookie);
+    const id = await passkeys.registerVerify(userId, token, body.response as never, body.name);
+    await audit(db, { actorId: userId, source: "web", action: "passkey.add", detail: { name: body.name } });
+    return { id };
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/passkeys/:id", strict, async (req) => {
+    const userId = await currentUser(req);
+    await passkeys.remove(userId, z.string().min(1).max(1400).parse(req.params.id));
+    await audit(db, { actorId: userId, source: "web", action: "passkey.remove" });
+    return { ok: true };
   });
 
   app.post("/auth/logout", async (req, reply) => {

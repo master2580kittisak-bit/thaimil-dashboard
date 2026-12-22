@@ -67,6 +67,9 @@ const ACTIONS: Record<string, string> = {
   "team.lock": "ล็อกสังกัด",
   "team.resync": "ซิงก์สังกัดซ้ำ (ค่าในแมพไม่ตรง)",
   "team.sync_failed": "ซิงก์เข้าแมพไม่สำเร็จ",
+  "feed.channels": "ตั้งห้องบันทึกในเกมใน Discord",
+  "passkey.add": "เพิ่มอุปกรณ์สแกนหน้า/ลายนิ้วมือ",
+  "passkey.remove": "ลบอุปกรณ์สแกนหน้า/ลายนิ้วมือ",
 };
 const STATUS: Record<string, string> = { pending: "รอเปิดใช้งาน", active: "ใช้งานได้", suspended: "ถูกระงับ" };
 

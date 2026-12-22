@@ -5,6 +5,7 @@
  */
 import type { Db } from "../db/index.js";
 import { pruneActivity } from "./activity.js";
+import { pruneFeed } from "./gameFeed.js";
 import { pruneGameEvents } from "./gameLink.js";
 import type { TeamSyncer } from "./teamSync.js";
 
@@ -36,6 +37,7 @@ export function createJobs(db: Db, syncer: TeamSyncer, processUnits: () => Promi
       await runAll();
       await step("prune", () => pruneActivity(db));
       await step("prune game events", () => pruneGameEvents(db));
+      await step("prune game feed", () => pruneFeed(db));
     },
     /** เรียกหลังคำขอของผู้ใช้: ส่ง Log ทันที ส่วนงานค้างทำไม่ถี่กว่าทุก 30 วินาทีต่ออินสแตนซ์ */
     async kick() {

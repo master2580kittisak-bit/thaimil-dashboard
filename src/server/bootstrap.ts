@@ -5,6 +5,7 @@ import { migrate, openDb } from "./db/index.js";
 import { discordOAuth } from "./services/auth.js";
 import { createGameStage } from "./services/gameStage.js";
 import { createNotifier } from "./services/discordLog.js";
+import { createFeedPoster } from "./services/gameFeed.js";
 import { createJobs } from "./services/jobs.js";
 import { openCloud } from "./services/openCloud.js";
 import { seed } from "./services/permissions.js";
@@ -23,7 +24,12 @@ export async function createServer(options: Pick<Deps, "background" | "autoJobs"
   const roblox = robloxApi(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID);
   const cloud = openCloud(config.ROBLOX_API_KEY, config.ROBLOX_UNIVERSE_ID);
   const syncer = createSyncer(db, roblox);
-  const notify = createNotifier(db, config.DISCORD_BOT_TOKEN, config.DISCORD_LOG_CHANNEL_ID);
+  const logNotify = createNotifier(db, config.DISCORD_BOT_TOKEN, config.DISCORD_LOG_CHANNEL_ID);
+  const feedPost = createFeedPoster(db, config.DISCORD_BOT_TOKEN);
+  const notify = async () => {
+    await logNotify();
+    await feedPost();
+  };
   const processUnits = createUnitWorker(db, cloud);
   const board = createTrainingBoard(db, { botToken: config.DISCORD_BOT_TOKEN, channelId: config.DISCORD_TRAINING_CHANNEL_ID, baseUrl: config.BASE_URL });
   const stage = createGameStage(db, cloud, STAGE_READY && !!config.ROBLOX_API_KEY);

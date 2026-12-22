@@ -2,16 +2,17 @@
  * แจ้งอัปเดตระบบ: เด้งครั้งแรกที่เข้าเว็บหลังอัปเดต (จำต่อบัญชีในเบราว์เซอร์)
  * ประกาศรอบใหม่: เปลี่ยน RELEASE และรายการ ITEMS แล้วทุกคนจะเห็นอีกครั้งหนึ่ง
  */
-import { House, LayoutGrid, Volume2, type LucideIcon } from "lucide-react";
+import { Crosshair, Radio, ScanFace, Sparkles, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, Modal } from "./components";
 
-const RELEASE = "2026-12-20-command-center";
+const RELEASE = "2026-12-22-game-feed-passkey";
 
 const ITEMS: [LucideIcon, string, string][] = [
-  [House, "หน้าหลักใหม่", "เข้าเว็บมาแล้วเห็นเลยว่าต้องทำอะไรต่อ พร้อมงาน การฝึก และประกาศล่าสุด"],
-  [LayoutGrid, "เมนูหาง่ายขึ้น", "หน้าต่างๆ จัดเป็นหมวด กดปุ่มเมนูแล้วพิมพ์ชื่อหน้าที่ต้องการได้"],
-  [Volume2, "เสียงใหม่ทั้งเว็บ", "ปรับความดังหรือปิดได้ กดรูปโปรไฟล์มุมขวาบน"],
+  [Crosshair, "บันทึกในเกมแบบสด", "ดูได้ว่าใครสังหารใคร ใครถูกใส่กุญแจมือ และใครเข้า-ออกเกม เมนู ข่าวสาร > บันทึกในเกม"],
+  [Radio, "ห้องแจ้งใน Discord", "บันทึกเดียวกันขึ้นห้องประกาศใน Discord ทุกคนอ่านได้ แต่พิมพ์ไม่ได้"],
+  [ScanFace, "สแกนหน้าเข้าสู่ระบบ", "เปิดได้ในหน้าโปรไฟล์ ใช้ Face ID, Windows Hello หรือลายนิ้วมือ เว็บไม่ได้รับรูปหน้าของคุณ"],
+  [Sparkles, "หน้าตาทางการขึ้น", "แถบทองใต้หัวหน้า แสงตามเมาส์บนกล่อง และการเคลื่อนไหวที่นุ่มขึ้น"],
 ];
 
 const storageKey = (userId: number) => `whatsnew:${userId}`;
@@ -58,7 +59,7 @@ export function WhatsNew({ userId, onProfile }: { userId: number; onProfile: () 
             onProfile();
           }}
         >
-          ไปหน้าโปรไฟล์
+          เปิดสแกนหน้าในโปรไฟล์
         </Button>
         <Button variant="primary" onClick={close}>รับทราบ</Button>
       </div>

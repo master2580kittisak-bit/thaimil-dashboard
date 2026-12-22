@@ -17,6 +17,7 @@ import { assignmentRoutes } from "./assignments.js";
 import type { TrainingService } from "../services/training.js";
 import type { GameStage } from "../services/gameStage.js";
 import { stageRoutes } from "./stage.js";
+import { feedRoutes } from "./feed.js";
 import { trainingRoutes } from "./training.js";
 import type { GroupService } from "../services/group.js";
 import { createGameControl } from "../services/gameControl.js";
@@ -74,6 +75,7 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
   trainingRoutes(app, deps.training, authed);
   scoutTrainingRoutes(app, deps.scoutTraining, authed);
   stageRoutes(app, deps.stage, authed);
+  feedRoutes(app, db, config, authed, notify);
   unitAndGameRoutes(app, db, authed, deps.processUnits ?? createUnitWorker(db, deps.cloud), deps.game ?? createGameControl(db, deps.cloud, roblox));
 
   async function checkTeam<T extends string | null | undefined>(team: T): Promise<T> {

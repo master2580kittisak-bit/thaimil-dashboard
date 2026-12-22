@@ -105,8 +105,8 @@ describe("เกม -> เว็บ", () => {
     expect((await send(event(), "Bearer wrong")).statusCode).toBe(401);
     expect((await send(event(), "")).statusCode).toBe(401);
     // เนื้อหาใหญ่เกินกำหนดและกุญแจผิด ต้องได้ 401 ไม่ใช่ 413
-    expect((await send({ big: "x".repeat(40_000) }, "Bearer wrong")).statusCode).toBe(401);
-    expect((await send({ big: "x".repeat(40_000) })).statusCode).toBe(413);
+    expect((await send({ big: "x".repeat(60_000) }, "Bearer wrong")).statusCode).toBe(401);
+    expect((await send({ big: "x".repeat(60_000) })).statusCode).toBe(413);
   });
 
   it("ปฏิเสธข้อมูลเก่า เกมอื่น และชนิดที่ไม่รู้จัก", async () => {

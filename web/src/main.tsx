@@ -16,6 +16,7 @@ import { api, ApiError, type Me } from "./api";
 import { Control } from "./Control";
 import { Customize } from "./Customize";
 import { FeedbackProvider, useFeedback } from "./components";
+import { GameFeed } from "./GameFeed";
 import { Handbook } from "./Handbook";
 import { Home } from "./Home";
 import { Login } from "./Login";
@@ -36,6 +37,7 @@ import { Shell } from "./Shell";
 import { GameAnnounce, ZoneLock } from "./Stage";
 import { Courses, MyTrainings, TrainingBoardPage, TrainingDesk, TrainingReview } from "./Training";
 import { installClickSounds, play } from "./sound";
+import { installSpotlight } from "./spotlight";
 import { setCustomTeams } from "./teamInfo";
 import { Units } from "./Units";
 import logo from "./assets/logo.webp";
@@ -86,6 +88,7 @@ function App() {
     if (query.has("linked") || query.has("error")) history.replaceState(null, "", "/");
   }, []);
   useEffect(installClickSounds, []);
+  useEffect(installSpotlight, []);
 
   if (me === undefined)
     return (
@@ -129,6 +132,7 @@ function App() {
       {current === "customize" && <Customize me={me} onChanged={load} />}
       {current === "activity" && <Activity />}
       {current === "news" && <News me={me} categories={["news", "event"]} />}
+      {current === "gamefeed" && <GameFeed />}
       {current === "handbook" && <Handbook me={me} />}
       {current === "roster" && <Roster />}
       {current === "regiments" && <Regiments me={me} />}

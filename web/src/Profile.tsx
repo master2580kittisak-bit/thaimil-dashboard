@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import type { Block, ImageKind } from "../../src/server/services/profileOptions";
 import type { Me } from "./api";
 import { Badge, Card, cx, Notice, SectionTitle } from "./components";
+import { PasskeyManager } from "./Passkey";
 import { Banner, Effects, Framed, imageUrl } from "./decor";
 import { TEAM_INFO, teamNames } from "./teamInfo";
 import { DiscordMark } from "./Login";
@@ -62,6 +63,7 @@ export function Profile({ me, onChanged, error }: { me: Me; onChanged: () => voi
       <>
         <SectionTitle icon={Gamepad2}>บัญชี Roblox</SectionTitle>
         <RobloxLink me={me} onChanged={onChanged} />
+        <PasskeyManager />
         {!u.discordId && (
           <Card className="mt-3 flex flex-wrap items-center gap-3 p-5">
             <DiscordMark className="size-6 text-[#8b95ff]" />

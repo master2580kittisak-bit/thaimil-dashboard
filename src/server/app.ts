@@ -197,7 +197,12 @@ export async function buildApp(deps: Deps) {
 
   app.post(
     GAME_LINK_PATH,
-    { bodyLimit: 16 * 1024, onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization) },
+    {
+      bodyLimit: 48 * 1024,
+      // หลายเซิร์ฟเวอร์ในเกมส่งบันทึกทุกไม่กี่วินาที ใช้ IP ของ Roblox ร่วมกัน
+      config: { rateLimit: { max: 1200, timeWindow: "1 minute" } },
+      onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization),
+    },
     async (req) => {
       const fresh = await receiveGameEvent(deps.db, config.ROBLOX_UNIVERSE_ID, gameEventSchema.parse(req.body));
       return { ok: true, duplicate: !fresh };

@@ -216,12 +216,13 @@ export function Shell({ me, page, onNavigate, children }: { me: Me; page: Page; 
   return (
     <div className="lg:pl-24">
       <Rail me={me} page={page} onNavigate={go} onMenu={() => setPanel("menu")} />
-      <header className="sticky top-0 z-10 bg-obsidian/92 shadow-[0_1px_0_rgb(214_206_170/0.12)] backdrop-blur-md">
+      <header className="official-bar sticky top-0 z-10 bg-obsidian/92 shadow-[0_1px_0_rgb(214_206_170/0.12)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-1.5 px-4 py-2.5 lg:px-8">
           <img src={emblem} alt="" className="mr-1.5 size-9 rounded-xl lg:hidden" />
           <div className="mr-auto min-w-0">
             <h1 className="truncate text-xl font-bold leading-tight lg:text-2xl">{info.label}</h1>
             <p className="truncate text-xs text-mute max-sm:hidden">{info.hint}</p>
+            <span key={page} className="title-rule max-sm:hidden" aria-hidden />
           </div>
           <button type="button" data-sound="none" onClick={() => setPanel("menu")} className="hidden min-h-11 w-56 items-center gap-2 rounded-xl bg-panel px-3.5 text-sm text-mute transition-colors hover:bg-raised hover:text-ink md:flex">
             <Search className="size-4" aria-hidden /> ค้นหาเมนู

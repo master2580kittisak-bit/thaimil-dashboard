@@ -7,6 +7,7 @@ import mascot from "./assets/mascot.webp";
 import paradeSmall from "./assets/parade-sm.webp";
 import parade from "./assets/parade.webp";
 import { Button, cx, inputClass, Notice, useFeedback } from "./components";
+import { PasskeyLogin } from "./Passkey";
 import { VersionBadge } from "./VersionBadge";
 
 export const DiscordMark = ({ className = "size-5" }: { className?: string }) => (
@@ -183,6 +184,9 @@ export function Login({ error: initialError, onDone }: { error: string; onDone: 
             <>
               <h1 className="sr-only">เข้าสู่ระบบ</h1>
               {alert}
+              <div className="mt-4">
+                <PasskeyLogin onDone={onDone} onError={setError} />
+              </div>
               <form onSubmit={login} className="mt-4 space-y-4">
                 <Field label="ชื่อผู้ใช้ Roblox (Username)">
                   <UsernameInput value={username} onChange={(e) => setUsername(e.target.value)} />
