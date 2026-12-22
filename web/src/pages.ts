@@ -9,6 +9,7 @@ import {
   Landmark,
   Link2,
   Images,
+  Smartphone,
   Network,
   BadgeCheck,
   BookOpen,
@@ -46,7 +47,7 @@ import { canCheckCards, CARD_REVOKE_LEVEL, canCreateUnit, linkPower } from "../.
 import { STAGE_READY } from "../../src/server/services/stageOptions";
 import type { Me } from "./api";
 
-export type Page = "home" | "idcard" | "cardcheck" | "carddesk" | "bank" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
+export type Page = "home" | "install" | "idcard" | "cardcheck" | "carddesk" | "bank" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
 
 export const GROUPS = ["หน้าหลัก", "ของฉัน", "การฝึก", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 export type Group = (typeof GROUPS)[number];
@@ -64,6 +65,7 @@ export const PAGES: PageInfo[] = [
   { id: "customize", label: "แต่งโปรไฟล์", hint: "เปลี่ยนรูป ปก กรอบ และเอฟเฟกต์", icon: Palette, group: "ของฉัน", needs: [], activeOnly: true },
   { id: "news", label: "ประกาศ", hint: "ข่าวสารและกิจกรรม", icon: Megaphone, group: "ข่าวสาร", needs: ["page.profile"] },
   { id: "shrine", label: "ภาพที่ระลึกศาล", hint: "ศาลกรมหลวงชุมพร ดาวน์โหลดภาพได้", icon: Images, group: "ข่าวสาร", needs: [] },
+  { id: "install", label: "ติดตั้งแอป", hint: "โหลดแอปลงมือถือและคอม", icon: Smartphone, group: "ข่าวสาร", needs: [] },
   { id: "gamefeed", label: "บันทึกในเกม", hint: "สังหาร จับกุม และเข้า-ออกเกมแบบสด", icon: Crosshair, group: "ข่าวสาร", needs: ["page.profile"] },
   { id: "handbook", label: "ศูนย์ข้อมูล", hint: "คู่มือ ตารางยศ และข้อมูลกรม", icon: BookOpen, group: "ข่าวสาร", needs: ["page.profile"] },
   { id: "trainings", label: "ประกาศฝึกและใบสมัคร", hint: "ดูรอบที่เปิดรับและสมัคร", icon: GraduationCap, group: "การฝึก", needs: ["page.profile"], activeOnly: true },

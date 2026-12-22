@@ -2,17 +2,16 @@
  * แจ้งอัปเดตระบบ: เด้งครั้งแรกที่เข้าเว็บหลังอัปเดต (จำต่อบัญชีในเบราว์เซอร์)
  * ประกาศรอบใหม่: เปลี่ยน RELEASE และรายการ ITEMS แล้วทุกคนจะเห็นอีกครั้งหนึ่ง
  */
-import { FileText, KeyRound, LockKeyhole, QrCode, type LucideIcon } from "lucide-react";
+import { MessagesSquare, RefreshCw, Smartphone, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, Modal } from "./components";
 
-const RELEASE = "2026-12-22-carddesk";
+const RELEASE = "2026-12-22-app";
 
 const ITEMS: [LucideIcon, string, string][] = [
-  [QrCode, "บัตรมี QR และโหลดเป็นรูปได้", "สแกนแล้วรู้ทันทีว่าบัตรจริงไหม รูปที่โหลดปิดเลขบัตรไว้ให้"],
-  [FileText, "เชื่อมบัตร 2 ใบกับ Discord", "แนบรูปบัตรใน Discord ให้ระบบสแกน แล้วลงลายมือชื่อรับเอกสาร 4 ใบบนเว็บ"],
-  [KeyRound, "ลืมรหัส 6 หลัก", "ยื่นคำร้องที่หน้าบัตร เจ้าของแมพอนุมัติแล้วรับรหัสเริ่มต้น และตั้งรหัสใหม่ได้เลย"],
-  [LockKeyhole, "ใครเปิดเลขบัตรได้บ้าง", "คุณเอง และผู้ดูแลลำดับ 800 ขึ้นไปเมื่อจำเป็น ระบบบันทึกทุกครั้ง"],
+  [Smartphone, "มีแอปแล้ว", "ติดตั้งได้ทั้ง Android, iPhone, Windows, Mac และ Linux ใช้บัญชีเดิมได้เลย"],
+  [RefreshCw, "ไม่ต้องโหลดแอปใหม่ทุกครั้ง", "เว็บอัปเดตเมื่อไร แอปได้ของใหม่ทันที"],
+  [MessagesSquare, "โหลดจาก Discord ได้ด้วย", "เปิดห้อง 📲・โหลดแอป แล้วกดปุ่มของเครื่องที่ใช้"],
 ];
 
 const storageKey = (userId: number) => `whatsnew:${userId}`;
@@ -59,7 +58,7 @@ export function WhatsNew({ userId, onOpen }: { userId: number; onOpen: () => voi
             onOpen();
           }}
         >
-          ไปหน้าบัตร
+          ดูวิธีติดตั้ง
         </Button>
         <Button variant="primary" onClick={close}>รับทราบ</Button>
       </div>

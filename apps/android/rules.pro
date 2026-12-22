@@ -1,0 +1,3 @@
+-keep class com.thaharnsiam.rta.LaunchActivity { <init>(); }
+-keep class android.support.customtabs.** { *; }
+-dontwarn **

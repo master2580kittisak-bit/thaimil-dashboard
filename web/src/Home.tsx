@@ -6,6 +6,7 @@ import type { MyTask } from "./Assignments";
 import parade from "./assets/parade.webp";
 import paradeSmall from "./assets/parade-sm.webp";
 import { Button, Card, Chevrons, cx, SectionTitle, Skeleton } from "./components";
+import { InstallHint } from "./appShell";
 import { SiteLinks } from "./Links";
 import { PAGES, visiblePages, type Page } from "./pages";
 import type { Score } from "./Points";
@@ -121,6 +122,7 @@ export function Home({ me, onNavigate, onChanged }: { me: Me; onNavigate: (p: Pa
         </div>
       </section>
 
+      <InstallHint onOpen={() => onNavigate("install")} />
       <SiteLinks onManage={() => onNavigate("links")} />
 
       {/* บัญชียังไม่เปิด: ทำขั้นตอนได้จากหน้านี้เลย */}

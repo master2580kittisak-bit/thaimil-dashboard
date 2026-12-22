@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.thaharnsiam.rta",
+      "sha256_cert_fingerprints": [
+        "15:02:16:69:54:2D:AB:E4:DC:81:F1:45:48:53:C9:57:6A:18:EB:F7:F9:61:9F:37:B9:34:74:9F:45:1A:A6:5B"
+      ]
+    }
+  }
+]

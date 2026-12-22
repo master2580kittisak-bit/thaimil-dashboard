@@ -1,7 +1,7 @@
 import { BANK_TOPIC, bankSync, bankSyncSchema, GAME_BANK_PATH } from "./services/bank.js";
 import { createPrizeBoard, runPrizes, type PrizeBoard } from "./services/prizeBoard.js";
 import { currentRound, drawDue } from "./services/prizes.js";
-import { createCardBoard } from "./services/cardBoard.js";
+import { createBoards } from "./services/appBoard.js";
 import { cardSources, GAME_IDCARD_PATH, gameCards, gameCardSchema, issueDue, type CardSources } from "./services/idCards.js";
 import { idCardRoutes } from "./routes/idCards.js";
 import { linkRoutes } from "./routes/links.js";
@@ -138,7 +138,7 @@ export async function buildApp(deps: Deps) {
   const stage = deps.stage ?? createGameStage(deps.db, cloud, !!deps.cloud || !!config.ROBLOX_API_KEY);
   const prizeBoard = deps.prizeBoard ?? createPrizeBoard(deps.db, config.DISCORD_BOT_TOKEN, config.BASE_URL);
   const prizeTick = () => runPrizes(deps.db, cloud, prizeBoard);
-  const cardBoard = deps.cardBoard ?? createCardBoard(deps.db, config.DISCORD_BOT_TOKEN, config.DISCORD_GUILD_ID, config.BASE_URL);
+  const cardBoard = deps.cardBoard ?? createBoards(deps.db, config.DISCORD_BOT_TOKEN, config.DISCORD_GUILD_ID, config.BASE_URL);
   const cards = { db: deps.db, cloud, sources: deps.cardSources ?? cardSources(config.DISCORD_BOT_TOKEN, config.DISCORD_GUILD_ID) };
   const cardTick = async () => {
     await issueDue(cards);

@@ -1,7 +1,8 @@
 /** หน้าเข้าสู่ระบบ: ชื่อ Roblox + รหัสผ่านของเว็บ หรือ Discord */
-import { ArrowLeft, Copy, ExternalLink, Eye, EyeOff, LogIn } from "lucide-react";
+import { ArrowLeft, Copy, ExternalLink, Eye, EyeOff, LogIn, Smartphone } from "lucide-react";
 import { useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { api } from "./api";
+import { inApp } from "./appShell";
 import logo from "./assets/logo.webp";
 import mascot from "./assets/mascot.webp";
 import paradeSmall from "./assets/parade-sm.webp";
@@ -275,7 +276,10 @@ export function Login({ error: initialError, onDone }: { error: string; onDone: 
             </div>
           )}
         </div>
-        <VersionBadge className="mt-6 text-right" />
+        <div className="mt-6 flex items-center justify-between gap-4">
+          {inApp ? <span /> : <a href="/?page=install" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-gold underline-offset-4 hover:underline"><Smartphone className="size-4" aria-hidden /> ติดตั้งแอป</a>}
+          <VersionBadge />
+        </div>
       </div>
     </main>
   );

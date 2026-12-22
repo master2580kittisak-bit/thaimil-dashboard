@@ -1,5 +1,6 @@
 /** หน้าแรกของเว็บ (ไม่ต้องเข้าสู่ระบบ): ภาพที่ระลึกศาลกรมหลวงชุมพรเขตอุดมศักดิ์ ดูและดาวน์โหลดได้ */
-import { ArrowRight, ChevronLeft, ChevronRight, Download, LogIn, MapPin } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Download, LogIn, MapPin, Smartphone } from "lucide-react";
+import { inApp } from "./appShell";
 import { useEffect, useRef, useState } from "react";
 import logo from "./assets/logo.webp";
 import { cx } from "./components";
@@ -70,6 +71,7 @@ export function Shrine({ signedIn, onEnter }: { signedIn: boolean; onEnter: () =
       <Bunting />
       <header className="shrine-top">
         <img src={logo} alt="ทหารสยาม | RTA" width={720} height={276} />
+        {!inApp && <a className="shrine-btn ml-auto" href="/?page=install" data-sound="nav" aria-label="ติดตั้งแอป"><Smartphone aria-hidden /> <span className="max-sm:hidden">ติดตั้งแอป</span></a>}
         <button type="button" data-sound="nav" className="shrine-btn" onClick={onEnter}>
           {signedIn ? <>ไปหน้าหลัก <ArrowRight aria-hidden /></> : <><LogIn aria-hidden /> เข้าสู่ระบบ</>}
         </button>

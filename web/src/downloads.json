@@ -1,0 +1,14 @@
+{
+  "windows": {
+    "url": "/downloads/ThaharnSiam-Setup.exe",
+    "version": "1.0.0",
+    "bytes": 2993449,
+    "sha256": "3df218a50f5bd56ce6a3bf8f143bbc28bcf51ee487c90a29c9e2d6ff6b938a40"
+  },
+  "android": {
+    "url": "/downloads/ThaharnSiam.apk",
+    "version": "1.0.0",
+    "bytes": 197395,
+    "sha256": "5ead95775753ac0cbb2269800c595afe95643b64162f5407b3b375fff88f8932"
+  }
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ทหารสยาม RTA</string>
+    <string name="no_browser">เครื่องนี้ไม่มีเบราว์เซอร์ ติดตั้ง Chrome ก่อนแล้วเปิดแอปใหม่</string>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://thaimil-dashboard-f58a.vercel.app\"}}]</string>
+    <color name="back">#0C110D</color>
+    <style name="Launch" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch</item>
+        <item name="android:statusBarColor">@color/back</item>
+        <item name="android:navigationBarColor">@color/back</item>
+    </style>
+</resources>

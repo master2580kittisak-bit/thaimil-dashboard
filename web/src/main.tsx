@@ -13,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import { Activity } from "./Activity";
 import { AssignDesk, MyTasks, ReviewDesk } from "./Assignments";
 import { api, ApiError, type Me } from "./api";
+import { AppUpdate } from "./appShell";
 import { Control } from "./Control";
 import { Customize } from "./Customize";
 import { FeedbackProvider, useFeedback } from "./components";
@@ -21,6 +22,7 @@ import { PrizesPage } from "./Prizes";
 import { GameFeed } from "./GameFeed";
 import { Handbook } from "./Handbook";
 import { Home } from "./Home";
+import { Install } from "./Install";
 import { CardDeskPage } from "./CardDesk";
 import { CardVerify } from "./CardVerify";
 import { CardCheckPage, IdCardPage } from "./IdCard";
@@ -105,6 +107,7 @@ function App() {
   // สแกน QR บนบัตร
   if (scan) return <CardVerify token={scan} onEnter={() => { setScan(null); navigate("home"); }} />;
   // ไม่ต้องเข้าสู่ระบบ และไม่ต้องรอข้อมูลบัญชี
+  if (page === "install") return <Install onEnter={() => navigate("home")} />;
   if (page === "shrine") return <Shrine signedIn={!!me} onEnter={() => navigate("home")} />;
   if (me === undefined)
     return (
@@ -124,7 +127,7 @@ function App() {
   return (
     <>
     {/* อยู่นอก Shell: เปลี่ยนหน้าแล้วคำเตือนไม่เด้งซ้ำ */}
-    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onOpen={() => navigate("idcard")} />}
+    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onOpen={() => navigate("install")} />}
     {me.user.status !== "suspended" && <ScoutWarning onSubmit={() => navigate("scoutcamp")} />}
     <Shell me={me} page={current} onNavigate={navigate}>
       {current === "home" && <Home me={me} onNavigate={navigate} onChanged={load} />}
@@ -172,6 +175,7 @@ function App() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <FeedbackProvider>
+      <AppUpdate />
       <App />
     </FeedbackProvider>
   </StrictMode>,
