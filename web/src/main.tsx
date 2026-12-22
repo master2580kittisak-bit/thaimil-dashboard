@@ -21,6 +21,7 @@ import { PrizesPage } from "./Prizes";
 import { GameFeed } from "./GameFeed";
 import { Handbook } from "./Handbook";
 import { Home } from "./Home";
+import { CardCheckPage, IdCardPage } from "./IdCard";
 import { LinksPage } from "./Links";
 import { Login } from "./Login";
 import { Logs } from "./Logs";
@@ -118,7 +119,7 @@ function App() {
   return (
     <>
     {/* อยู่นอก Shell: เปลี่ยนหน้าแล้วคำเตือนไม่เด้งซ้ำ */}
-    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onPrizes={() => navigate("prizes")} />}
+    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onOpen={() => navigate("idcard")} />}
     {me.user.status !== "suspended" && <ScoutWarning onSubmit={() => navigate("scoutcamp")} />}
     <Shell me={me} page={current} onNavigate={navigate}>
       {current === "home" && <Home me={me} onNavigate={navigate} onChanged={load} />}
@@ -153,6 +154,8 @@ function App() {
       {current === "overview" && <Overview />}
       {current === "members" && <Members me={me} onChanged={load} />}
       {current === "roles" && <Roles me={me} onChanged={load} />}
+      {current === "idcard" && <IdCardPage me={me} onNavigate={navigate} />}
+      {current === "cardcheck" && <CardCheckPage />}
       {current === "links" && <LinksPage me={me} onHome={() => navigate("home")} />}
       {current === "logs" && <Logs />}
     </Shell>

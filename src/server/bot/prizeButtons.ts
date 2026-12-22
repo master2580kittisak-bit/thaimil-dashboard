@@ -18,7 +18,7 @@ export function parsePrizeId(customId: unknown): PrizeClick | null {
   return action && (action === "pick") === !!m![2] ? { action, number: m![2] } : null;
 }
 
-export type Reply = string | { content?: string; embeds?: object[]; components?: object[] };
+export type Reply = string | { content?: string; embeds?: object[]; components?: object[]; /** แนบเป็น card.webp */ photo?: Buffer };
 
 const modal = (id: string, title: string, label: string, min: number, max: number, placeholder: string) => ({
   type: 9,

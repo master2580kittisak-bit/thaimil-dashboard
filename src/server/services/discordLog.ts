@@ -74,6 +74,11 @@ const ACTIONS: Record<string, string> = {
   "link.open": "เปิดลิงก์บนหน้าหลัก",
   "link.close": "ปิดลิงก์บนหน้าหลักชั่วคราว",
   "link.delete": "ลบลิงก์บนหน้าหลัก",
+  "idcard.request": "ขอทำบัตรประจำตัว",
+  "idcard.renew": "ขอทำบัตรประจำตัวใหม่",
+  "idcard.issue": "ออกบัตรประจำตัว",
+  "idcard.revoke": "ยกเลิกบัตรประจำตัว",
+  "idcard.pin": "เปลี่ยนรหัสล็อกบัตร",
   "passkey.add": "เพิ่มอุปกรณ์สแกนหน้า/ลายนิ้วมือ",
   "passkey.remove": "ลบอุปกรณ์สแกนหน้า/ลายนิ้วมือ",
 };

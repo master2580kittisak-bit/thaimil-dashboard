@@ -267,7 +267,7 @@ export function createFeedPoster(db: Db, botToken: string, http: Fetch = fetch) 
 const VIEW = 1n << 10n, SEND = 1n << 11n, EMBED = 1n << 14n, HISTORY = 1n << 16n, REACT = 1n << 6n;
 const THREADS = (1n << 35n) | (1n << 36n) | (1n << 38n);
 // คนทั่วไป: ดูและอ่านย้อนหลังได้ แต่พิมพ์ ตอบกระทู้ หรือกดอีโมจิไม่ได้
-const READ_ONLY = (everyone: string, bot: string) => [
+export const READ_ONLY = (everyone: string, bot: string) => [
   { id: everyone, type: 0, allow: String(VIEW | HISTORY), deny: String(SEND | REACT | THREADS) },
   // บอทต้องถือสิทธิ์ที่ห้าม @everyone ไว้เองด้วย ไม่งั้นสร้างห้องในหมวดไม่ได้ (Discord 50013)
   { id: bot, type: 1, allow: String(VIEW | SEND | EMBED | HISTORY | REACT | THREADS), deny: "0" },

@@ -105,6 +105,15 @@ export async function createSession(db: Db, userId: number): Promise<string> {
   return token;
 }
 
+/** เข้าสู่ระบบมาแล้วกี่นาที (null = ไม่มีเซสชัน) */
+export async function sessionAge(db: Db, token: string): Promise<number | null> {
+  const [row] = await db.query<{ age: number }>(
+    "SELECT (extract(epoch FROM now() - (expires_at - make_interval(days => $2))) / 60)::float8 AS age FROM sessions WHERE token_hash=$1 AND expires_at > now()",
+    [hash(token), SESSION_DAYS],
+  );
+  return row?.age ?? null;
+}
+
 export async function sessionUser(db: Db, token: string): Promise<number | null> {
   const [row] = await db.query<{ user_id: number }>(
     "SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at > now()",

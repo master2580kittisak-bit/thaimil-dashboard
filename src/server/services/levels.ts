@@ -71,3 +71,16 @@ export const linkPower = (a: { status: string; isOwner: boolean; level: number; 
 export const canCreateUnit =(who: { isOwner: boolean; level: number }) => who.isOwner || who.level >= UNIT_CREATE_LEVEL;
 
 export const UNIT_CREATE_DENIED = `สร้างหน่วยงานใหม่ได้เฉพาะเจ้าของเว็บ หรือบทบาทลำดับ ${UNIT_CREATE_LEVEL} ขึ้นไป (ผู้บัญชาการสูงสุดขึ้นไป)`;
+
+// ---------- บัตรประจำตัว ----------
+/** ค้นและเปิดดูบัตรของคนอื่นบนเว็บ (เลขบัตรยังถูกปิดเสมอ) */
+export const CARD_CHECK_LEVEL = 400;
+/** ยกเลิกบัตรที่ข้อมูลหรือรูปไม่เหมาะสม */
+export const CARD_REVOKE_LEVEL = 800;
+export const canCheckCards = (a: { status: string; isOwner: boolean; level: number; roles: { key: string | null }[] }) =>
+  a.status === "active" && (a.isOwner || Math.max(a.level, staffLevel(a)) >= CARD_CHECK_LEVEL);
+/** เวลาทำบัตร และขั้นตอนที่แสดงระหว่างรอ (นาทีละขั้น) */
+export const CARD_MINUTES = 5;
+export const CARD_STAGES = ["ตรวจคำขอและประวัติ", "ออกเลขประจำตัว 13 หลัก", "จัดวางรูปและข้อมูล", "พิมพ์และเคลือบบัตร", "บันทึกเข้าทะเบียนแมพหลัก"] as const;
+export const GENDERS = ["ชาย", "หญิง", "ไม่ระบุ"] as const;
+export const BLOODS = ["A", "B", "AB", "O", "ไม่ระบุ"] as const;

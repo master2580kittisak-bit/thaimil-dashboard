@@ -6,6 +6,7 @@ import { teamNames } from "../services/teamRegistry.js";
 import type { TeamSyncer } from "../services/teamSync.js";
 import { handleCommand, type BotRequest } from "./commands.js";
 import type { TrainingService } from "../services/training.js";
+import { cardModal, cardOpensNew, handleCardClick, parseCardId, type CardBotDeps } from "./cardButtons.js";
 import { handlePrizeClick, opensNew, parsePrizeId, prizeModal, type PrizeDeps, type Reply } from "./prizeButtons.js";
 import { applicationModal, handleTrainingClick, modalValues, parseCustomId } from "./trainingButtons.js";
 
@@ -32,6 +33,7 @@ export interface InteractionDeps {
   syncer: TeamSyncer;
   training: TrainingService;
   prizes: Omit<PrizeDeps, "db"> & { changed: () => Promise<unknown> };
+  cards: Omit<CardBotDeps, "db"> & { changed: () => Promise<unknown> };
   publicKeyHex: string;
   guildId: string;
   appId: string;
@@ -42,11 +44,20 @@ export interface InteractionDeps {
 
 async function editReply(appId: string, token: string, reply: Reply) {
   const url = `https://discord.com/api/v10/webhooks/${appId}/${token}/messages/@original`;
+  const { photo, ...message } = typeof reply === "string" ? { content: reply, photo: undefined } : reply;
+  // attachments ว่าง = เอารูปของข้อความก่อนแก้ออก
+  const json = JSON.stringify({ ...message, attachments: photo ? [{ id: 0, filename: "card.webp" }] : [], allowed_mentions: { parse: [] } });
+  let body: string | FormData = json;
+  if (photo) {
+    body = new FormData();
+    body.set("payload_json", json);
+    body.set("files[0]", new Blob([new Uint8Array(photo)], { type: "image/webp" }), "card.webp");
+  }
   for (let attempt = 0; attempt < 2; attempt++) {
     const res = await fetch(url, {
       method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...(typeof reply === "string" ? { content: reply } : reply), allowed_mentions: { parse: [] } }),
+      headers: photo ? undefined : { "content-type": "application/json" },
+      body,
       signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return;
@@ -86,13 +97,18 @@ export function interactionRoutes(app: FastifyInstance, deps: InteractionDeps) {
 
       const prize = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parsePrizeId(i.data?.custom_id) : null;
       const click = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parseCustomId(i.data?.custom_id) : null;
-      if (i.type !== COMMAND && !click && !prize) return reply.code(400).send({ error: "unsupported" });
+      const card = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parseCardId(i.data?.custom_id) : null;
+      if (i.type !== COMMAND && !click && !prize && !card) return reply.code(400).send({ error: "unsupported" });
       if (deps.guildId && i.guild_id !== deps.guildId)
         return { type: 4, data: { content: "บอทนี้ใช้ได้เฉพาะในเซิร์ฟเวอร์ของ ทหารสยาม | RTA", flags: EPHEMERAL } };
       if (click?.action === "apply" && i.type === COMPONENT) return applicationModal(click.trainingId);
       if (click && (click.action === "withdraw") !== (i.type === COMPONENT)) return reply.code(400).send({ error: "unsupported" });
       if (prize && i.type === COMPONENT) {
         const form = prizeModal(prize.action);
+        if (form) return form;
+      }
+      if (card && i.type === COMPONENT) {
+        const form = cardModal(card);
         if (form) return form;
       }
       const actorDiscordId = String(i.member?.user?.id ?? i.user?.id ?? "");
@@ -102,7 +118,9 @@ export function interactionRoutes(app: FastifyInstance, deps: InteractionDeps) {
       deps.background(
         sent
           .then(async () => {
-            const content = prize
+            const content = card
+              ? await handleCardClick({ db: deps.db, ...deps.cards }, card, actorDiscordId, i.type === MODAL_SUBMIT ? modalValues(i.data.components) : {})
+              : prize
               ? await handlePrizeClick({ db: deps.db, ...deps.prizes }, prize, actorDiscordId, modalValues(i.data.components).value)
               : click
               ? await handleTrainingClick(deps.db, deps.training, click, actorDiscordId, modalValues(i.data.components))
@@ -113,12 +131,15 @@ export function interactionRoutes(app: FastifyInstance, deps: InteractionDeps) {
                   team: option("สังกัด"),
                 });
             await editReply(deps.appId, i.token, content);
+            if (card) await deps.cards.changed();
             if (prize) await deps.prizes.changed();
             else await deps.afterCommand();
           })
           .catch((err) => console.error("bot interaction:", (err as Error).message)),
       );
-      if (prize && !opensNew(prize.action)) return { type: 6 };
+      // ปุ่มทำบัตรมีทั้งบนแผงสาธารณะและในคำตอบส่วนตัว (flags บอกว่าเป็นข้อความส่วนตัว)
+      const inPrivate = !!((i.message?.flags ?? 0) & EPHEMERAL);
+      if ((prize && !opensNew(prize.action)) || (card && inPrivate) || (card && !cardOpensNew(card))) return { type: 6 };
       return { type: 5, data: { flags: EPHEMERAL } };
     });
   });

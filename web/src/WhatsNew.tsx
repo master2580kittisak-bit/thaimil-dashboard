@@ -2,20 +2,21 @@
  * แจ้งอัปเดตระบบ: เด้งครั้งแรกที่เข้าเว็บหลังอัปเดต (จำต่อบัญชีในเบราว์เซอร์)
  * ประกาศรอบใหม่: เปลี่ยน RELEASE และรายการ ITEMS แล้วทุกคนจะเห็นอีกครั้งหนึ่ง
  */
-import { Gift, Landmark, type LucideIcon } from "lucide-react";
+import { IdCard, LockKeyhole, MessageCircle, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, Modal } from "./components";
 
-const RELEASE = "2026-12-22-bank-prizes";
+const RELEASE = "2026-12-22-idcard";
 
 const ITEMS: [LucideIcon, string, string][] = [
-  [Landmark, "บัญชีเงินในเกม", "ดูยอดเงินในแมพ เงินที่รอเข้า และรายการโอนได้จากเว็บ"],
-  [Gift, "จับรางวัลทุกวันอาทิตย์ 20:00 น.", "เลือกเลขฟรี ลุ้นเงินในเกมสูงสุด 50,000 บาท รางวัลเข้ากระเป๋าในเกมเอง"],
+  [IdCard, "บัตรประจำตัว (หลัก)", "แนบรูปตัวละคร กรอกข้อมูล แล้วรอ 5 นาที ได้บัตรพร้อมเลข 13 หลัก"],
+  [MessageCircle, "บัตรประจำตัวดิสคอร์ด", "ใบที่สองที่ทุกคนต้องมี ทำบนเว็บหรือกดปุ่มใน Discord ก็ได้"],
+  [LockKeyhole, "เลขบัตรเป็นความลับ", "ตั้งรหัส 6 หลักของตัวเอง ไม่มีใครเห็นเลขได้นอกจากคุณ"],
 ];
 
 const storageKey = (userId: number) => `whatsnew:${userId}`;
 
-export function WhatsNew({ userId, onPrizes }: { userId: number; onPrizes: () => void }) {
+export function WhatsNew({ userId, onOpen }: { userId: number; onOpen: () => void }) {
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(storageKey(userId)) !== RELEASE;
@@ -54,10 +55,10 @@ export function WhatsNew({ userId, onPrizes }: { userId: number; onPrizes: () =>
           variant="ghost"
           onClick={() => {
             close();
-            onPrizes();
+            onOpen();
           }}
         >
-          ไปเลือกเลขฟรี
+          ไปทำบัตร
         </Button>
         <Button variant="primary" onClick={close}>รับทราบ</Button>
       </div>

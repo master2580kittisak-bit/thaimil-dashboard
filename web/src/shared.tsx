@@ -5,6 +5,7 @@ import {
   CircleCheck,
   Crown,
   Hourglass,
+  IdCard,
   Image as ImageIcon,
   LogIn,
   RadioTower,
@@ -114,6 +115,12 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
   "profile.image": ["อัปเดตรูปโปรไฟล์", ImageIcon, "text-olive"],
   "profile.update": ["แต่งโปรไฟล์", Palette, "text-olive"],
   "auth.login": ["เข้าสู่ระบบ", LogIn, "text-emerald-tac"],
+  "idcard.request": ["ขอทำบัตรประจำตัว", IdCard, "text-gold"],
+  "idcard.renew": ["ขอทำบัตรประจำตัวใหม่", IdCard, "text-gold"],
+  "idcard.issue": ["ออกบัตรประจำตัว", IdCard, "text-emerald-tac"],
+  "idcard.revoke": ["ยกเลิกบัตรประจำตัว", IdCard, "text-danger"],
+  "idcard.pin": ["เปลี่ยนรหัสล็อกบัตร", Lock, "text-olive"],
+  "idcard.view": ["เปิดดูบัตรประจำตัว", IdCard, "text-mute"],
   "link.create": ["เพิ่มลิงก์บนหน้าหลัก", Link2, "text-emerald-tac"],
   "link.update": ["แก้ไขลิงก์บนหน้าหลัก", Link2, "text-olive"],
   "link.image": ["เปลี่ยนรูปลิงก์บนหน้าหลัก", ImageIcon, "text-olive"],
@@ -176,7 +183,7 @@ export const ACTIONS: Record<string, [string, LucideIcon, string]> = {
 };
 
 /** กิจกรรมที่ไม่อยู่ใน Log หลังบ้าน (ดูได้ในหน้าความเคลื่อนไหว) */
-export const ACTIVITY_ONLY = new Set(["profile.image", "profile.update", "auth.login", "auth.logout", "bot.command", "roblox.sync", "training.apply", "training.withdraw", "training.trainer_join", "training.trainer_leave"]);
+export const ACTIVITY_ONLY = new Set(["idcard.view", "profile.image", "profile.update", "auth.login", "auth.logout", "bot.command", "roblox.sync", "training.apply", "training.withdraw", "training.trainer_join", "training.trainer_leave"]);
 
 export const describe = (l: Log) =>
   l.action === "bot.command"

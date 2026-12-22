@@ -1,0 +1,50 @@
+/* บัตรประจำตัวทหารสยาม: ทุกขนาดอิงความกว้างบัตร (cqw) ภาพจึงเหมือนกันทั้งมือถือและคอม */
+.idc { container-type: inline-size; width: 100%; max-width: 40rem; margin-inline: auto; perspective: 90rem; }
+.idc-flip { position: relative; aspect-ratio: 1.586; transform-style: preserve-3d; transition: transform 0.75s cubic-bezier(0.3, 0.8, 0.25, 1); }
+.idc-flip.is-back { transform: rotateY(180deg); }
+.idc-face {
+  --foil: #ecc868; --foil-hi: #fff0bd; --paper: #0f2a1f; --paper-2: #1d4632; --soft: #b9d0bd; --text: #fdf8e6;
+  position: absolute; inset: 0; overflow: hidden; border-radius: 3.6cqw; backface-visibility: hidden; color: var(--text);
+  background: radial-gradient(90cqw 60cqw at 82% -12%, var(--paper-2), transparent 70%), linear-gradient(140deg, var(--paper) 20%, #0a1c15);
+  box-shadow: 0 3cqw 7cqw -3cqw rgb(0 0 0 / 0.85), inset 0 0 0 0.35cqw color-mix(in srgb, var(--foil) 65%, transparent);
+  font-family: var(--font-sans); line-height: 1.35;
+}
+.idc-discord .idc-face { --foil: #b9c0ff; --foil-hi: #f1f2ff; --paper: #171a3c; --paper-2: #3b429c; --soft: #b6bbe6; --text: #f7f7ff; background: radial-gradient(90cqw 60cqw at 82% -12%, var(--paper-2), transparent 70%), linear-gradient(140deg, var(--paper) 20%, #0e1026); }
+.idc-back { transform: rotateY(180deg); }
+.idc-lines { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--foil); opacity: 0.2; pointer-events: none; }
+.idc-head { position: absolute; inset: 0 0 auto; height: 13.4cqw; display: flex; align-items: center; gap: 2cqw; padding: 0 4cqw; border-bottom: 0.3cqw solid var(--foil); background: rgb(0 0 0 / 0.3); }
+.idc-head img { height: 9cqw; width: auto; }
+.idc-head b { display: block; font: 700 3.9cqw/1.25 var(--font-display); color: var(--foil-hi); }
+.idc-head small { display: block; font: 600 2.1cqw/1.3 var(--font-display); color: var(--soft); }
+.idc-photo { position: absolute; left: 4cqw; top: 16.6cqw; width: 25cqw; height: 31.25cqw; border-radius: 1.6cqw; overflow: hidden; background: linear-gradient(#dfe8dc, #9fb5a3); box-shadow: 0 0 0 0.4cqw var(--foil), 0 1.6cqw 3cqw -1cqw rgb(0 0 0 / 0.7); }
+.idc-photo img { width: 100%; height: 100%; object-fit: cover; }
+.idc-photo span { display: grid; height: 100%; place-items: center; text-align: center; font-size: 2.7cqw; color: #22372b; }
+.idc-main { position: absolute; left: 32.5cqw; right: 4cqw; top: 14.6cqw; }
+.idc-label { display: block; font-size: 2.35cqw; line-height: 1.3; color: var(--soft); }
+.idc-id { display: flex; align-items: baseline; gap: 2cqw; }
+.idc-number { display: block; font: 700 5cqw/1.35 var(--font-display); font-variant-numeric: tabular-nums; color: var(--foil-hi); white-space: nowrap; }
+.idc-name { display: block; font-size: 5cqw; font-weight: 700; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idc-fields { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.6cqw 1.6cqw; margin-top: 0.4cqw; }
+.idc-fields > div { min-width: 0; grid-column: span 2; }
+.idc-fields .w2 { grid-column: span 3; }
+.idc-fields b { display: block; font-size: 2.95cqw; font-weight: 600; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idc-foot { position: absolute; left: 4cqw; right: 4cqw; bottom: 2cqw; display: flex; align-items: center; justify-content: space-between; gap: 2cqw; }
+.idc-foot b { display: block; line-height: 1.35; font-size: 2.8cqw; font-weight: 600; white-space: nowrap; }
+.idc-only { border-radius: 99cqw; padding: 0.5cqw 2.2cqw; font-size: 2.35cqw; font-weight: 600; color: #14251b; background: var(--foil); white-space: nowrap; }
+/* ตราโฮโลแกรม: เหลือบสีตามตำแหน่งเมาส์ */
+.idc-holo { position: absolute; right: 4cqw; top: 2cqw; width: 9.4cqw; height: 9.4cqw; border-radius: 50%; display: grid; place-items: center; color: #10231a; background: conic-gradient(from var(--turn, 20deg), #fff2c4, #e6b84a, #9fe0c0, #a8c4ff, #f3b6d8, #fff2c4); box-shadow: inset 0 0 0 0.35cqw rgb(255 255 255 / 0.5); }
+.idc-holo svg { width: 5.4cqw; height: 5.4cqw; }
+.idc-shine { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.17) 48%, rgb(170 225 255 / 0.1) 53%, transparent 62%); background-size: 260% 100%; background-position: var(--shine, 120%) 0; }
+.idc.is-new .idc-shine { animation: idc-shine 1.6s 0.25s ease-out both; }
+@keyframes idc-shine { from { background-position: 130% 0; } to { background-position: -40% 0; } }
+.idc-stamp { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-11deg); padding: 0.6cqw 4cqw; border: 0.8cqw solid #ff8577; border-radius: 1.6cqw; font: 700 8cqw/1.3 var(--font-display); color: #ff9c90; background: rgb(20 8 6 / 0.72); white-space: nowrap; }
+.idc-rules { position: absolute; inset: 15.4cqw 4cqw auto; display: grid; gap: 1.2cqw; font-size: 2.95cqw; list-style: none; padding: 0; margin: 0; }
+.idc-rules li { display: flex; gap: 1.8cqw; }
+.idc-rules li::before { content: ""; flex: none; width: 1.5cqw; height: 1.5cqw; margin-top: 1.25cqw; background: var(--foil); transform: rotate(45deg); }
+
+/* กำลังพิมพ์บัตร: บัตรค่อย ๆ โผล่จากช่องเครื่องพิมพ์ */
+.idc-press { position: relative; max-width: 34rem; margin-inline: auto; padding-top: 0.9rem; overflow: hidden; }
+.idc-press::before { content: ""; position: absolute; z-index: 2; inset: 0 0 auto; height: 1.1rem; border-radius: 0.6rem; background: linear-gradient(#4b5a4c, #1b241c); box-shadow: inset 0 -0.3rem 0 #0a0f0b, 0 0.7rem 1rem -0.4rem rgb(0 0 0 / 0.8); }
+.idc-out { transition: transform 1.1s linear; }
+.idc-beam { position: absolute; z-index: 1; top: 1rem; left: 3%; right: 3%; height: 2px; background: var(--color-gold); box-shadow: 0 0 16px 3px rgb(247 207 107 / 0.55); animation: breathe 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .idc-flip, .idc-out { transition: none; } .idc.is-new .idc-shine, .idc-beam { animation: none; } }

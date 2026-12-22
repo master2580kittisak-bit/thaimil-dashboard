@@ -18,12 +18,12 @@ const derive = (password: string, salt: Buffer) =>
     scrypt(password.normalize("NFKC"), salt, 32, { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))),
   );
 
-async function hashPassword(password: string): Promise<string> {
+export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   return `scrypt$${salt.toString("base64url")}$${(await derive(password, salt)).toString("base64url")}`;
 }
 
-async function checkPassword(password: string, stored: string): Promise<boolean> {
+export async function checkPassword(password: string, stored: string): Promise<boolean> {
   const [, salt, hash] = stored.split("$");
   const expected = Buffer.from(hash!, "base64url");
   return timingSafeEqual(await derive(password, Buffer.from(salt!, "base64url")), expected);

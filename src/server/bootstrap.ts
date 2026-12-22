@@ -6,6 +6,8 @@ import { discordOAuth } from "./services/auth.js";
 import { createGameStage } from "./services/gameStage.js";
 import { createNotifier } from "./services/discordLog.js";
 import { createFeedPoster } from "./services/gameFeed.js";
+import { createCardBoard } from "./services/cardBoard.js";
+import { issueDue } from "./services/idCards.js";
 import { createJobs } from "./services/jobs.js";
 import { createPrizeBoard, runPrizes } from "./services/prizeBoard.js";
 import { openCloud } from "./services/openCloud.js";
@@ -35,7 +37,11 @@ export async function createServer(options: Pick<Deps, "background" | "autoJobs"
   const board = createTrainingBoard(db, { botToken: config.DISCORD_BOT_TOKEN, channelId: config.DISCORD_TRAINING_CHANNEL_ID, baseUrl: config.BASE_URL });
   const stage = createGameStage(db, cloud, STAGE_READY && !!config.ROBLOX_API_KEY);
   const prizeBoard = createPrizeBoard(db, config.DISCORD_BOT_TOKEN, config.BASE_URL);
-  const jobs = createJobs(db, syncer, processUnits, notify, () => board.runDue(), () => stage.sync(), () => runPrizes(db, cloud, prizeBoard));
+  const cardBoard = createCardBoard(db, config.DISCORD_BOT_TOKEN, config.DISCORD_GUILD_ID, config.BASE_URL);
+  const jobs = createJobs(db, syncer, processUnits, notify, () => board.runDue(), () => stage.sync(), () => runPrizes(db, cloud, prizeBoard), async () => {
+    await issueDue({ db, cloud });
+    await cardBoard();
+  });
 
   const app = await buildApp({
     ...options,
@@ -50,6 +56,7 @@ export async function createServer(options: Pick<Deps, "background" | "autoJobs"
     jobs,
     board,
     prizeBoard,
+    cardBoard,
     stage,
     discord: discordOAuth(
       config.DISCORD_CLIENT_ID,

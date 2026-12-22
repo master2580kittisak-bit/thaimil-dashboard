@@ -3,6 +3,8 @@ import {
   Activity as ActivityIcon,
   House,
   Gift,
+  IdCard,
+  ScanSearch,
   Landmark,
   Link2,
   Images,
@@ -39,11 +41,11 @@ import {
   Users,
       type LucideIcon,
 } from "lucide-react";
-import { canCreateUnit, linkPower } from "../../src/server/services/levels";
+import { canCheckCards, canCreateUnit, linkPower } from "../../src/server/services/levels";
 import { STAGE_READY } from "../../src/server/services/stageOptions";
 import type { Me } from "./api";
 
-export type Page = "home" | "bank" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
+export type Page = "home" | "idcard" | "cardcheck" | "bank" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
 
 export const GROUPS = ["หน้าหลัก", "ของฉัน", "การฝึก", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 export type Group = (typeof GROUPS)[number];
@@ -53,6 +55,7 @@ interface PageInfo { id: Page; label: string; hint: string; icon: LucideIcon; gr
 export const PAGES: PageInfo[] = [
   { id: "home", label: "หน้าหลัก", hint: "สิ่งที่ต้องทำและข่าวล่าสุด", icon: House, group: "หน้าหลัก", needs: [], show: (me) => me.user.status !== "suspended" },
   { id: "profile", label: "โปรไฟล์", hint: "ข้อมูล บัญชี Roblox และสังกัด", icon: UserRound, group: "ของฉัน", needs: [] },
+  { id: "idcard", label: "บัตรประจำตัว", hint: "ทำบัตรและดูบัตรของฉัน", icon: IdCard, group: "ของฉัน", needs: [], show: (me) => me.user.status !== "suspended" },
   { id: "bank", label: "บัญชีเงินในเกม", hint: "ยอดเงิน เงินรอเข้า และรายการโอน", icon: Landmark, group: "ของฉัน", needs: [], show: (me) => me.user.status !== "suspended" },
   { id: "prizes", label: "จับรางวัล", hint: "เลือกเลขฟรี ลุ้นเงินในเกมทุกวันอาทิตย์", icon: Gift, group: "ของฉัน", needs: [], show: (me) => me.user.status !== "suspended" },
   { id: "points", label: "คะแนนและยศ", hint: "คะแนนเลื่อนยศและความประพฤติ", icon: TrendingUp, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
@@ -76,6 +79,7 @@ export const PAGES: PageInfo[] = [
   { id: "zones", label: "ล็อกโซนลานฝึก", hint: "ปิดลานฝึกไม่ให้คนนอกเข้า", icon: Lock, group: "ครูฝึก", needs: [], activeOnly: true, show: (me) => STAGE_READY && me.trainer.zone },
   { id: "gameannounce", label: "ประกาศในแมพ", hint: "ส่งข้อความขึ้นกลางจอในเกม", icon: RadioTower, group: "ครูฝึก", needs: [], activeOnly: true, show: (me) => STAGE_READY && me.trainer.assign },
   { id: "overview", label: "ภาพรวม", hint: "ตัวเลขสมาชิกและการซิงก์", icon: LayoutDashboard, group: "ผู้บังคับบัญชา", needs: ["page.admin"] },
+  { id: "cardcheck", label: "ตรวจบัตรประจำตัว", hint: "ค้นด้วยเลขบัตรหรือชื่อ", icon: ScanSearch, group: "ผู้บังคับบัญชา", needs: [], show: (me) => canCheckCards({ status: me.user.status, isOwner: me.isOwner, level: me.level, roles: me.roles }) },
   { id: "trainreview", label: "ตรวจการฝึก", hint: "อนุมัติผลการฝึก", icon: Stamp, group: "ผู้บังคับบัญชา", needs: [], show: (me) => me.trainer.override },
   { id: "members", label: "สมาชิก", hint: "ค้นหาและจัดการสมาชิก", icon: Users, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view"] },
   { id: "activity", label: "ความเคลื่อนไหว", hint: "ใครทำอะไรเมื่อไร", icon: ActivityIcon, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view", "member.activity"] },

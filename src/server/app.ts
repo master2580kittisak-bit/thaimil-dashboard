@@ -1,6 +1,9 @@
 import { BANK_TOPIC, bankSync, bankSyncSchema, GAME_BANK_PATH } from "./services/bank.js";
 import { createPrizeBoard, runPrizes, type PrizeBoard } from "./services/prizeBoard.js";
 import { currentRound, drawDue } from "./services/prizes.js";
+import { createCardBoard } from "./services/cardBoard.js";
+import { cardSources, GAME_IDCARD_PATH, gameCards, gameCardSchema, issueDue, type CardSources } from "./services/idCards.js";
+import { idCardRoutes } from "./routes/idCards.js";
 import { linkRoutes } from "./routes/links.js";
 import { prizeRoutes } from "./routes/prizes.js";
 import { existsSync } from "node:fs";
@@ -56,6 +59,8 @@ export interface Deps {
   stage?: GameStage;
   /** ทำงานต่อหลังตอบผู้ใช้แล้ว (บน Vercel คือ waitUntil) */
   prizeBoard?: PrizeBoard;
+  cardBoard?: () => Promise<void>;
+  cardSources?: CardSources;
   background?: (task: Promise<unknown>) => void;
   /** true = ให้คำขอของผู้ใช้ช่วยขยับงานค้าง (ใช้เมื่อไม่มีตัวจับเวลารันค้าง) */
   autoJobs?: boolean;
@@ -105,7 +110,8 @@ export async function buildApp(deps: Deps) {
       route !== GAME_PERMISSION_PATH &&
       route !== GAME_RANK1_PATH &&
       route !== GAME_SCOUT_PATH &&
-      route !== GAME_BANK_PATH
+      route !== GAME_BANK_PATH &&
+      route !== GAME_IDCARD_PATH
     ) {
       return reply.code(403).send({ error: "คำขอมาจากต้นทางที่ไม่อนุญาต" });
     }
@@ -132,8 +138,14 @@ export async function buildApp(deps: Deps) {
   const stage = deps.stage ?? createGameStage(deps.db, cloud, !!deps.cloud || !!config.ROBLOX_API_KEY);
   const prizeBoard = deps.prizeBoard ?? createPrizeBoard(deps.db, config.DISCORD_BOT_TOKEN, config.BASE_URL);
   const prizeTick = () => runPrizes(deps.db, cloud, prizeBoard);
+  const cardBoard = deps.cardBoard ?? createCardBoard(deps.db, config.DISCORD_BOT_TOKEN, config.DISCORD_GUILD_ID, config.BASE_URL);
+  const cards = { db: deps.db, cloud, sources: deps.cardSources ?? cardSources(config.DISCORD_BOT_TOKEN, config.DISCORD_GUILD_ID) };
+  const cardTick = async () => {
+    await issueDue(cards);
+    await cardBoard();
+  };
   const jobs =
-    deps.jobs ?? createJobs(deps.db, syncer, processUnits, deps.notify ?? (async () => {}), () => board.runDue(), () => stage.sync(), prizeTick);
+    deps.jobs ?? createJobs(deps.db, syncer, processUnits, deps.notify ?? (async () => {}), () => board.runDue(), () => stage.sync(), prizeTick, cardTick);
   const robloxGroup = deps.groupApi ?? groupApi(config.ROBLOX_GROUP_API_KEY || config.ROBLOX_API_KEY, config.ROBLOX_GROUP_ID);
   const group = createGroupService(deps.db, robloxGroup);
   const alert = deps.alert ?? discordAlerter(config.DISCORD_BOT_TOKEN, config.DISCORD_RANK_CHANNEL_ID);
@@ -183,6 +195,7 @@ export async function buildApp(deps: Deps) {
     syncer,
     training,
     prizes: { roblox: deps.roblox, cloud, changed: () => prizeBoard.sync() },
+    cards: { ...cards, roblox: deps.roblox, baseUrl: config.BASE_URL, changed: cardBoard },
     publicKeyHex: config.DISCORD_PUBLIC_KEY,
     guildId: config.DISCORD_GUILD_ID,
     appId: config.DISCORD_CLIENT_ID,
@@ -232,6 +245,17 @@ export async function buildApp(deps: Deps) {
     },
   );
 
+  // บัตรประจำตัวของผู้เล่นที่ออนไลน์ และเปิดเลขบัตรของตัวเองด้วยรหัส
+  app.post(
+    GAME_IDCARD_PATH,
+    {
+      bodyLimit: 8 * 1024,
+      config: { rateLimit: { max: 1200, timeWindow: "1 minute" } },
+      onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization),
+    },
+    async (req) => gameCards(cards, config.ROBLOX_UNIVERSE_ID, gameCardSchema.parse(req.body)),
+  );
+
   app.post(
     GAME_LINK_PATH,
     {
@@ -256,6 +280,7 @@ export async function buildApp(deps: Deps) {
   }
   authRoutes(app, { ...deps, group });
   linkRoutes(app, { db: deps.db, authed: authorizer(deps.db) });
+  idCardRoutes(app, { ...cards, authed: authorizer(deps.db) });
   prizeRoutes(app, { db: deps.db, config, cloud, authed: authorizer(deps.db), changed: () => background(prizeBoard.sync()) });
   apiRoutes(app, { ...deps, stage, points, assignments, training, scoutTraining, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 

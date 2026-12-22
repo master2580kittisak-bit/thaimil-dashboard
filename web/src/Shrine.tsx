@@ -8,7 +8,7 @@ import photos from "./shrinePhotos.json";
 import "./shrineFrame.css";
 import "./shrine.css";
 
-const PLACE_URL = "https://www.roblox.com/games/114135794069192";
+export const PLACE_URL = "https://www.roblox.com/games/114135794069192";
 const file = (id: string, kind: string) => `/shrine/${id}${kind}`;
 
 /** ลายมุมกรอบ (scripts/souvenir.py อ่านเส้นนี้ไปใช้ด้วย) */
