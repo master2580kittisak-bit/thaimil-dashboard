@@ -1,4 +1,5 @@
 /** ปุ่มบัตรประจำตัวใน Discord: ทำบัตรทั้งสองใบ ดูบัตรตัวเอง และเช็กบัตรคนอื่น (คำตอบเห็นเฉพาะคนกด) */
+import { confirmLink, scanCards } from "../services/cardLink.js";
 import { ActionError } from "../services/errors.js";
 import { esc } from "../services/gameFeed.js";
 import {
@@ -9,11 +10,11 @@ import type { RobloxApi } from "../services/roblox.js";
 import type { Reply } from "./prizeButtons.js";
 
 // ลงท้าย form = เปิดหน้าต่างพิมพ์, do = ส่งหน้าต่างกลับมา
-const ACTIONS = ["main", "discord", "mine", "check", "map", "mainform", "maindo", "discordform", "discorddo", "showform", "showdo", "checkdo"] as const;
+const ACTIONS = ["main", "discord", "mine", "check", "map", "mainform", "maindo", "discordform", "discorddo", "showform", "showdo", "checkdo", "linkform", "linkdo", "linkok"] as const;
 export type CardClick = (typeof ACTIONS)[number];
 export const parseCardId = (customId: unknown): CardClick | null => ACTIONS.find((a) => `idcard:${a}` === customId) ?? null;
 /** คำตอบใหม่เมื่อกดจากแผงสาธารณะ นอกนั้นแก้ข้อความเดิม */
-export const cardOpensNew = (a: CardClick) => a === "main" || a === "discord" || a === "mine" || a === "checkdo";
+export const cardOpensNew = (a: CardClick) => a === "main" || a === "discord" || a === "mine" || a === "checkdo" || a === "linkdo";
 
 const input = (custom_id: string, label: string, min: number, max: number, placeholder: string, value?: string) => ({
   type: 1,
@@ -29,6 +30,10 @@ export const cardModal = (a: CardClick) =>
   : a === "discordform" ? modal("discorddo", "ยืนยันทำบัตรดิสคอร์ด", input("pin", "รหัสล็อกบัตร 6 หลัก", 6, 6, "รหัสที่ตั้งตอนทำบัตรหลัก"))
   : a === "showform" ? modal("showdo", "ดูเลขบัตรของฉัน", input("pin", "รหัสล็อกบัตร 6 หลัก", 6, 6, "ใส่ผิด 5 ครั้งบัตรล็อก 15 นาที"))
   : a === "check" ? modal("checkdo", "เช็กบัตรคนอื่น", input("name", "ชื่อผู้ใช้ Roblox", 3, 20, "ไม่ใช่ชื่อที่แสดง"))
+  : a === "linkform"
+    ? modal("linkdo", "ยืนยันบัตร 2 ใบ",
+        { type: 18, label: "รหัสเชื่อม 6 ตัว", description: "เปิดเว็บหน้าบัตรประจำตัว กดเริ่มเชื่อม Discord", component: { type: 4, custom_id: "code", style: 1, min_length: 6, max_length: 6, required: true } },
+        { type: 18, label: "รูปบัตรทั้ง 2 ใบ", description: "ใช้รูปที่กดดาวน์โหลดจากเว็บ (บัตรหลัก + บัตรดิสคอร์ด)", component: { type: 19, custom_id: "files", min_values: 2, max_values: 2, required: true } })
   : null;
 
 /** วว/ดด/ปปปป รับทั้ง พ.ศ. และ ค.ศ. */
@@ -42,7 +47,7 @@ export function thaiDate(s: string): string {
 const button = (action: CardClick, label: string, style: number, disabled = false) => ({ type: 2, style, label, custom_id: `idcard:${action}`, disabled });
 const row = (...components: object[]) => ({ type: 1, components });
 const unix = (d: string | Date) => Math.floor(new Date(d).getTime() / 1000);
-const STATUS: Record<CardView["status"], string> = { making: "⏳ กำลังทำบัตร", active: "✅ ใช้งานได้", expired: "⌛ หมดอายุ", revoked: "⛔ ถูกยกเลิก", suspended: "⛔ บัญชีถูกระงับ" };
+const STATUS: Record<CardView["status"], string> = { making: "⏳ กำลังทำบัตร", active: "✅ ใช้งานได้", expired: "⌛ หมดอายุ", revoked: "⛔ ถูกยกเลิก", suspended: "⛔ บัญชีถูกระงับ", frozen: "🧊 ถูกอายัด" };
 
 function cardEmbed(c: CardView, photo = false) {
   const f = (name: string, value: string | null) => ({ name, value: esc(value || "-"), inline: true });
@@ -52,7 +57,8 @@ function cardEmbed(c: CardView, photo = false) {
     description: [
       `## ${esc(c.kind === "main" ? `${c.firstName} ${c.lastName}` : c.discordName)}`,
       "เลขประจำตัว `9 •••• ••••• •• •` 🔒",
-      c.status === "making" ? `${STATUS.making} เสร็จ <t:${unix(c.readyAt)}:R>` : STATUS[c.status] + (c.status === "revoked" && c.revokeNote ? `: ${esc(c.revokeNote)}` : ""),
+      c.status === "making" ? `${STATUS.making} เสร็จ <t:${unix(c.readyAt)}:R>` : STATUS[c.status] + (c.status === "revoked" && c.revokeNote ? `: ${esc(c.revokeNote)}` : c.status === "frozen" && c.freezeNote ? `: ${esc(c.freezeNote)}` : ""),
+      ...(c.verified ? ["🔗 ยืนยันตัวตนกับ Discord แล้ว"] : []),
     ].join("\n"),
     fields:
       c.kind === "main"
@@ -125,6 +131,9 @@ async function mine(deps: CardBotDeps, userId: number, notice = ""): Promise<Rep
         button("mine", "รีเฟรช", 2),
         ...webButton(deps, "ดูบัตรสวย ๆ บนเว็บ", "idcard"),
       ),
+      ...(me.main?.status === "active" && me.discord?.status === "active" && !me.main.verified
+        ? [row(button("linkform", "เชื่อมบัตร 2 ใบกับ Discord", 3), ...webButton(deps, "ลืมรหัส 6 หลัก", "idcard"))]
+        : cards.length ? webButton(deps, "ลืมรหัส 6 หลัก", "idcard").map((b) => row(b)) : []),
     ],
   };
 }
@@ -142,6 +151,7 @@ export async function handleCardClick(deps: CardBotDeps, action: CardClick, disc
       const has = (c?: CardView) => (c ? STATUS[c.status] : "❌ ยังไม่ได้ไปทำบัตร");
       return {
         content: `**${esc(user.name)}**\nบัตรหลัก: ${has(main)}\nบัตรดิสคอร์ด: ${has(discord)}`,
+        // เหตุผลอายัดเป็นเรื่องของเจ้าของบัตร จึงแสดงเฉพาะบัตรที่ใช้ได้
         embeds: [main, discord].filter((c) => c?.status === "active").map((c) => cardEmbed(c!)),
       };
     }
@@ -188,12 +198,48 @@ export async function handleCardClick(deps: CardBotDeps, action: CardClick, disc
         for (const k of kinds) lines.push(`${KIND_NAME[k]}: ||\`${(await revealNumber(db, id, k, pin)).replace(/^(.)(.{4})(.{5})(..)(.)$/, "$1 $2 $3 $4 $5")}\`||`);
         return await mine(deps, id, lines.join("\n") || "ยังไม่มีบัตรที่ใช้งานได้");
       }
+      case "linkdo": {
+        const { main, discord } = await scanCards(deps, id, values.code ?? "", (values.files ?? "").split("\n").filter(Boolean));
+        return {
+          content: "",
+          embeds: [
+            {
+              title: "🔎 ผลการสแกนบัตร",
+              color: 0x34e3a6,
+              description: [
+                "✅ อ่าน QR ได้ทั้ง 2 ใบ", "✅ เป็นบัตรของคุณ และเป็นใบล่าสุด", "✅ บัตรยังใช้งานได้ ไม่ถูกอายัด", "👉 ตรวจข้อมูลด้านล่าง แล้วกดยืนยัน", "⬜ ลงลายมือชื่อรับเอกสารบนเว็บ",
+              ].join("\n"),
+              fields: [
+                { name: "ชื่อบนบัตรหลัก", value: esc(`${main!.firstName} ${main!.lastName}`), inline: true },
+                { name: "Roblox", value: esc(main!.roblox ?? "-"), inline: true },
+                { name: "ยศ", value: esc(main!.rank ?? "-"), inline: true },
+                { name: "ชื่อบนบัตรดิสคอร์ด", value: esc(discord!.discordName), inline: true },
+              ],
+              footer: { text: "ถ้าข้อมูลไม่ตรง อย่ากดยืนยัน ให้แก้บนเว็บก่อน" },
+            },
+          ],
+          components: [row(button("linkok", "ข้อมูลถูกต้อง ยืนยัน", 3), button("linkform", "สแกนใหม่", 2))],
+        };
+      }
+      case "linkok":
+        await confirmLink(deps, id);
+        return {
+          content: "✅ ยืนยันแล้ว เอกสารของคุณพร้อมบนเว็บ เข้าไปลงลายมือชื่อและโหลดเก็บไว้ได้เลย",
+          embeds: [],
+          components: deps.baseUrl.startsWith("https://") ? [row(...webButton(deps, "ไปรับเอกสาร", "idcard"))] : [],
+        };
       default:
         return await mine(deps, id);
     }
   } catch (err) {
     const text = err instanceof ActionError ? err.message : "เกิดข้อผิดพลาดในระบบ ลองใหม่อีกครั้ง";
     if (!(err instanceof ActionError)) console.error("bot idcard:", (err as Error).message);
+    if (action.startsWith("link"))
+      return {
+        content: `⚠️ ${text}`,
+        embeds: [],
+        components: [row(button("linkform", "ลองใหม่", 3), ...webButton(deps, "เปิดเว็บ", "idcard"))],
+      };
     if (action === "checkdo") return `⚠️ ${text}`;
     // คงปุ่มไว้ให้ลองใหม่ได้ทันที
     const [u] = await db.query<{ id: number }>("SELECT id FROM users WHERE discord_id=$1", [discordId]).catch(() => []);

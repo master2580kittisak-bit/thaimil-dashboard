@@ -7,7 +7,7 @@ import { time } from "./shared";
 
 interface Movement { id: string; kind: "out" | "in" | "prize"; who: string; amount: number; at: string; done: boolean }
 interface Bank {
-  account: { username: string; robloxId: string; unavailable: boolean; money?: number | null; rank?: string | null; team?: string | null; waiting?: number } | null;
+  account: { username: string; robloxId: string; unavailable: boolean; money?: number | null; rank?: string | null; team?: string | null; waiting?: number; frozen?: { reason: string; at: string } | null } | null;
   history: Movement[];
   /** แมพที่เปิดอยู่มีธนาคารแล้ว */
   live: boolean;
@@ -62,6 +62,7 @@ export function BankPage({ onProfile, onPrizes }: { onProfile: () => void; onPri
   return (
     <div className="space-y-4">
       {error && <Notice tone="danger">{error}</Notice>}
+      {a.frozen && <Notice tone="danger">บัญชีถูกอายัดเมื่อ {time(a.frozen.at)}: {a.frozen.reason} โอนเงินไม่ได้ และเงินที่รอเข้าถูกพักไว้ ติดต่อผู้บัญชาการสูงสุดหรือเจ้าของแมพ</Notice>}
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <section className="bank-card relative overflow-hidden rounded-3xl border border-gold/35 p-5 sm:p-7">
           <div className="flex items-start justify-between gap-3">

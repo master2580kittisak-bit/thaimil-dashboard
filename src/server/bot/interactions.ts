@@ -97,7 +97,18 @@ export function interactionRoutes(app: FastifyInstance, deps: InteractionDeps) {
 
       const prize = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parsePrizeId(i.data?.custom_id) : null;
       const click = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parseCustomId(i.data?.custom_id) : null;
-      const card = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parseCardId(i.data?.custom_id) : null;
+      const card = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parseCardId(i.data?.custom_id) : i.type === COMMAND && i.data?.name === "ยืนยันบัตร" ? "linkdo" : null;
+      /** ค่าที่ส่งมากับบัตร: จากหน้าต่างพิมพ์ หรือจากคำสั่ง ไฟล์แนบเปลี่ยนเป็นลิงก์ให้แล้ว */
+      const cardValues = (): Record<string, string> => {
+        if (i.type === COMPONENT) return {};
+        const url = (id: string) => i.data.resolved?.attachments?.[id]?.url as string | undefined;
+        if (i.type === COMMAND) return { code: option("รหัส") ?? "", files: ["บัตรหลัก", "บัตรดิสคอร์ด"].map((n) => url(option(n) ?? "")).filter(Boolean).join("\n") };
+        const files = (i.data.components as { component?: { custom_id: string; values?: string[]; value?: string } }[]).flatMap((c) => c.component ?? []);
+        return {
+          ...modalValues(i.data.components),
+          ...Object.fromEntries(files.map((c) => [c.custom_id, c.values ? c.values.map(url).filter(Boolean).join("\n") : (c.value ?? "")])),
+        };
+      };
       if (i.type !== COMMAND && !click && !prize && !card) return reply.code(400).send({ error: "unsupported" });
       if (deps.guildId && i.guild_id !== deps.guildId)
         return { type: 4, data: { content: "บอทนี้ใช้ได้เฉพาะในเซิร์ฟเวอร์ของ ทหารสยาม | RTA", flags: EPHEMERAL } };
@@ -119,7 +130,7 @@ export function interactionRoutes(app: FastifyInstance, deps: InteractionDeps) {
         sent
           .then(async () => {
             const content = card
-              ? await handleCardClick({ db: deps.db, ...deps.cards }, card, actorDiscordId, i.type === MODAL_SUBMIT ? modalValues(i.data.components) : {})
+              ? await handleCardClick({ db: deps.db, ...deps.cards }, card, actorDiscordId, cardValues())
               : prize
               ? await handlePrizeClick({ db: deps.db, ...deps.prizes }, prize, actorDiscordId, modalValues(i.data.components).value)
               : click

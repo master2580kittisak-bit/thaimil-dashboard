@@ -5,6 +5,7 @@ import {
   Gift,
   IdCard,
   ScanSearch,
+  Vault,
   Landmark,
   Link2,
   Images,
@@ -41,11 +42,11 @@ import {
   Users,
       type LucideIcon,
 } from "lucide-react";
-import { canCheckCards, canCreateUnit, linkPower } from "../../src/server/services/levels";
+import { canCheckCards, CARD_REVOKE_LEVEL, canCreateUnit, linkPower } from "../../src/server/services/levels";
 import { STAGE_READY } from "../../src/server/services/stageOptions";
 import type { Me } from "./api";
 
-export type Page = "home" | "idcard" | "cardcheck" | "bank" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
+export type Page = "home" | "idcard" | "cardcheck" | "carddesk" | "bank" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
 
 export const GROUPS = ["หน้าหลัก", "ของฉัน", "การฝึก", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 export type Group = (typeof GROUPS)[number];
@@ -80,6 +81,7 @@ export const PAGES: PageInfo[] = [
   { id: "gameannounce", label: "ประกาศในแมพ", hint: "ส่งข้อความขึ้นกลางจอในเกม", icon: RadioTower, group: "ครูฝึก", needs: [], activeOnly: true, show: (me) => STAGE_READY && me.trainer.assign },
   { id: "overview", label: "ภาพรวม", hint: "ตัวเลขสมาชิกและการซิงก์", icon: LayoutDashboard, group: "ผู้บังคับบัญชา", needs: ["page.admin"] },
   { id: "cardcheck", label: "ตรวจบัตรประจำตัว", hint: "ค้นด้วยเลขบัตรหรือชื่อ", icon: ScanSearch, group: "ผู้บังคับบัญชา", needs: [], show: (me) => canCheckCards({ status: me.user.status, isOwner: me.isOwner, level: me.level, roles: me.roles }) },
+  { id: "carddesk", label: "หลังบ้านบัตรและเงิน", hint: "อายัดบัตร อายัดเงิน และคำร้องเรื่องรหัส", icon: Vault, group: "ผู้บังคับบัญชา", needs: [], activeOnly: true, show: (me) => me.isOwner || me.level >= CARD_REVOKE_LEVEL },
   { id: "trainreview", label: "ตรวจการฝึก", hint: "อนุมัติผลการฝึก", icon: Stamp, group: "ผู้บังคับบัญชา", needs: [], show: (me) => me.trainer.override },
   { id: "members", label: "สมาชิก", hint: "ค้นหาและจัดการสมาชิก", icon: Users, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view"] },
   { id: "activity", label: "ความเคลื่อนไหว", hint: "ใครทำอะไรเมื่อไร", icon: ActivityIcon, group: "ผู้บังคับบัญชา", needs: ["page.members", "member.view", "member.activity"] },

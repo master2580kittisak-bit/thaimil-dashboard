@@ -48,8 +48,10 @@ async function transfer(db: Db, t: BankSync["transfers"][number]): Promise<{ id:
         WHERE from_id=$1 AND status='ok' AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Bangkok') AT TIME ZONE 'Asia/Bangkok'`,
       [t.from],
     );
+    const [frozen] = await q.query("SELECT 1 FROM bank_freezes WHERE roblox_id=$1", [t.from]);
     const reason =
-      t.from === t.to ? "โอนให้ตัวเองไม่ได้"
+      frozen ? "บัญชีของคุณถูกอายัด โอนเงินไม่ได้ ดูรายละเอียดบนเว็บ"
+      : t.from === t.to ? "โอนให้ตัวเองไม่ได้"
       : t.amount < TRANSFER_MIN || t.amount > TRANSFER_MAX ? `โอนได้ครั้งละ ${TRANSFER_MIN} ถึง ${TRANSFER_MAX.toLocaleString("en-US")} บาท`
       : day!.sum + t.amount > TRANSFER_DAILY ? `เกินเพดานโอนวันละ ${TRANSFER_DAILY.toLocaleString("en-US")} บาท`
       : null;
@@ -96,7 +98,8 @@ export async function bankSync(db: Db, universeId: string, body: BankSync, nudge
   const credits = body.online.length
     ? await db.query(
         `SELECT id::text, roblox_id AS "robloxId", amount, kind, note FROM bank_credits
-          WHERE paid_at IS NULL AND roblox_id=ANY($1) ORDER BY created_at LIMIT 100`,
+          WHERE paid_at IS NULL AND roblox_id=ANY($1)
+            AND NOT EXISTS (SELECT 1 FROM bank_freezes f WHERE f.roblox_id=bank_credits.roblox_id) ORDER BY created_at LIMIT 100`,
         [body.online],
       )
     : [];
@@ -113,12 +116,15 @@ export interface Account {
   rank: string | null;
   team: string | null;
   waiting: number;
+  /** ถูกอายัด: โอนออกไม่ได้ และเงินรอเข้าถูกพักไว้ */
+  frozen: { reason: string; at: string } | null;
 }
 /** ยอดล่าสุดที่แมพบันทึกไว้ (แมพบันทึกทุก 1 นาทีและตอนออกเกม) */
 export async function account(q: Queryable, cloud: Pick<OpenCloud, "readEntry">, id: string): Promise<Account> {
-  const [entry, [row]] = await Promise.all([
+  const [entry, [row], [frozen]] = await Promise.all([
     cloud.readEntry(id),
     q.query<{ sum: number }>("SELECT COALESCE(sum(amount),0)::int AS sum FROM bank_credits WHERE roblox_id=$1 AND paid_at IS NULL", [id]),
+    q.query<{ reason: string; at: string }>("SELECT reason, frozen_at AS at FROM bank_freezes WHERE roblox_id=$1", [id]),
   ]);
   const data = (entry && typeof entry === "object" ? entry : null) as Record<string, unknown> | null;
   const text = (v: unknown) => (typeof v === "string" && v ? v.slice(0, 60) : null);
@@ -127,5 +133,6 @@ export async function account(q: Queryable, cloud: Pick<OpenCloud, "readEntry">,
     rank: text(data?.Rank),
     team: text(data?.Team),
     waiting: row!.sum,
+    frozen: frozen ?? null,
   };
 }

@@ -21,6 +21,8 @@ import { PrizesPage } from "./Prizes";
 import { GameFeed } from "./GameFeed";
 import { Handbook } from "./Handbook";
 import { Home } from "./Home";
+import { CardDeskPage } from "./CardDesk";
+import { CardVerify } from "./CardVerify";
 import { CardCheckPage, IdCardPage } from "./IdCard";
 import { LinksPage } from "./Links";
 import { Login } from "./Login";
@@ -68,6 +70,7 @@ function App() {
   });
   // ?page= ใช้กับลิงก์จาก Discord หน้าที่ไม่มีสิทธิ์จะตกไปหน้าโปรไฟล์เอง
   const [page, setPage] = useState<Page>(pageFromUrl);
+  const [scan, setScan] = useState(() => new URLSearchParams(location.search).get("card"));
   // หน้าอยู่ในลิงก์: ปุ่มย้อนกลับของมือถือและเบราว์เซอร์พากลับหน้าก่อน ไม่หลุดออกจากเว็บ
   const navigate = useCallback((next: Page) => {
     if (next !== pageFromUrl()) history.pushState(null, "", next === "shrine" ? "/" : `/?page=${next}`);
@@ -99,6 +102,8 @@ function App() {
   useEffect(installClickSounds, []);
   useEffect(installSpotlight, []);
 
+  // สแกน QR บนบัตร
+  if (scan) return <CardVerify token={scan} onEnter={() => { setScan(null); navigate("home"); }} />;
   // ไม่ต้องเข้าสู่ระบบ และไม่ต้องรอข้อมูลบัญชี
   if (page === "shrine") return <Shrine signedIn={!!me} onEnter={() => navigate("home")} />;
   if (me === undefined)
@@ -156,6 +161,7 @@ function App() {
       {current === "roles" && <Roles me={me} onChanged={load} />}
       {current === "idcard" && <IdCardPage me={me} onNavigate={navigate} />}
       {current === "cardcheck" && <CardCheckPage />}
+      {current === "carddesk" && <CardDeskPage isOwner={me.isOwner} />}
       {current === "links" && <LinksPage me={me} onHome={() => navigate("home")} />}
       {current === "logs" && <Logs />}
     </Shell>

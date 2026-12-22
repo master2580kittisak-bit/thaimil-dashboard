@@ -2,16 +2,17 @@
  * แจ้งอัปเดตระบบ: เด้งครั้งแรกที่เข้าเว็บหลังอัปเดต (จำต่อบัญชีในเบราว์เซอร์)
  * ประกาศรอบใหม่: เปลี่ยน RELEASE และรายการ ITEMS แล้วทุกคนจะเห็นอีกครั้งหนึ่ง
  */
-import { IdCard, LockKeyhole, MessageCircle, type LucideIcon } from "lucide-react";
+import { FileText, KeyRound, LockKeyhole, QrCode, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, Modal } from "./components";
 
-const RELEASE = "2026-12-22-idcard";
+const RELEASE = "2026-12-22-carddesk";
 
 const ITEMS: [LucideIcon, string, string][] = [
-  [IdCard, "บัตรประจำตัว (หลัก)", "แนบรูปตัวละคร กรอกข้อมูล แล้วรอ 5 นาที ได้บัตรพร้อมเลข 13 หลัก"],
-  [MessageCircle, "บัตรประจำตัวดิสคอร์ด", "ใบที่สองที่ทุกคนต้องมี ทำบนเว็บหรือกดปุ่มใน Discord ก็ได้"],
-  [LockKeyhole, "เลขบัตรเป็นความลับ", "ตั้งรหัส 6 หลักของตัวเอง ไม่มีใครเห็นเลขได้นอกจากคุณ"],
+  [QrCode, "บัตรมี QR และโหลดเป็นรูปได้", "สแกนแล้วรู้ทันทีว่าบัตรจริงไหม รูปที่โหลดปิดเลขบัตรไว้ให้"],
+  [FileText, "เชื่อมบัตร 2 ใบกับ Discord", "แนบรูปบัตรใน Discord ให้ระบบสแกน แล้วลงลายมือชื่อรับเอกสาร 4 ใบบนเว็บ"],
+  [KeyRound, "ลืมรหัส 6 หลัก", "ยื่นคำร้องที่หน้าบัตร เจ้าของแมพอนุมัติแล้วรับรหัสเริ่มต้น และตั้งรหัสใหม่ได้เลย"],
+  [LockKeyhole, "ใครเปิดเลขบัตรได้บ้าง", "คุณเอง และผู้ดูแลลำดับ 800 ขึ้นไปเมื่อจำเป็น ระบบบันทึกทุกครั้ง"],
 ];
 
 const storageKey = (userId: number) => `whatsnew:${userId}`;
@@ -58,7 +59,7 @@ export function WhatsNew({ userId, onOpen }: { userId: number; onOpen: () => voi
             onOpen();
           }}
         >
-          ไปทำบัตร
+          ไปหน้าบัตร
         </Button>
         <Button variant="primary" onClick={close}>รับทราบ</Button>
       </div>

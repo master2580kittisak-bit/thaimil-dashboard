@@ -280,7 +280,7 @@ export async function buildApp(deps: Deps) {
   }
   authRoutes(app, { ...deps, group });
   linkRoutes(app, { db: deps.db, authed: authorizer(deps.db) });
-  idCardRoutes(app, { ...cards, authed: authorizer(deps.db) });
+  idCardRoutes(app, { ...cards, baseUrl: config.BASE_URL, authed: authorizer(deps.db) });
   prizeRoutes(app, { db: deps.db, config, cloud, authed: authorizer(deps.db), changed: () => background(prizeBoard.sync()) });
   apiRoutes(app, { ...deps, stage, points, assignments, training, scoutTraining, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 

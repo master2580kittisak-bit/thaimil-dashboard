@@ -64,7 +64,7 @@ const Quiet = ({ children }: { children: ReactNode }) => <p className="m-auto px
 const Loading = () => <div className="space-y-2 p-2"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>;
 
 /** ทางลัดเรียงตามคนใช้: งานของทีมงานมาก่อน ถ้าไม่ใช่ทีมงานจะเหลือของสมาชิกทั่วไป */
-const SHORTCUTS: Page[] = ["idcard", "prizes", "bank", "cardcheck", "review", "traindesk", "assign", "trainer", "trainreview", "members", "overview", "profile", "mytrainings", "scoutcamp", "roster", "scores", "regiments", "handbook", "customize"];
+const SHORTCUTS: Page[] = ["idcard", "prizes", "bank", "cardcheck", "carddesk", "review", "traindesk", "assign", "trainer", "trainreview", "members", "overview", "profile", "mytrainings", "scoutcamp", "roster", "scores", "regiments", "handbook", "customize"];
 
 export function Home({ me, onNavigate, onChanged }: { me: Me; onNavigate: (p: Page) => void; onChanged: () => void }) {
   const active = me.user.status === "active";

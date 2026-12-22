@@ -1,32 +1,27 @@
 /** ทำบัตรประจำตัว ดูบัตรของตัวเอง และหน้าตรวจบัตรสำหรับลำดับ 400 ขึ้นไป */
 import {
-  ArrowLeft, ArrowRight, BadgeCheck, Ban, Camera, Check, Clock, ExternalLink, EyeOff, FlipHorizontal2, Gamepad2, IdCard as IdIcon, KeyRound,
+  ArrowLeft, ArrowRight, BadgeCheck, Ban, BellRing, Camera, Check, Clock, Download, ExternalLink, EyeOff, FlipHorizontal2, Gamepad2, IdCard as IdIcon, KeyRound,
   LoaderCircle, LockKeyhole, MessageCircle, RefreshCw, Search, UserRound,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { PinRequest } from "../../src/server/services/cardDesk";
+import type { PlayerNotice } from "../../src/server/services/idCards";
 import { BLOODS, CARD_MINUTES, CARD_STAGES, GENDERS } from "../../src/server/services/levels";
 import { api, ApiError, type Me } from "./api";
-import { Badge, Button, Card, cx, Empty, inputClass, Modal, Notice, Segmented, SkeletonRows, useFeedback, type Tone } from "./components";
-import { CARD_STATUS, IdCard, KIND_NAME, photoOf, type CardKind, type CardView } from "./IdCardFace";
+import { cardLink } from "./cardImage";
+import { CardLinkPanel, downloadCard, type LinkState } from "./CardLinkPanel";
+import { PinInput, PinModal } from "./CardPin";
+import { Badge, Button, Card, cx, Empty, inputClass, Modal, Notice, Segmented, SkeletonRows, useFeedback } from "./components";
+import { CARD_STATUS, CARD_TONE, IdCard, KIND_NAME, photoOf, type CardKind, type CardView } from "./IdCardFace";
 import { time } from "./shared";
 import { PLACE_URL } from "./Shrine";
 import { shrink } from "./upload";
 
 interface Step { key: "active" | "roblox" | "map" | "discord" | "main"; label: string; ok: boolean; hint: string }
-interface Mine { steps: Record<CardKind, Step[]>; checking: boolean; photo: number | null; hasPin: boolean; main: CardView | null; discord: CardView | null; now: number }
+interface Mine { steps: Record<CardKind, Step[]>; checking: boolean; photo: number | null; hasPin: boolean; starterPin: boolean; qr: Partial<Record<CardKind, string>>; notices: PlayerNotice[]; reset: PinRequest | null; link: LinkState; main: CardView | null; discord: CardView | null; now: number }
 
-const TONE: Record<CardView["status"], Tone> = { making: "warn", active: "ok", expired: "warn", revoked: "danger", suspended: "danger" };
 const MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 const PROVINCES = "กรุงเทพมหานคร กระบี่ กาญจนบุรี กาฬสินธุ์ กำแพงเพชร ขอนแก่น จันทบุรี ฉะเชิงเทรา ชลบุรี ชัยนาท ชัยภูมิ ชุมพร เชียงราย เชียงใหม่ ตรัง ตราด ตาก นครนายก นครปฐม นครพนม นครราชสีมา นครศรีธรรมราช นครสวรรค์ นนทบุรี นราธิวาส น่าน บึงกาฬ บุรีรัมย์ ปทุมธานี ประจวบคีรีขันธ์ ปราจีนบุรี ปัตตานี พระนครศรีอยุธยา พะเยา พังงา พัทลุง พิจิตร พิษณุโลก เพชรบุรี เพชรบูรณ์ แพร่ ภูเก็ต มหาสารคาม มุกดาหาร แม่ฮ่องสอน ยโสธร ยะลา ร้อยเอ็ด ระนอง ระยอง ราชบุรี ลพบุรี ลำปาง ลำพูน เลย ศรีสะเกษ สกลนคร สงขลา สตูล สมุทรปราการ สมุทรสงคราม สมุทรสาคร สระแก้ว สระบุรี สิงห์บุรี สุโขทัย สุพรรณบุรี สุราษฎร์ธานี สุรินทร์ หนองคาย หนองบัวลำภู อ่างทอง อำนาจเจริญ อุดรธานี อุตรดิตถ์ อุทัยธานี อุบลราชธานี".split(" ");
-
-const PinInput = ({ label, value, onChange, hint, autoFocus }: { label: string; value: string; onChange: (v: string) => void; hint?: string; autoFocus?: boolean }) => (
-  <label className="block text-sm">
-    {label}
-    <input className={cx(inputClass, "mt-1 text-center !text-2xl tracking-[0.5em]")} type="password" inputMode="numeric" autoComplete="off" pattern="\d{6}" maxLength={6} required autoFocus={autoFocus}
-      value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))} />
-    {hint && <span className="mt-1 block text-xs text-mute">{hint}</span>}
-  </label>
-);
 
 // ---------- ขั้นตอนที่ระบบตรวจเอง ----------
 function Checks({ steps, checking, busy, onMap, onNavigate }: { steps: Step[]; checking: boolean; busy: boolean; onMap: () => void; onNavigate: (p: "profile") => void }) {
@@ -100,11 +95,10 @@ function Making({ card, offset, onDone }: { card: CardView; offset: number; onDo
 }
 
 // ---------- บัตรที่ทำแล้ว ----------
-function Ready({ card, fresh, onRenew }: { card: CardView; fresh: boolean; onRenew: () => void }) {
+function Ready({ card, qr, fresh, onRenew, onPin }: { card: CardView; qr?: string; fresh: boolean; onRenew: () => void; onPin: () => void }) {
   const { toast } = useFeedback();
   const [flipped, setFlipped] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [changing, setChanging] = useState(false);
   const [pin, setPin] = useState("");
   const [number, setNumber] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -129,16 +123,29 @@ function Ready({ card, fresh, onRenew }: { card: CardView; fresh: boolean; onRen
   }
   const over = card.status === "revoked" || card.status === "expired";
   const canRenew = over || Date.now() - new Date(card.readyAt).getTime() > 86_400_000;
+  const frozen = card.status === "frozen";
+  async function download() {
+    setBusy(true);
+    try {
+      await downloadCard(card, qr!);
+    } catch (err) {
+      toast((err as Error).message || "สร้างรูปบัตรไม่สำเร็จ", "error");
+    }
+    setBusy(false);
+  }
   return (
     <div>
+      {frozen && <Notice tone="danger">บัตรนี้ถูกอายัด{card.freezeNote && `: ${card.freezeNote}`} ติดต่อผู้บัญชาการสูงสุดหรือเจ้าของแมพ</Notice>}
       {card.status === "revoked" && <Notice tone="danger">บัตรนี้ถูกยกเลิก{card.revokeNote && `: ${card.revokeNote}`} แก้ไขแล้วขอทำใหม่ได้ ใช้เลขเดิม</Notice>}
       {card.status === "expired" && <Notice>บัตรหมดอายุแล้ว ทำใหม่ได้ ใช้เลขเดิม</Notice>}
-      <div className="my-5"><IdCard card={card} photo={photoOf(card)} number={number} flipped={flipped} fresh={fresh} /></div>
+      <div className="my-5"><IdCard card={card} photo={photoOf(card)} number={number} flipped={flipped} fresh={fresh} qr={qr && cardLink(qr)} /></div>
+      {card.verified && <p className="mb-3 flex items-center justify-center gap-2 text-sm font-semibold text-emerald-tac"><BadgeCheck className="size-5" aria-hidden />เชื่อม Discord แล้ว</p>}
       <div className="flex flex-wrap justify-center gap-2">
-        {number ? <Button variant="primary" icon={EyeOff} onClick={() => setNumber(null)}>ปิดเลขบัตร</Button> : !over && <Button variant="primary" icon={LockKeyhole} onClick={() => setAsking(true)}>ดูเลขบัตร</Button>}
-        <Button icon={FlipHorizontal2} aria-pressed={flipped} onClick={() => setFlipped(!flipped)}>พลิกบัตร</Button>
-        <Button variant="ghost" icon={KeyRound} onClick={() => setChanging(true)}>เปลี่ยนรหัส</Button>
-        <Button variant={over ? "primary" : "ghost"} icon={RefreshCw} disabled={!canRenew} title={canRenew ? undefined : "ทำใหม่ได้หลังครบ 24 ชั่วโมง"} onClick={onRenew}>{over ? "ทำบัตรใหม่" : "แก้ข้อมูล ทำใหม่"}</Button>
+        {number ? <Button variant="primary" icon={EyeOff} onClick={() => setNumber(null)}>ปิดเลขบัตร</Button> : !over && !frozen && <Button variant="primary" icon={LockKeyhole} onClick={() => setAsking(true)}>ดูเลขบัตร</Button>}
+        <Button icon={FlipHorizontal2} aria-pressed={flipped} onClick={() => setFlipped(!flipped)}>{flipped ? "ดูด้านหน้า" : "ดู QR ด้านหลัง"}</Button>
+        {qr && !over && !frozen && <Button icon={Download} loading={busy && !asking} onClick={download}>โหลดรูปบัตร</Button>}
+        <Button variant="ghost" icon={KeyRound} onClick={onPin}>เปลี่ยนหรือลืมรหัส</Button>
+        <Button variant={over ? "primary" : "ghost"} icon={RefreshCw} disabled={!canRenew || frozen} title={canRenew ? undefined : "ทำใหม่ได้หลังครบ 24 ชั่วโมง"} onClick={onRenew}>{over ? "ทำบัตรใหม่" : "แก้ข้อมูล ทำใหม่"}</Button>
       </div>
       <p className="mt-3 text-center text-sm text-mute" role="status">{number ? "เลขจะปิดเองใน 30 วินาที" : "คนอื่นเห็นบัตรในแมพได้ แต่ไม่เห็นเลขบัตร"}</p>
       {asking && (
@@ -149,39 +156,7 @@ function Ready({ card, fresh, onRenew }: { card: CardView; fresh: boolean; onRen
           </form>
         </Modal>
       )}
-      {changing && <ChangePin onClose={() => setChanging(false)} />}
     </div>
-  );
-}
-
-function ChangePin({ onClose }: { onClose: () => void }) {
-  const { toast } = useFeedback();
-  const [forgot, setForgot] = useState(false);
-  const [f, setF] = useState({ current: "", next: "", again: "" });
-  const [busy, setBusy] = useState(false);
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (f.next !== f.again) return toast("รหัสใหม่สองช่องไม่ตรงกัน", "error");
-    setBusy(true);
-    try {
-      await api("/api/idcards/pin", "POST", forgot ? { next: f.next } : { next: f.next, current: f.current });
-      toast("เปลี่ยนรหัสล็อกบัตรแล้ว");
-      onClose();
-    } catch (err) {
-      toast((err as Error).message, "error");
-    }
-    setBusy(false);
-  }
-  return (
-    <Modal title="เปลี่ยนรหัสล็อกบัตร" onClose={onClose}>
-      <form className="space-y-4" onSubmit={save}>
-        {forgot ? <Notice>ลืมรหัส: ออกจากระบบ เข้าสู่ระบบใหม่ แล้วกลับมาตั้งรหัสตรงนี้ภายใน 10 นาที</Notice> : <PinInput label="รหัสเดิม" value={f.current} onChange={(current) => setF({ ...f, current })} />}
-        <PinInput label="รหัสใหม่ 6 หลัก" hint="ห้ามใช้เลขเรียงหรือเลขซ้ำ" value={f.next} onChange={(next) => setF({ ...f, next })} />
-        <PinInput label="รหัสใหม่อีกครั้ง" value={f.again} onChange={(again) => setF({ ...f, again })} />
-        <Button type="submit" variant="primary" className="w-full" loading={busy}>บันทึกรหัสใหม่</Button>
-        <Button variant="ghost" className="w-full" onClick={() => setForgot(!forgot)}>{forgot ? "จำรหัสเดิมได้" : "ลืมรหัสเดิม"}</Button>
-      </form>
-    </Modal>
   );
 }
 
@@ -237,7 +212,7 @@ function Wizard({ me, mine, onMap, onNavigate, onSent, reload, busyMap }: { me: 
   }
   const preview: Omit<CardView, "id" | "photo"> = {
     kind: "main", status: "active", firstName: f.first, lastName: f.last, birthDate, gender: f.gender, blood: f.blood, province: f.province, rank: me.user.rank, team: me.user.primaryTeam ?? null,
-    roblox: me.roblox?.username ?? null, discordName: "", memberSince: null, requestedAt: new Date().toISOString(), readyAt: "", expiresAt: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(), revokeNote: "",
+    roblox: me.roblox?.username ?? null, discordName: "", memberSince: null, requestedAt: new Date().toISOString(), readyAt: "", expiresAt: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(), revokeNote: "", freezeNote: "", verified: false,
   };
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[1fr_1fr]">
@@ -296,7 +271,7 @@ function Wizard({ me, mine, onMap, onNavigate, onSent, reload, busyMap }: { me: 
         {step === 3 && (
           <div className="space-y-4">
             <h2 className="text-lg font-semibold">{mine.hasPin ? "ใส่รหัสล็อกบัตรของคุณ" : "ตั้งรหัสล็อกบัตร"}</h2>
-            <p className="text-sm text-mute">ใช้เปิดดูเลขบัตร ทั้งบนเว็บ ในแมพ และใน Discord ทีมงานดูรหัสนี้ไม่ได้</p>
+            <p className="text-sm text-mute">ใช้เปิดดูเลขบัตร ทั้งบนเว็บ ในแมพ และใน Discord ไม่มีใครเปิดดูรหัสนี้ได้</p>
             <PinInput autoFocus label="รหัส 6 หลัก" hint={mine.hasPin ? "รหัสที่ตั้งไว้ตอนทำบัตรครั้งก่อน" : "ห้ามใช้เลขเรียงหรือเลขซ้ำ"} value={f.pin} onChange={set("pin")} />
             {!mine.hasPin && <PinInput label="ใส่อีกครั้ง" value={f.again} onChange={set("again")} />}
           </div>
@@ -365,6 +340,7 @@ export function IdCardPage({ me, onNavigate }: { me: Me; onNavigate: (p: "profil
   const [kind, setKind] = useState<CardKind>("main");
   const [renew, setRenew] = useState(false);
   const [fresh, setFresh] = useState<CardKind | null>(null);
+  const [pinOpen, setPinOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const offset = useRef(0);
   const load = useCallback(
@@ -393,15 +369,38 @@ export function IdCardPage({ me, onNavigate }: { me: Me; onNavigate: (p: "profil
     }
     setBusy(false);
   };
+  const readAll = () => {
+    const upTo = Math.max(...mine.notices.map((n) => n.id));
+    setMine({ ...mine, notices: [] });
+    api("/api/idcards/notices/read", "POST", { upTo }).catch((e) => toast(e.message, "error"));
+  };
+  const both = mine.main?.status === "active" && mine.discord?.status === "active" && !renew;
   return (
     <>
+      {!!mine.notices.length && (
+        <Card className="mb-5 !border-gold/40 p-4">
+          <div className="flex items-center gap-2"><BellRing className="size-5 text-gold" aria-hidden /><h2 className="flex-1 font-semibold">แจ้งเตือนถึงคุณ</h2><Button variant="ghost" onClick={readAll}>อ่านแล้ว</Button></div>
+          <ul className="mt-1 divide-y divide-white/8">
+            {mine.notices.map((n) => <li key={n.id} className="py-2 text-sm">{n.text}{n.detail && <span className="block text-mute">{n.detail}</span>}<span className="block text-xs text-mute">{time(n.at)}</span></li>)}
+          </ul>
+        </Card>
+      )}
+      {(mine.starterPin || mine.reset?.status === "approved" || mine.reset?.status === "owner") && (
+        <Card className="mb-5 flex flex-wrap items-center gap-3 !border-gold/40 p-4">
+          <KeyRound className="size-6 text-gold" aria-hidden />
+          <p className="min-w-0 flex-1 basis-48 text-sm">{mine.starterPin ? "คุณยังใช้รหัสเริ่มต้น ตั้งรหัสใหม่ของตัวเองก่อนจึงเปิดเลขบัตรได้" : mine.reset!.status === "approved" ? "คำร้องลืมรหัสอนุมัติแล้ว รับรหัสเริ่มต้นได้เลย" : "คำร้องลืมรหัสกำลังรอเจ้าของแมพอนุมัติ"}</p>
+          <Button variant={mine.reset?.status === "owner" && !mine.starterPin ? "secondary" : "primary"} onClick={() => setPinOpen(true)}>{mine.starterPin ? "ตั้งรหัสใหม่" : mine.reset!.status === "approved" ? "รับรหัส" : "ดูคำร้อง"}</Button>
+        </Card>
+      )}
       <Segmented label="ชนิดบัตร" value={kind} onChange={(k) => { setKind(k); setRenew(false); }} items={[["main", mine.main ? "บัตรหลัก" : "บัตรหลัก (ยังไม่ทำ)", IdIcon], ["discord", mine.discord ? "บัตรดิสคอร์ด" : "บัตรดิสคอร์ด (ยังไม่ทำ)", MessageCircle]]} />
       <div className="mt-5" key={kind}>
         {card?.status === "making" ? <Making card={card} offset={offset.current} onDone={() => { setFresh(kind); load(); }} />
-          : card && !renew ? <Ready key={card.readyAt} card={card} fresh={fresh === kind} onRenew={() => setRenew(true)} />
+          : card && !renew ? <Ready key={card.readyAt} card={card} qr={mine.qr[kind]} onPin={() => setPinOpen(true)} fresh={fresh === kind} onRenew={() => setRenew(true)} />
           : kind === "main" ? <Wizard me={me} mine={mine} busyMap={busy} onMap={map} onNavigate={onNavigate} onSent={sent} reload={load} />
           : <DiscordForm mine={mine} onSent={sent} onNavigate={onNavigate} />}
       </div>
+      {both && <div className="mt-8"><CardLinkPanel main={mine.main!} discord={mine.discord!} qr={mine.qr} link={mine.link} reload={load} /></div>}
+      {pinOpen && <PinModal reset={mine.reset} starter={mine.starterPin} hasBirth={!!mine.main} onClose={() => setPinOpen(false)} reload={load} />}
     </>
   );
 }
@@ -418,6 +417,14 @@ export function CardCheckPage() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState<CardView | null>(null);
   const [flipped, setFlipped] = useState(false);
+  const [pin, setPin] = useState("");
+  const [number, setNumber] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!number) return;
+    const t = setTimeout(() => setNumber(null), 30_000);
+    return () => clearTimeout(t);
+  }, [number]);
   const load = useCallback(() => {
     let live = true;
     api<Found>(`/api/idcards?q=${encodeURIComponent(q)}&page=${page}${kind === "all" ? "" : `&kind=${kind}`}`).then((r) => { if (live) { setData(r); setError(""); } }, (e) => { if (live) { setData(null); setError(e.message); } });
@@ -431,11 +438,25 @@ export function CardCheckPage() {
   }, [typed]);
   const show = async (c: CardView) => {
     setFlipped(false);
+    setPin("");
+    setNumber(null);
     try {
       setOpen(await api<CardView>(`/api/idcards/${c.id}`));
     } catch (e) {
       toast((e as Error).message, "error");
     }
+  };
+  const reveal = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      setNumber((await api<{ number: string }>(`/api/idcards/${open!.id}/number`, "POST", { pin })).number);
+      setFlipped(false);
+    } catch (err) {
+      toast((err as Error).message, "error");
+    }
+    setPin("");
+    setBusy(false);
   };
   const revoke = async (c: CardView) => {
     const note = await confirm({ title: "ยกเลิกบัตร", body: "เจ้าของต้องทำบัตรใหม่ และจะเห็นเหตุผลนี้", danger: true, confirmLabel: "ยกเลิกบัตร", inputLabel: "เหตุผล (อย่างน้อย 3 ตัวอักษร)" });
@@ -476,7 +497,7 @@ export function CardCheckPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{nameOf(c)}</span>
                     <span className="block truncate text-sm text-mute">{c.roblox ?? "ไม่ได้ผูก Roblox"} · {c.rank ?? "ยังไม่มียศ"}</span>
-                    <span className="mt-1.5 flex flex-wrap items-center gap-2"><Badge tone={TONE[c.status]}>{CARD_STATUS[c.status]}</Badge><span className="text-xs text-mute">{c.kind === "main" ? "บัตรหลัก" : "ดิสคอร์ด"}</span></span>
+                    <span className="mt-1.5 flex flex-wrap items-center gap-2"><Badge tone={CARD_TONE[c.status]}>{CARD_STATUS[c.status]}</Badge><span className="text-xs text-mute">{c.kind === "main" ? "บัตรหลัก" : "ดิสคอร์ด"}</span></span>
                   </span>
                 </button>
               </li>
@@ -493,8 +514,15 @@ export function CardCheckPage() {
       )}
       {open && (
         <Modal wide title={KIND_NAME[open.kind]} onClose={() => setOpen(null)}>
-          <IdCard card={open} photo={photoOf(open)} flipped={flipped} fresh />
+          <IdCard card={open} photo={photoOf(open)} flipped={flipped} number={number} fresh />
+          {open.verified && <p className="mt-3 flex items-center justify-center gap-2 text-sm font-semibold text-emerald-tac"><BadgeCheck className="size-5" aria-hidden />เชื่อม Discord แล้ว</p>}
           <p className="mt-4 text-center text-sm text-mute">ขอทำเมื่อ {time(open.requestedAt)}{open.revokeNote && ` · เหตุผลที่ยกเลิก: ${open.revokeNote}`}</p>
+          {!number && (open.status === "active" || open.status === "expired") && (
+            <form className="mx-auto mt-4 flex max-w-sm items-end gap-2" onSubmit={reveal}>
+              <div className="flex-1"><PinInput label="รหัสชั่วคราว หรือให้เจ้าของบัตรใส่รหัสเอง" value={pin} onChange={setPin} /></div>
+              <Button type="submit" variant="primary" icon={LockKeyhole} loading={busy} disabled={pin.length < 6}>เปิดเลข</Button>
+            </form>
+          )}
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             <Button icon={FlipHorizontal2} onClick={() => setFlipped(!flipped)}>พลิกบัตร</Button>
             {data?.canRevoke && open.status !== "revoked" && <Button variant="ghost" icon={Ban} className="hover:!text-danger" onClick={() => revoke(open)}>ยกเลิกบัตร</Button>}

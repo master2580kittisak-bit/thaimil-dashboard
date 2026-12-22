@@ -18,9 +18,10 @@ export function renderCardBoard(stats: { main: number; discord: number }, baseUr
         fields: [
           { name: "1️⃣ บัตรประจำตัว (หลัก)", value: "ผูก Roblox → ยืนยันตัวในแมพ → กรอกข้อมูลตัวละคร → ตั้งรหัสล็อกบัตร" },
           { name: "2️⃣ บัตรประจำตัวดิสคอร์ด", value: "มีบัตรหลักก่อน → ระบบตรวจว่าอยู่ในเซิร์ฟเวอร์ → ยืนยันด้วยรหัสล็อกบัตร" },
+          { name: "3️⃣ เชื่อมบัตรกับ Discord", value: "โหลดรูปบัตรทั้ง 2 ใบจากเว็บ → แนบที่ปุ่มด้านล่าง → ระบบอ่าน QR → ยืนยัน → ลงลายมือชื่อรับเอกสารบนเว็บ" },
           { name: "⏳ รอทำบัตร", value: `ประมาณ ${CARD_MINUTES} นาทีต่อใบ`, inline: true },
           { name: "📇 ออกบัตรแล้ว", value: `หลัก **${stats.main}** ใบ\nดิสคอร์ด **${stats.discord}** ใบ`, inline: true },
-          { name: "🔒 เลขบัตรเป็นความลับ", value: "ไม่มีใครเห็นเลขของคุณ รวมถึงทีมงาน เปิดดูได้ด้วยรหัส 6 หลักของคุณเท่านั้น" },
+          { name: "🔒 เลขบัตรเป็นความลับ", value: "คนอื่นไม่เห็นเลขของคุณ เปิดดูได้ด้วยรหัส 6 หลักของคุณ ผู้ดูแลระดับสูงเปิดได้เมื่อจำเป็น และระบบบันทึกทุกครั้ง" },
         ],
         footer: { text: "บัตรสำหรับเล่นในเกมเท่านั้น ห้ามใส่ชื่อจริง ข้อมูลจริง หรือเลขบัตรประชาชนจริง" },
       },
@@ -30,7 +31,7 @@ export function renderCardBoard(stats: { main: number; discord: number }, baseUr
         ? [{ type: 1, components: [{ type: 2, style: 5, label: "แนะนำ: ทำบนเว็บ สะดวกกว่า เลือกรูปเองได้", emoji: { name: "⭐" }, url: `${baseUrl}/?page=idcard` }] }]
         : []),
       { type: 1, components: [button("idcard:main", "ทำบัตรหลัก", 3, "🪪"), button("idcard:discord", "ทำบัตรดิสคอร์ด", 1, "💬")] },
-      { type: 1, components: [button("idcard:mine", "บัตรของฉัน", 2, "👤"), button("idcard:check", "เช็กบัตรคนอื่น", 2, "🔎")] },
+      { type: 1, components: [button("idcard:mine", "บัตรของฉัน", 2, "👤"), button("idcard:check", "เช็กบัตรคนอื่น", 2, "🔎"), button("idcard:linkform", "ยืนยันบัตร 2 ใบ", 3, "📎")] },
     ],
   };
 }

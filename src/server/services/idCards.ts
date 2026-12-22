@@ -1,12 +1,12 @@
 /**
  * บัตรประจำตัวทหารสยาม (ของเล่นบทบาทในเกม ไม่ใช่บัตรราชการ)
- * เลขบัตร: ไม่ส่งออกจากเซิร์ฟเวอร์เลย นอกจากเจ้าของใส่รหัสล็อกบัตรถูกต้อง
+ * เลขบัตร: ส่งออกจากเซิร์ฟเวอร์เมื่อใส่รหัสล็อกบัตรถูกต้อง หรือหลังบ้าน 800+ เปิดดู (cardDesk.ts บันทึกทุกครั้ง)
  * เวลาทำบัตร: ตัดสินจาก ready_at ในฐานข้อมูล ปิดเว็บระหว่างรอได้ ข้ามเวลาไม่ได้
  */
 import { randomInt } from "node:crypto";
 import { z } from "zod";
 import type { Db, Queryable } from "../db/index.js";
-import type { Access } from "./access.js";
+import { loadAccess, outranks, type Access } from "./access.js";
 import { logActivity } from "./activity.js";
 import { audit } from "./audit.js";
 import { account } from "./bank.js";
@@ -24,8 +24,6 @@ export const PIN_LOCK_MINUTES = 15;
 const MAP_WINDOW = "30 minutes";
 /** ตรวจผ่านแล้วใช้ได้นานเท่านี้ */
 const MAP_VALID = "24 hours";
-/** ลืมรหัส: ต้องเพิ่งเข้าสู่ระบบใหม่ภายในกี่นาที */
-export const FRESH_LOGIN_MINUTES = 10;
 const PHOTO = { width: 480, height: 600 };
 
 export type CardKind = "main" | "discord";
@@ -37,6 +35,10 @@ export interface CardSources {
   avatar(robloxId: string): Promise<Buffer>;
   /** สมาชิกในเซิร์ฟเวอร์ Discord ตอนนี้ (null = ไม่อยู่) */
   member(discordId: string): Promise<{ joinedAt: string; avatar: Buffer } | null>;
+  /** ส่งข้อความส่วนตัว (คนปิดรับ DM จะส่งไม่ถึง ผู้เรียกต้องไม่พึ่งทางนี้ทางเดียว) */
+  dm(discordId: string, content: string): Promise<void>;
+  /** รูปที่แนบมากับข้อความ Discord */
+  attachment(url: string): Promise<Buffer>;
 }
 export interface CardDeps {
   db: Db;
@@ -57,7 +59,7 @@ export const cardDataSchema = z.object({ firstName: name, lastName: name, birthD
 export type CardData = z.infer<typeof cardDataSchema>;
 
 export const pinSchema = z.string().regex(/^\d{6}$/);
-const easyPin = (pin: string) => /^(\d)\1{5}$/.test(pin) || "01234567890".includes(pin) || "09876543210".includes(pin);
+export const easyPin = (pin: string) => /^(\d)\1{5}$/.test(pin) || "01234567890".includes(pin) || "09876543210".includes(pin);
 
 // ---------- เลขบัตร ----------
 /** หลักตรวจสอบแบบบัตรจริง */
@@ -77,21 +79,32 @@ export async function hasPin(q: Queryable, userId: number) {
   return (await q.query("SELECT 1 FROM id_card_pins WHERE user_id=$1", [userId])).length > 0;
 }
 
-/** นับครั้งก่อนตรวจ ยิงพร้อมกันหลายคำขอก็ข้ามเพดานไม่ได้ */
-export async function requirePin(db: Db, userId: number, pin: string): Promise<void> {
-  const [row] = await db.query<{ hash: string }>(
+/**
+ * นับครั้งก่อนตรวจ ยิงพร้อมกันหลายคำขอก็ข้ามเพดานไม่ได้
+ * starter = ยอมรับรหัสเริ่มต้นที่ระบบออกให้ (ใช้ตอนตั้งรหัสใหม่เท่านั้น)
+ * viewerId = คนที่ถือรหัสชั่วคราวจากคำร้องที่อนุมัติแล้ว
+ */
+export async function requirePin(db: Db, userId: number, pin: string, opt: { starter?: boolean; viewerId?: number } = {}): Promise<void> {
+  const [row] = await db.query<{ hash: string; must_change: boolean }>(
     `UPDATE id_card_pins SET
             failed = CASE WHEN locked_until IS NULL THEN failed + 1 ELSE 1 END,
             locked_until = CASE WHEN locked_until IS NULL AND failed + 1 >= $2 THEN now() + make_interval(mins => $3) END
-      WHERE user_id=$1 AND (locked_until IS NULL OR locked_until < now()) RETURNING hash`,
+      WHERE user_id=$1 AND (locked_until IS NULL OR locked_until < now()) RETURNING hash, must_change`,
     [userId, PIN_TRIES, PIN_LOCK_MINUTES],
   );
   if (!row) {
     if (await hasPin(db, userId)) throw new ActionError(429, `ใส่รหัสผิดหลายครั้ง บัตรล็อกชั่วคราว ลองใหม่ใน ${PIN_LOCK_MINUTES} นาที`);
     throw new ActionError(409, "ยังไม่ได้ตั้งรหัสล็อกบัตร");
   }
-  if (!pinSchema.safeParse(pin).success || !(await checkPassword(pin, row.hash))) throw new ActionError(403, "รหัสล็อกบัตรไม่ถูกต้อง");
+  const own = pinSchema.safeParse(pin).success && (await checkPassword(pin, row.hash));
+  if (!own) {
+    const [temp] = opt.viewerId
+      ? await db.query<{ hash: string }>("SELECT hash FROM id_card_temp_codes WHERE user_id=$1 AND holder_id=$2 AND expires_at > now()", [userId, opt.viewerId])
+      : [];
+    if (!temp || !(await checkPassword(pin, temp.hash))) throw new ActionError(403, "รหัสล็อกบัตรไม่ถูกต้อง");
+  }
   await db.query("UPDATE id_card_pins SET failed=0, locked_until=NULL WHERE user_id=$1", [userId]);
+  if (own && row.must_change && !opt.starter) throw new ActionError(409, "นี่คือรหัสเริ่มต้น เข้าเว็บหน้าบัตรประจำตัว แล้วตั้งรหัสใหม่ของคุณเองก่อน");
 }
 
 const newPin = async (pin: string) => {
@@ -100,14 +113,15 @@ const newPin = async (pin: string) => {
   return hashPassword(pin);
 };
 
-/** เปลี่ยนด้วยรหัสเดิม หรือกรณีลืมรหัส ต้องเพิ่งเข้าสู่ระบบใหม่ */
-export async function changePin(db: Db, userId: number, next: string, proof: { current: string } | { fresh: boolean }): Promise<void> {
-  if (!(await hasPin(db, userId))) throw new ActionError(409, "ยังไม่ได้ตั้งรหัสล็อกบัตร");
-  if ("current" in proof) await requirePin(db, userId, proof.current);
-  else if (!proof.fresh) throw new ActionError(403, `ลืมรหัส: ออกจากระบบ เข้าสู่ระบบใหม่ แล้วกลับมาตั้งรหัสภายใน ${FRESH_LOGIN_MINUTES} นาที`);
+/** เปลี่ยนด้วยรหัสเดิมหรือรหัสเริ่มต้น ลืมรหัสต้องยื่นคำร้อง (cardDesk.ts) */
+export async function changePin(db: Db, userId: number, next: string, current: string): Promise<void> {
+  if (next === current) throw new ActionError(400, "รหัสใหม่ต้องไม่ซ้ำรหัสเดิม");
   const hash = await newPin(next);
+  await requirePin(db, userId, current, { starter: true });
   await db.tx(async (q) => {
-    await q.query("UPDATE id_card_pins SET hash=$2, failed=0, locked_until=NULL WHERE user_id=$1", [userId, hash]);
+    await q.query("UPDATE id_card_pins SET hash=$2, failed=0, locked_until=NULL, must_change=false WHERE user_id=$1", [userId, hash]);
+    // ตั้งรหัสเองแล้ว คำร้องเดิมใช้ออกรหัสเริ่มต้นอีกไม่ได้
+    await q.query("UPDATE pin_requests SET status='done' WHERE target_id=$1 AND kind='reset' AND status='approved'", [userId]);
     await audit(q, { actorId: userId, source: "web", action: "idcard.pin", targetId: userId });
   });
 }
@@ -135,7 +149,7 @@ async function person(q: Queryable, userId: number): Promise<Person> {
     `SELECT u.status, u.discord_id AS "discordId", u.in_guild AS "inGuild", a.roblox_id AS "robloxId", a.username,
             CASE WHEN d.map_at > now() - interval '${MAP_VALID}' THEN d.map_at END AS "mapAt",
             COALESCE(d.started_at > now() - interval '${MAP_WINDOW}', false) AS checking, d.photo_at AS "photoAt",
-            EXISTS (SELECT 1 FROM id_cards c WHERE c.user_id=u.id AND c.kind='main' AND c.revoked_at IS NULL AND c.ready_at <= now()) AS "hasMain"
+            EXISTS (SELECT 1 FROM id_cards c WHERE c.user_id=u.id AND c.kind='main' AND c.revoked_at IS NULL AND c.frozen_at IS NULL AND c.ready_at <= now()) AS "hasMain"
        FROM users u LEFT JOIN roblox_accounts a ON a.user_id=u.id LEFT JOIN id_card_drafts d ON d.user_id=u.id WHERE u.id=$1`,
     [userId],
   );
@@ -187,7 +201,7 @@ async function mapCheck(deps: CardDeps, userId: number, p: Person): Promise<Pers
 export interface CardView {
   id: number;
   kind: CardKind;
-  status: "making" | "active" | "expired" | "revoked" | "suspended";
+  status: "making" | "active" | "expired" | "revoked" | "suspended" | "frozen";
   firstName: string;
   lastName: string;
   birthDate: string | null;
@@ -205,15 +219,19 @@ export interface CardView {
   readyAt: string;
   expiresAt: string;
   revokeNote: string;
+  freezeNote: string;
+  /** ลงลายมือชื่อรับเอกสารเชื่อม Discord แล้ว และบัตรยังเป็นใบเดียวกับที่สแกน */
+  verified: boolean;
 }
-// ไม่มีเลขบัตรในชุดนี้โดยตั้งใจ
-const VIEW = `SELECT c.id, c.kind,
-       CASE WHEN c.revoked_at IS NOT NULL THEN 'revoked' WHEN u.status='suspended' THEN 'suspended' WHEN c.ready_at > now() THEN 'making'
+// ไม่มีเลขบัตรและรหัส QR ในชุดนี้โดยตั้งใจ
+export const VIEW = `SELECT c.id, c.kind,
+       CASE WHEN c.revoked_at IS NOT NULL THEN 'revoked' WHEN u.status='suspended' THEN 'suspended' WHEN c.frozen_at IS NOT NULL THEN 'frozen' WHEN c.ready_at > now() THEN 'making'
             WHEN c.expires_at < now() THEN 'expired' ELSE 'active' END AS status,
        c.first_name AS "firstName", c.last_name AS "lastName", to_char(c.birth_date,'YYYY-MM-DD') AS "birthDate", c.gender, c.blood, c.province,
        r.name AS rank, u.primary_team AS team, a.username AS roblox, a.roblox_id AS "robloxId", u.discord_name AS "discordName",
        c.member_since AS "memberSince", floor(extract(epoch FROM c.photo_at)*1000)::float8 AS photo,
-       c.requested_at AS "requestedAt", c.ready_at AS "readyAt", c.expires_at AS "expiresAt", c.revoke_note AS "revokeNote"
+       c.requested_at AS "requestedAt", c.ready_at AS "readyAt", c.expires_at AS "expiresAt", c.revoke_note AS "revokeNote", c.freeze_note AS "freezeNote",
+       EXISTS (SELECT 1 FROM id_links l WHERE l.user_id=c.user_id AND l.stage='signed' AND c.qr IN (l.main_qr, l.discord_qr)) AS verified
   FROM id_cards c JOIN users u ON u.id=c.user_id LEFT JOIN ranks r ON r.id=u.rank_id LEFT JOIN roblox_accounts a ON a.user_id=u.id`;
 
 export const cardsOf = (q: Queryable, userId: number) => q.query<CardView>(`${VIEW} WHERE c.user_id=$1 ORDER BY c.kind DESC`, [userId]);
@@ -221,23 +239,68 @@ export const cardsOf = (q: Queryable, userId: number) => q.query<CardView>(`${VI
 export async function myCards(deps: CardDeps, userId: number) {
   await issueDue(deps);
   const p = await mapCheck(deps, userId, await person(deps.db, userId));
-  const [cards, pin] = await Promise.all([cardsOf(deps.db, userId), hasPin(deps.db, userId)]);
+  const [cards, [pin], qrs, notices] = await Promise.all([
+    cardsOf(deps.db, userId),
+    deps.db.query<{ starter: boolean }>("SELECT must_change AS starter FROM id_card_pins WHERE user_id=$1", [userId]),
+    deps.db.query<{ kind: CardKind; qr: string }>("SELECT kind, qr FROM id_cards WHERE user_id=$1", [userId]),
+    unreadNotices(deps.db, userId),
+  ]);
   return {
     steps: stepsOf(p),
     checking: p.checking && !p.mapAt,
     photo: p.photoAt ? new Date(p.photoAt).getTime() : null,
-    hasPin: pin,
+    hasPin: !!pin,
+    /** ยังใช้รหัสเริ่มต้นที่ระบบออกให้ */
+    starterPin: !!pin?.starter,
+    qr: Object.fromEntries(qrs.map((r) => [r.kind, r.qr])) as Partial<Record<CardKind, string>>,
+    notices,
     main: cards.find((c) => c.kind === "main") ?? null,
     discord: cards.find((c) => c.kind === "discord") ?? null,
     now: Date.now(),
   };
 }
 
-export async function revealNumber(db: Db, userId: number, kind: CardKind, pin: string): Promise<string> {
-  const [card] = await db.query<{ number: string }>("SELECT number FROM id_cards WHERE user_id=$1 AND kind=$2 AND ready_at <= now()", [userId, kind]);
+/** เลขของบัตรที่ใช้ได้ หรือหมดอายุแล้ว บัตรที่ถูกอายัดเปิดไม่ได้แม้รหัสถูก */
+export async function revealNumber(db: Db, userId: number, kind: CardKind, pin: string, viewerId?: number): Promise<string> {
+  const [card] = await db.query<{ number: string; frozen: boolean }>(
+    "SELECT number, frozen_at IS NOT NULL AS frozen FROM id_cards WHERE user_id=$1 AND kind=$2 AND ready_at <= now()",
+    [userId, kind],
+  );
   if (!card) throw new ActionError(404, "ยังไม่มีบัตรนี้");
-  await requirePin(db, userId, pin);
+  if (card.frozen) throw new ActionError(423, "บัตรใบนี้ถูกอายัด เปิดดูเลขไม่ได้");
+  await requirePin(db, userId, pin, { viewerId });
   return card.number;
+}
+
+/** เจ้าหน้าที่ 400+ เปิดเลขด้วยรหัสที่เจ้าของบัตรบอก หรือรหัสชั่วคราวจากคำร้อง */
+export async function openNumber(db: Db, a: Access, id: number, pin: string): Promise<string> {
+  requireChecker(a);
+  const owner = await ownerOf(db, id);
+  const number = await revealNumber(db, owner.userId, owner.kind, pin, a.userId);
+  if (owner.userId !== a.userId) await audit(db, { actorId: a.userId, source: "web", action: "idcard.number", targetId: owner.userId, detail: { title: KIND_NAME[owner.kind], reason: "ใส่รหัสล็อกบัตรถูกต้อง" } });
+  return number;
+}
+
+// ---------- แจ้งเตือนผู้เล่น (เว็บ เกม และ Discord) ----------
+export interface PlayerNotice {
+  id: number;
+  text: string;
+  detail: string;
+  at: string;
+}
+const unreadNotices = (q: Queryable, userId: number) =>
+  q.query<PlayerNotice>(`SELECT id, text, detail, created_at AS at FROM player_notices WHERE user_id=$1 AND read_at IS NULL ORDER BY id DESC LIMIT 10`, [userId]);
+export const readNotices = (q: Queryable, userId: number, upTo: number) =>
+  q.query("UPDATE player_notices SET read_at=now() WHERE user_id=$1 AND id <= $2 AND read_at IS NULL", [userId, upTo]);
+
+/** text ไปแสดงในเกมด้วย จึงต้องเป็นข้อความของระบบ ส่วนที่คนพิมพ์ให้ใส่ใน detail */
+export async function notify(deps: CardDeps, userId: number, text: string, detail = ""): Promise<void> {
+  await deps.db.query("INSERT INTO player_notices (user_id,text,detail) VALUES ($1,$2,$3)", [userId, text, detail]);
+  const [u] = await deps.db.query<{ id: string | null }>("SELECT discord_id AS id FROM users WHERE id=$1", [userId]);
+  await Promise.all([
+    nudge(deps, [userId]),
+    u?.id && deps.sources.dm(u.id, `🪪 **ทหารสยาม | RTA**\n${text}${detail ? `\n> ${detail.replace(/\s+/g, " ")}` : ""}`).catch((e: Error) => console.error("card dm:", e.message)),
+  ]);
 }
 
 // ---------- ทำบัตร ----------
@@ -266,12 +329,13 @@ export async function requestCard(deps: CardDeps, userId: number, kind: CardKind
 
   // ตรวจว่าทำได้ก่อนใช้รหัส จะได้ไม่เปลืองครั้งที่ลอง
   const canMake = async (q: Queryable) => {
-    const [old] = await q.query<{ id: number; making: boolean; recent: boolean }>(
-      `SELECT id, revoked_at IS NULL AND ready_at > now() AS making,
+    const [old] = await q.query<{ id: number; making: boolean; recent: boolean; frozen: boolean }>(
+      `SELECT id, frozen_at IS NOT NULL AS frozen, revoked_at IS NULL AND ready_at > now() AS making,
               revoked_at IS NULL AND expires_at > now() AND ready_at > now() - interval '24 hours' AS recent
          FROM id_cards WHERE user_id=$1 AND kind=$2`,
       [userId, kind],
     );
+    if (old?.frozen) throw new ActionError(423, "บัตรใบนี้ถูกอายัด ทำใหม่ไม่ได้จนกว่าจะถอนอายัด");
     if (old?.making) throw new ActionError(409, "กำลังทำบัตรใบนี้อยู่แล้ว");
     if (old?.recent) throw new ActionError(409, "เพิ่งทำบัตรไป ทำใหม่ได้หลังครบ 24 ชั่วโมง");
     return old;
@@ -307,7 +371,7 @@ export async function requestCard(deps: CardDeps, userId: number, kind: CardKind
     if (old)
       await q.query(
         `UPDATE id_cards SET first_name=$3, last_name=$4, birth_date=$5, gender=$6, blood=$7, province=$8, member_since=$9, photo=$10, photo_at=now(),
-                requested_at=now(), ready_at=now() + make_interval(mins => $11), issued_at=NULL, expires_at=now() + interval '1 year', revoked_at=NULL, revoke_note=''
+                requested_at=now(), ready_at=now() + make_interval(mins => $11), issued_at=NULL, expires_at=now() + interval '1 year', revoked_at=NULL, revoke_note='', qr=DEFAULT
           WHERE user_id=$1 AND kind=$2`,
         values,
       );
@@ -339,7 +403,7 @@ export async function issueDue({ db, cloud }: Pick<CardDeps, "db" | "cloud">): P
 }
 
 /** สะกิดเกมให้มาดึงใหม่ พลาดก็ไม่เป็นไร เกมดึงเองเป็นระยะ */
-async function nudge({ db, cloud }: Pick<CardDeps, "db" | "cloud">, userIds: number[]) {
+export async function nudge({ db, cloud }: Pick<CardDeps, "db" | "cloud">, userIds: number[]) {
   const ids = await db.query<{ id: string }>("SELECT roblox_id AS id FROM roblox_accounts WHERE user_id = ANY($1)", [userIds]);
   if (ids.length) await cloud.publish(CARD_TOPIC, { users: ids.map((r) => r.id).slice(0, 50) }).catch(() => {});
 }
@@ -372,7 +436,7 @@ export async function searchCards(db: Db, a: Access, { q: text, kind, page }: { 
   return { items: rows.slice(0, PAGE), more: rows.length > PAGE, byNumber, stats: stats!, canRevoke: a.isOwner || a.level >= CARD_REVOKE_LEVEL };
 }
 
-async function ownerOf(q: Queryable, id: number) {
+export async function ownerOf(q: Queryable, id: number) {
   const [c] = await q.query<{ userId: number; kind: CardKind; name: string }>(
     `SELECT c.user_id AS "userId", c.kind, COALESCE(a.username, u.discord_name) AS name
        FROM id_cards c JOIN users u ON u.id=c.user_id LEFT JOIN roblox_accounts a ON a.user_id=u.id WHERE c.id=$1`,
@@ -400,6 +464,8 @@ export async function cardPhoto(q: Queryable, a: Access, id: number): Promise<Bu
 export async function revokeCard(deps: Pick<CardDeps, "db" | "cloud">, a: Access, id: number, note: string): Promise<void> {
   if (a.status !== "active" || !(a.isOwner || a.level >= CARD_REVOKE_LEVEL)) throw new ActionError(403, `ยกเลิกบัตรได้เฉพาะลำดับ ${CARD_REVOKE_LEVEL} ขึ้นไป`);
   const owner = await ownerOf(deps.db, id);
+  const target = await loadAccess(deps.db, owner.userId);
+  if (!target || !outranks(a, target)) throw new ActionError(403, "จัดการได้เฉพาะคนที่ลำดับต่ำกว่าคุณ");
   await deps.db.tx(async (q) => {
     const rows = await q.query("UPDATE id_cards SET revoked_at=now(), revoke_note=$2 WHERE id=$1 AND revoked_at IS NULL RETURNING 1", [id, note]);
     if (!rows.length) throw new ActionError(409, "บัตรนี้ถูกยกเลิกไปแล้ว");
@@ -452,8 +518,14 @@ export async function gameCards(deps: Pick<CardDeps, "db" | "cloud">, universeId
   );
   await issueDue(deps);
   const rows = await db.query<CardView>(`${VIEW} WHERE a.roblox_id = ANY($1)`, [body.online]);
-  const cards: Record<string, Partial<Record<CardKind, ReturnType<typeof forGame>>>> = {};
+  const cards: Record<string, Partial<Record<CardKind, ReturnType<typeof forGame>>> & { notice?: { id: number; text: string } }> = {};
   for (const c of rows) (cards[c.robloxId!] ??= {})[c.kind] = forGame(c);
+  const notices = await db.query<{ robloxId: string; id: number; text: string }>(
+    `SELECT DISTINCT ON (a.roblox_id) a.roblox_id AS "robloxId", n.id, n.text FROM player_notices n JOIN roblox_accounts a ON a.user_id=n.user_id
+      WHERE a.roblox_id = ANY($1) AND n.read_at IS NULL AND n.created_at > now() - interval '7 days' ORDER BY a.roblox_id, n.id DESC`,
+    [body.online],
+  );
+  for (const n of notices) (cards[n.robloxId] ??= {}).notice = { id: n.id, text: n.text };
   return { ok: true, cards };
 }
 
@@ -464,6 +536,7 @@ export async function publicCards(q: Queryable, robloxUserId: string) {
 }
 
 // ---------- รูปจาก Roblox และ Discord ----------
+const MAX_IMAGE = 8 * 1024 * 1024;
 export function cardSources(botToken: string, guildId: string): CardSources {
   const get = async (url: string, headers?: Record<string, string>) => {
     try {
@@ -475,12 +548,28 @@ export function cardSources(botToken: string, guildId: string): CardSources {
   /** ดาวน์โหลดเฉพาะจากที่เก็บรูปของ Roblox และ Discord */
   const image = async (url: string) => {
     const { protocol, hostname } = new URL(url);
-    if (protocol !== "https:" || !(hostname.endsWith(".rbxcdn.com") || hostname === "cdn.discordapp.com")) throw new ActionError(502, "ที่อยู่รูปไม่ถูกต้อง");
+    if (protocol !== "https:" || !(hostname.endsWith(".rbxcdn.com") || hostname === "cdn.discordapp.com" || hostname === "media.discordapp.net")) throw new ActionError(502, "ที่อยู่รูปไม่ถูกต้อง");
     const res = await get(url);
     if (!res.ok) throw new ActionError(502, "ดึงรูปไม่สำเร็จ ลองใหม่อีกครั้ง");
-    return Buffer.from(await res.arrayBuffer());
+    if (Number(res.headers.get("content-length") ?? 0) > MAX_IMAGE) throw new ActionError(413, "รูปใหญ่เกิน 8 MB");
+    const body = Buffer.from(await res.arrayBuffer());
+    if (body.length > MAX_IMAGE) throw new ActionError(413, "รูปใหญ่เกิน 8 MB");
+    return body;
+  };
+  const post = async (path: string, body: object) => {
+    const res = await fetch(`https://discord.com/api/v10${path}`, {
+      method: "POST", headers: { authorization: `Bot ${botToken}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as { id: string };
   };
   return {
+    attachment: image,
+    async dm(id, content) {
+      if (!botToken) return;
+      const channel = await post("/users/@me/channels", { recipient_id: id });
+      await post(`/channels/${channel.id}/messages`, { content, allowed_mentions: { parse: [] } });
+    },
     async avatar(id) {
       const res = await get(`https://thumbnails.roblox.com/v1/users/avatar-bust?userIds=${id}&size=420x420&format=Png`);
       const url = res.ok ? ((await res.json()) as { data?: { state: string; imageUrl: string }[] }).data?.[0] : undefined;

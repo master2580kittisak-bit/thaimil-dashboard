@@ -77,6 +77,9 @@ export const UNIT_CREATE_DENIED = `สร้างหน่วยงานให
 export const CARD_CHECK_LEVEL = 400;
 /** ยกเลิกบัตรที่ข้อมูลหรือรูปไม่เหมาะสม */
 export const CARD_REVOKE_LEVEL = 800;
+/** หัวข้อคำร้องเรื่องรหัส 6 หลัก */
+export const PIN_ACCESS_REASONS = ["สอบสวนการทุจริต", "ตรวจสอบบัญชีถูกขโมย", "ช่วยเจ้าของบัตรที่ติดต่อมา", "อื่น ๆ"] as const;
+export const PIN_RESET_REASONS = ["ลืมรหัส", "สงสัยว่ามีคนรู้รหัส", "บัตรล็อกเพราะใส่ผิดหลายครั้ง", "อื่น ๆ"] as const;
 export const canCheckCards = (a: { status: string; isOwner: boolean; level: number; roles: { key: string | null }[] }) =>
   a.status === "active" && (a.isOwner || Math.max(a.level, staffLevel(a)) >= CARD_CHECK_LEVEL);
 /** เวลาทำบัตร และขั้นตอนที่แสดงระหว่างรอ (นาทีละขั้น) */
