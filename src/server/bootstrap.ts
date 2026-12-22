@@ -7,6 +7,7 @@ import { createGameStage } from "./services/gameStage.js";
 import { createNotifier } from "./services/discordLog.js";
 import { createFeedPoster } from "./services/gameFeed.js";
 import { createJobs } from "./services/jobs.js";
+import { createPrizeBoard, runPrizes } from "./services/prizeBoard.js";
 import { openCloud } from "./services/openCloud.js";
 import { seed } from "./services/permissions.js";
 import { robloxApi } from "./services/roblox.js";
@@ -33,7 +34,8 @@ export async function createServer(options: Pick<Deps, "background" | "autoJobs"
   const processUnits = createUnitWorker(db, cloud);
   const board = createTrainingBoard(db, { botToken: config.DISCORD_BOT_TOKEN, channelId: config.DISCORD_TRAINING_CHANNEL_ID, baseUrl: config.BASE_URL });
   const stage = createGameStage(db, cloud, STAGE_READY && !!config.ROBLOX_API_KEY);
-  const jobs = createJobs(db, syncer, processUnits, notify, () => board.runDue(), () => stage.sync());
+  const prizeBoard = createPrizeBoard(db, config.DISCORD_BOT_TOKEN, config.BASE_URL);
+  const jobs = createJobs(db, syncer, processUnits, notify, () => board.runDue(), () => stage.sync(), () => runPrizes(db, cloud, prizeBoard));
 
   const app = await buildApp({
     ...options,
@@ -47,6 +49,7 @@ export async function createServer(options: Pick<Deps, "background" | "autoJobs"
     processUnits,
     jobs,
     board,
+    prizeBoard,
     stage,
     discord: discordOAuth(
       config.DISCORD_CLIENT_ID,

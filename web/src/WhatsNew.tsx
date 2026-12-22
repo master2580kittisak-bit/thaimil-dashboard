@@ -2,22 +2,21 @@
  * แจ้งอัปเดตระบบ: เด้งครั้งแรกที่เข้าเว็บหลังอัปเดต (จำต่อบัญชีในเบราว์เซอร์)
  * ประกาศรอบใหม่: เปลี่ยน RELEASE และรายการ ITEMS แล้วทุกคนจะเห็นอีกครั้งหนึ่ง
  */
-import { Crosshair, Radio, ScanFace, Sparkles, type LucideIcon } from "lucide-react";
+import { Gift, Landmark, Store, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Button, Modal } from "./components";
 
-const RELEASE = "2026-12-22-game-feed-passkey";
+const RELEASE = "2026-12-22-bank-prizes";
 
 const ITEMS: [LucideIcon, string, string][] = [
-  [Crosshair, "บันทึกในเกมแบบสด", "ดูได้ว่าใครสังหารใคร ใครถูกใส่กุญแจมือ และใครเข้า-ออกเกม เมนู ข่าวสาร > บันทึกในเกม"],
-  [Radio, "ห้องแจ้งใน Discord", "บันทึกเดียวกันขึ้นห้องประกาศใน Discord ทุกคนอ่านได้ แต่พิมพ์ไม่ได้"],
-  [ScanFace, "สแกนหน้าเข้าสู่ระบบ", "เปิดได้ในหน้าโปรไฟล์ ใช้ Face ID, Windows Hello หรือลายนิ้วมือ เว็บไม่ได้รับรูปหน้าของคุณ"],
-  [Sparkles, "หน้าตาทางการขึ้น", "แถบทองใต้หัวหน้า แสงตามเมาส์บนกล่อง และการเคลื่อนไหวที่นุ่มขึ้น"],
+  [Landmark, "บัญชีเงินในเกม", "ดูยอดเงินในแมพ เงินที่รอเข้า และรายการโอนได้จากเว็บ"],
+  [Gift, "จับรางวัลทุกวันอาทิตย์ 20:00 น.", "เลือกเลขฟรี ลุ้นเงินในเกมสูงสุด 50,000 บาท รางวัลเข้ากระเป๋าในเกมเอง"],
+  [Store, "ร้าน Eighty Six Games", "มีปุ่มไปร้านค้ายศอยู่ล่างสุดของหน้าหลัก"],
 ];
 
 const storageKey = (userId: number) => `whatsnew:${userId}`;
 
-export function WhatsNew({ userId, onProfile }: { userId: number; onProfile: () => void }) {
+export function WhatsNew({ userId, onPrizes }: { userId: number; onPrizes: () => void }) {
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(storageKey(userId)) !== RELEASE;
@@ -56,10 +55,10 @@ export function WhatsNew({ userId, onProfile }: { userId: number; onProfile: () 
           variant="ghost"
           onClick={() => {
             close();
-            onProfile();
+            onPrizes();
           }}
         >
-          เปิดสแกนหน้าในโปรไฟล์
+          ไปเลือกเลขฟรี
         </Button>
         <Button variant="primary" onClick={close}>รับทราบ</Button>
       </div>

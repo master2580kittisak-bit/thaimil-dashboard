@@ -1,3 +1,7 @@
+import { BANK_TOPIC, bankSync, bankSyncSchema, GAME_BANK_PATH } from "./services/bank.js";
+import { createPrizeBoard, runPrizes, type PrizeBoard } from "./services/prizeBoard.js";
+import { currentRound, drawDue } from "./services/prizes.js";
+import { prizeRoutes } from "./routes/prizes.js";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { timingSafeEqual } from "node:crypto";
@@ -8,7 +12,7 @@ import { ZodError } from "zod";
 import { INTERACTIONS_PATH, interactionRoutes } from "./bot/interactions.js";
 import type { Config } from "./config.js";
 import type { Db } from "./db/index.js";
-import { apiRoutes } from "./routes/api.js";
+import { apiRoutes, authorizer } from "./routes/api.js";
 import { authRoutes } from "./routes/auth.js";
 import type { DiscordOAuth } from "./services/auth.js";
 import type { GameControl } from "./services/gameControl.js";
@@ -50,6 +54,7 @@ export interface Deps {
   /** ประกาศกลางจอ ป้ายนักเรียน และล็อกโซนในแมพ */
   stage?: GameStage;
   /** ทำงานต่อหลังตอบผู้ใช้แล้ว (บน Vercel คือ waitUntil) */
+  prizeBoard?: PrizeBoard;
   background?: (task: Promise<unknown>) => void;
   /** true = ให้คำขอของผู้ใช้ช่วยขยับงานค้าง (ใช้เมื่อไม่มีตัวจับเวลารันค้าง) */
   autoJobs?: boolean;
@@ -98,7 +103,8 @@ export async function buildApp(deps: Deps) {
       route !== GAME_LINK_PATH &&
       route !== GAME_PERMISSION_PATH &&
       route !== GAME_RANK1_PATH &&
-      route !== GAME_SCOUT_PATH
+      route !== GAME_SCOUT_PATH &&
+      route !== GAME_BANK_PATH
     ) {
       return reply.code(403).send({ error: "คำขอมาจากต้นทางที่ไม่อนุญาต" });
     }
@@ -123,8 +129,10 @@ export async function buildApp(deps: Deps) {
     deps.board ??
     createTrainingBoard(deps.db, { botToken: config.DISCORD_BOT_TOKEN, channelId: config.DISCORD_TRAINING_CHANNEL_ID, baseUrl: config.BASE_URL });
   const stage = deps.stage ?? createGameStage(deps.db, cloud, !!deps.cloud || !!config.ROBLOX_API_KEY);
+  const prizeBoard = deps.prizeBoard ?? createPrizeBoard(deps.db, config.DISCORD_BOT_TOKEN, config.BASE_URL);
+  const prizeTick = () => runPrizes(deps.db, cloud, prizeBoard);
   const jobs =
-    deps.jobs ?? createJobs(deps.db, syncer, processUnits, deps.notify ?? (async () => {}), () => board.runDue(), () => stage.sync());
+    deps.jobs ?? createJobs(deps.db, syncer, processUnits, deps.notify ?? (async () => {}), () => board.runDue(), () => stage.sync(), prizeTick);
   const robloxGroup = deps.groupApi ?? groupApi(config.ROBLOX_GROUP_API_KEY || config.ROBLOX_API_KEY, config.ROBLOX_GROUP_ID);
   const group = createGroupService(deps.db, robloxGroup);
   const alert = deps.alert ?? discordAlerter(config.DISCORD_BOT_TOKEN, config.DISCORD_RANK_CHANNEL_ID);
@@ -141,7 +149,7 @@ export async function buildApp(deps: Deps) {
     // ต้องเรียก waitUntil ก่อนคำตอบถูกส่งออก จึงใช้ onSend
     app.addHook("onSend", async (req, _reply, payload) => {
       const url = req.routeOptions.url ?? "";
-      if (url.startsWith("/api/") && url !== "/api/cron" && url !== INTERACTIONS_PATH) {
+      if (url.startsWith("/api/") && !url.startsWith("/api/cron") && url !== INTERACTIONS_PATH) {
         background(jobs.kick());
         background(scoutTraining.runDue());
       }
@@ -149,14 +157,23 @@ export async function buildApp(deps: Deps) {
     });
   }
 
-  app.get("/api/cron", async (req, reply) => {
+  const cronAllowed = (header: string | undefined) => {
     const expected = Buffer.from(`Bearer ${config.CRON_SECRET}`);
-    const given = Buffer.from(String(req.headers.authorization ?? ""));
-    if (!config.CRON_SECRET || given.length !== expected.length || !timingSafeEqual(given, expected))
-      return reply.code(401).send({ error: "unauthorized" });
+    const given = Buffer.from(String(header ?? ""));
+    return !!config.CRON_SECRET && given.length === expected.length && timingSafeEqual(given, expected);
+  };
+  app.get("/api/cron", async (req, reply) => {
+    if (!cronAllowed(req.headers.authorization)) return reply.code(401).send({ error: "unauthorized" });
     await jobs.daily();
     await scoutTraining.enforce().catch((err) => app.log.error(err));
     await points.promotePending().catch((err) => app.log.error(err));
+    return { ok: true };
+  });
+
+  // ตัวตั้งเวลาวันอาทิตย์ 20:00 น. (ถ้าช้า คำขอจากเว็บหรือเกมจะจับรางวัลให้ก่อน)
+  app.get("/api/cron/draw", async (req, reply) => {
+    if (!cronAllowed(req.headers.authorization)) return reply.code(401).send({ error: "unauthorized" });
+    await prizeTick();
     return { ok: true };
   });
 
@@ -164,6 +181,7 @@ export async function buildApp(deps: Deps) {
     db: deps.db,
     syncer,
     training,
+    prizes: { roblox: deps.roblox, cloud, changed: () => prizeBoard.sync() },
     publicKeyHex: config.DISCORD_PUBLIC_KEY,
     guildId: config.DISCORD_GUILD_ID,
     appId: config.DISCORD_CLIENT_ID,
@@ -195,6 +213,24 @@ export async function buildApp(deps: Deps) {
     async (req) => scoutPermission(deps.db, config.ROBLOX_UNIVERSE_ID, permissionSchema.parse(req.body)),
   );
 
+  // บัญชีเงินในเกม: ส่งรายการโอน และรับเงินที่รอเข้ากระเป๋า
+  app.post(
+    GAME_BANK_PATH,
+    {
+      bodyLimit: 32 * 1024,
+      config: { rateLimit: { max: 1200, timeWindow: "1 minute" } },
+      onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization),
+    },
+    async (req) => {
+      await drawDue(deps.db);
+      const round = await currentRound(deps.db);
+      const out = await bankSync(deps.db, config.ROBLOX_UNIVERSE_ID, bankSyncSchema.parse(req.body), (users) =>
+        background(cloud.publish(BANK_TOPIC, { users })),
+      );
+      return { ...out, drawsAt: Math.floor(new Date(round.drawsAt).getTime() / 1000) };
+    },
+  );
+
   app.post(
     GAME_LINK_PATH,
     {
@@ -214,10 +250,11 @@ export async function buildApp(deps: Deps) {
     // รอซิงก์ก่อนตอบ หน้าแรกหลังอัปเดตจึงเห็นชื่อยศใหม่เลย (ไม่รวม cron ส่วน Discord มีเวลาจำกัดและใช้ POST)
     app.addHook("preHandler", async (req) => {
       const url = req.routeOptions.url ?? "";
-      if (req.method === "GET" && url.startsWith("/api/") && url !== "/api/cron") await group.ensure();
+      if (req.method === "GET" && url.startsWith("/api/") && !url.startsWith("/api/cron")) await group.ensure();
     });
   }
   authRoutes(app, { ...deps, group });
+  prizeRoutes(app, { db: deps.db, config, cloud, authed: authorizer(deps.db), changed: () => background(prizeBoard.sync()) });
   apiRoutes(app, { ...deps, stage, points, assignments, training, scoutTraining, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 
   const webDir = fileURLToPath(new URL("../../dist/web/", import.meta.url));

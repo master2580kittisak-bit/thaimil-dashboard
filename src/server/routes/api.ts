@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Deps } from "../app.js";
+import type { Db } from "../db/index.js";
 import { can, levelFor, loadAccess, type Access } from "../services/access.js";
 import { sessionUser } from "../services/auth.js";
 import { startLink, syncPlayer, unlink, verifyLink } from "../services/linking.js";
@@ -51,9 +52,9 @@ const roleBody = z.object({
   permissions: z.array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]])).max(ALL_PERMISSIONS.length),
 });
 
-export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService; points: Points; assignments: Assignments; training: TrainingService; scoutTraining: ScoutTraining; stage: GameStage; systemCheck: NonNullable<Deps["systemCheck"]> }) {
-  const { db, config, roblox, syncer, notify } = deps;
-  async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
+/** ตรวจเซสชันและสิทธิ์ของคำขอ */
+export function authorizer(db: Db) {
+  return async function authed(req: FastifyRequest, ...perms: Permission[]): Promise<Access> {
     const token = req.cookies[SESSION_COOKIE];
     const userId = token ? await sessionUser(db, token) : null;
     const access = userId ? await loadAccess(db, userId) : null;
@@ -61,7 +62,12 @@ export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSynce
     await touch(db, access.userId);
     if (!perms.every((p) => can(access, p))) throw new ActionError(403, "คุณไม่มีสิทธิ์เข้าส่วนนี้");
     return access;
-  }
+  };
+}
+
+export function apiRoutes(app: FastifyInstance, deps: Deps & { syncer: TeamSyncer; cloud: OpenCloud; group: GroupService; points: Points; assignments: Assignments; training: TrainingService; scoutTraining: ScoutTraining; stage: GameStage; systemCheck: NonNullable<Deps["systemCheck"]> }) {
+  const { db, config, roblox, syncer, notify } = deps;
+  const authed = authorizer(db);
 
   // คำสั่งที่สำเร็จให้ส่ง Log เข้า Discord ทันที ไม่ต้องรอ worker
   app.addHook("onResponse", async (req, reply) => {

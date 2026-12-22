@@ -2,6 +2,8 @@
 import {
   Activity as ActivityIcon,
   House,
+  Gift,
+  Landmark,
   Images,
   Network,
   BadgeCheck,
@@ -40,7 +42,7 @@ import { canCreateUnit } from "../../src/server/services/levels";
 import { STAGE_READY } from "../../src/server/services/stageOptions";
 import type { Me } from "./api";
 
-export type Page = "home" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+export type Page = "home" | "bank" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
 
 export const GROUPS = ["หน้าหลัก", "ของฉัน", "การฝึก", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 export type Group = (typeof GROUPS)[number];
@@ -50,6 +52,8 @@ interface PageInfo { id: Page; label: string; hint: string; icon: LucideIcon; gr
 export const PAGES: PageInfo[] = [
   { id: "home", label: "หน้าหลัก", hint: "สิ่งที่ต้องทำและข่าวล่าสุด", icon: House, group: "หน้าหลัก", needs: [], show: (me) => me.user.status !== "suspended" },
   { id: "profile", label: "โปรไฟล์", hint: "ข้อมูล บัญชี Roblox และสังกัด", icon: UserRound, group: "ของฉัน", needs: [] },
+  { id: "bank", label: "บัญชีเงินในเกม", hint: "ยอดเงิน เงินรอเข้า และรายการโอน", icon: Landmark, group: "ของฉัน", needs: [], show: (me) => me.user.status !== "suspended" },
+  { id: "prizes", label: "จับรางวัล", hint: "เลือกเลขฟรี ลุ้นเงินในเกมทุกวันอาทิตย์", icon: Gift, group: "ของฉัน", needs: [], show: (me) => me.user.status !== "suspended" },
   { id: "points", label: "คะแนนและยศ", hint: "คะแนนเลื่อนยศและความประพฤติ", icon: TrendingUp, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
   { id: "tasks", label: "งานที่ได้รับ", hint: "ดูงานและส่งหลักฐาน", icon: ListTodo, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
   { id: "customize", label: "แต่งโปรไฟล์", hint: "เปลี่ยนรูป ปก กรอบ และเอฟเฟกต์", icon: Palette, group: "ของฉัน", needs: [], activeOnly: true },

@@ -11,7 +11,7 @@ import type { TeamSyncer } from "./teamSync.js";
 
 const EVERY_MS = 30_000;
 
-export function createJobs(db: Db, syncer: TeamSyncer, processUnits: () => Promise<void>, notify: () => Promise<void>, trainingBoard: () => Promise<void> = async () => {}, gameStage: () => Promise<unknown> = async () => {}) {
+export function createJobs(db: Db, syncer: TeamSyncer, processUnits: () => Promise<void>, notify: () => Promise<void>, trainingBoard: () => Promise<void> = async () => {}, gameStage: () => Promise<unknown> = async () => {}, prizes: () => Promise<unknown> = async () => {}) {
   let last = 0;
 
   async function step(name: string, job: () => Promise<unknown>) {
@@ -28,6 +28,7 @@ export function createJobs(db: Db, syncer: TeamSyncer, processUnits: () => Promi
     await step("units", processUnits);
     await step("training", trainingBoard);
     await step("stage", gameStage);
+    await step("prizes", prizes);
     await step("discord", notify);
   }
 

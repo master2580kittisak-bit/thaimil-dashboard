@@ -6,6 +6,7 @@ import { teamNames } from "../services/teamRegistry.js";
 import type { TeamSyncer } from "../services/teamSync.js";
 import { handleCommand, type BotRequest } from "./commands.js";
 import type { TrainingService } from "../services/training.js";
+import { handlePrizeClick, opensNew, parsePrizeId, prizeModal, type PrizeDeps, type Reply } from "./prizeButtons.js";
 import { applicationModal, handleTrainingClick, modalValues, parseCustomId } from "./trainingButtons.js";
 
 export const INTERACTIONS_PATH = "/api/discord/interactions";
@@ -30,6 +31,7 @@ export interface InteractionDeps {
   db: Db;
   syncer: TeamSyncer;
   training: TrainingService;
+  prizes: Omit<PrizeDeps, "db"> & { changed: () => Promise<unknown> };
   publicKeyHex: string;
   guildId: string;
   appId: string;
@@ -38,13 +40,13 @@ export interface InteractionDeps {
   afterCommand: () => Promise<unknown>;
 }
 
-async function editReply(appId: string, token: string, content: string) {
+async function editReply(appId: string, token: string, reply: Reply) {
   const url = `https://discord.com/api/v10/webhooks/${appId}/${token}/messages/@original`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const res = await fetch(url, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+      body: JSON.stringify({ ...(typeof reply === "string" ? { content: reply } : reply), allowed_mentions: { parse: [] } }),
       signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return;
@@ -82,12 +84,17 @@ export function interactionRoutes(app: FastifyInstance, deps: InteractionDeps) {
         return { type: 8, data: { choices: names.map((name) => ({ name, value: name })) } };
       }
 
+      const prize = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parsePrizeId(i.data?.custom_id) : null;
       const click = i.type === COMPONENT || i.type === MODAL_SUBMIT ? parseCustomId(i.data?.custom_id) : null;
-      if (i.type !== COMMAND && !click) return reply.code(400).send({ error: "unsupported" });
+      if (i.type !== COMMAND && !click && !prize) return reply.code(400).send({ error: "unsupported" });
       if (deps.guildId && i.guild_id !== deps.guildId)
         return { type: 4, data: { content: "บอทนี้ใช้ได้เฉพาะในเซิร์ฟเวอร์ของ ทหารสยาม | RTA", flags: EPHEMERAL } };
       if (click?.action === "apply" && i.type === COMPONENT) return applicationModal(click.trainingId);
       if (click && (click.action === "withdraw") !== (i.type === COMPONENT)) return reply.code(400).send({ error: "unsupported" });
+      if (prize && i.type === COMPONENT) {
+        const form = prizeModal(prize.action);
+        if (form) return form;
+      }
       const actorDiscordId = String(i.member?.user?.id ?? i.user?.id ?? "");
 
       // ต้องตอบภายใน 3 วินาที: ตอบ "กำลังคิด" ก่อน แล้วค่อยแก้ข้อความเมื่อทำเสร็จ
@@ -95,7 +102,9 @@ export function interactionRoutes(app: FastifyInstance, deps: InteractionDeps) {
       deps.background(
         sent
           .then(async () => {
-            const content = click
+            const content = prize
+              ? await handlePrizeClick({ db: deps.db, ...deps.prizes }, prize, actorDiscordId, modalValues(i.data.components).value)
+              : click
               ? await handleTrainingClick(deps.db, deps.training, click, actorDiscordId, modalValues(i.data.components))
               : await handleCommand(deps.db, deps.syncer, {
                   command: i.data.name as BotRequest["command"],
@@ -104,10 +113,12 @@ export function interactionRoutes(app: FastifyInstance, deps: InteractionDeps) {
                   team: option("สังกัด"),
                 });
             await editReply(deps.appId, i.token, content);
-            await deps.afterCommand();
+            if (prize) await deps.prizes.changed();
+            else await deps.afterCommand();
           })
           .catch((err) => console.error("bot interaction:", (err as Error).message)),
       );
+      if (prize && !opensNew(prize.action)) return { type: 6 };
       return { type: 5, data: { flags: EPHEMERAL } };
     });
   });

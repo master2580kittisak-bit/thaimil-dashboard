@@ -152,7 +152,7 @@ export const pruneFeed = async (q: Queryable) => {
 // ---------- Discord ----------
 
 // ชื่อมาจากผู้เล่น: กันไม่ให้กลายเป็นลิงก์ แท็ก หรือจัดรูปแบบ
-const esc = (s: string | null | undefined) => (s ?? "?").replace(/[\\*_~`|>[\]()#<@:]/g, "\\$&");
+export const esc = (s: string | null | undefined) => (s ?? "?").replace(/[\\*_~`|>[\]()#<@:]/g, "\\$&");
 const who = (name: string | null, team: string | null) => `**${esc(name)}**${team ? ` (${esc(team)})` : ""}`;
 const dur = (sec: number) =>
   sec >= 3600 ? `${Math.floor(sec / 3600)} ชม. ${Math.round((sec % 3600) / 60)} นาที` : sec >= 60 ? `${Math.round(sec / 60)} นาที` : `${sec} วินาที`;

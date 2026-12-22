@@ -374,5 +374,5 @@ export function CountUp({ value }: { value: number }) {
       clearTimeout(done);
     };
   }, [value]);
-  return <>{shown}</>;
+  return <>{shown.toLocaleString("en-US")}</>;
 }
