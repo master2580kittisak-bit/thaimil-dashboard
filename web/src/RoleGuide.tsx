@@ -2,7 +2,7 @@
 import { Check, Medal, Minus, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { isScoutRole, isTeamRole } from "../../src/server/services/scoutOptions";
-import { canCreateUnit, GROUP_RANK_LEVEL, TEAM_ANY_LEVEL, TEAM_SELF_LEVEL, STAFF_LEVEL, UNIT_CREATE_LEVEL, TRAINING_REVIEW_LEVEL } from "../../src/server/services/levels";
+import { canCreateUnit, LINK_MANAGE_LEVEL, GROUP_RANK_LEVEL, TEAM_ANY_LEVEL, TEAM_SELF_LEVEL, STAFF_LEVEL, UNIT_CREATE_LEVEL, TRAINING_REVIEW_LEVEL } from "../../src/server/services/levels";
 import { api, type Me, type Role } from "./api";
 import { Badge, Card, cx, Notice, SkeletonRows } from "./components";
 
@@ -46,6 +46,8 @@ const ROWS: { label: string; perms?: string[]; rule?: (r: GuideRole) => boolean 
   { label: "สร้าง / แก้บทบาท", perms: ["role.manage"] },
   { label: "ดู Log และความเคลื่อนไหว", perms: ["log.view", "member.activity"] },
   { label: "อนุมัติการอบรมค่ายลูกเสือ", perms: ["scout.review"] },
+  { label: "ดูแลลิงก์เว็บบนหน้าหลักได้ทุกอัน (800+)", rule: (r) => r.key === "owner" || (!isTeamRole(r.key) && r.level >= LINK_MANAGE_LEVEL) },
+  { label: "เพิ่มลิงก์เว็บบนหน้าหลัก", rule: (r) => r.key === "owner" || (!isTeamRole(r.key) && r.level >= LINK_MANAGE_LEVEL) || has(r, "link.manage") },
   { label: "ควบคุมเกมและแบนผู้เล่น", rule: (r) => r.key === "owner" },
 ];
 
@@ -56,6 +58,7 @@ const SUMMARY: Record<string, string> = {
   chief: "คุมเฉพาะกรมตัวเอง กรมละคน",
   trainer: "เห็นหลังบ้านครูฝึก",
   scoutchief: "ตรวจและอนุมัติการอบรมค่ายลูกเสือ",
+  linkkeeper: "เพิ่มลิงก์เว็บบนหน้าหลัก แก้ได้เฉพาะของตัวเอง",
   member: "สมาชิกทั่วไปที่เปิดใช้งานแล้ว",
 };
 

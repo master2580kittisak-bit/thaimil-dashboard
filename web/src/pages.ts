@@ -4,6 +4,7 @@ import {
   House,
   Gift,
   Landmark,
+  Link2,
   Images,
   Network,
   BadgeCheck,
@@ -38,11 +39,11 @@ import {
   Users,
       type LucideIcon,
 } from "lucide-react";
-import { canCreateUnit } from "../../src/server/services/levels";
+import { canCreateUnit, linkPower } from "../../src/server/services/levels";
 import { STAGE_READY } from "../../src/server/services/stageOptions";
 import type { Me } from "./api";
 
-export type Page = "home" | "bank" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+export type Page = "home" | "bank" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
 
 export const GROUPS = ["หน้าหลัก", "ของฉัน", "การฝึก", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 export type Group = (typeof GROUPS)[number];
@@ -82,12 +83,15 @@ export const PAGES: PageInfo[] = [
   { id: "roles", label: "บทบาท", hint: "กำหนดสิทธิ์ของแต่ละตำแหน่ง", icon: ShieldCheck, group: "ระบบ", needs: ["page.admin", "role.manage"] },
   { id: "units", label: "หน่วยงานใหม่", hint: "ขอตั้งหน่วยและอนุมัติ", icon: FilePlus2, group: "ระบบ", needs: ["page.roster"], show: (me) => canCreateUnit(me) || me.permissions.includes("unit.approve") || me.permissions.includes("unit.request") },
   { id: "titlerequests", label: "สร้าง Title ใหม่", hint: "ขอสร้างและอนุมัติ Title", icon: Tag, group: "ระบบ", needs: [], show: (me) => isExecutive(me) || me.permissions.includes("title.request") },
+  { id: "links", label: "ลิงก์บนหน้าหลัก", hint: "เพิ่ม แก้ หรือปิดการ์ดลิงก์เว็บ", icon: Link2, group: "ระบบ", needs: [], show: (me) => linkPowerOf(me) !== null },
   { id: "control", label: "ควบคุมเกม", hint: "สั่งงานในแมพและแบนผู้เล่น", icon: Gamepad2, group: "ระบบ", needs: [], ownerOnly: true },
   { id: "logs", label: "Log", hint: "บันทึกการทำงานของระบบ", icon: ScrollText, group: "ระบบ", needs: ["page.logs", "log.view"] },
 ];
 
 /** เจ้าของ (รวมเจ้าของแมพ) หรือบอร์ดบริหาร */
 const isExecutive = (me: Me) => me.isOwner || me.roles.some((r) => r.key === "board" && !r.teamScope);
+
+export const linkPowerOf = (me: Me) => linkPower({ status: me.user.status, isOwner: me.isOwner, level: me.level, granted: me.permissions.includes("link.manage") });
 
 /** ซ่อนเมนูตามสิทธิ์ การตรวจจริงอยู่ที่เซิร์ฟเวอร์ */
 export const visiblePages = (me: Me) => PAGES.filter((p) => (!p.activeOnly || me.user.status === "active") && (!p.ownerOnly || isExecutive(me)) && (!p.show || p.show(me)) && p.needs.every((n) => me.permissions.includes(n)));

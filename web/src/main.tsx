@@ -21,6 +21,7 @@ import { PrizesPage } from "./Prizes";
 import { GameFeed } from "./GameFeed";
 import { Handbook } from "./Handbook";
 import { Home } from "./Home";
+import { LinksPage } from "./Links";
 import { Login } from "./Login";
 import { Logs } from "./Logs";
 import { Members } from "./Members";
@@ -152,6 +153,7 @@ function App() {
       {current === "overview" && <Overview />}
       {current === "members" && <Members me={me} onChanged={load} />}
       {current === "roles" && <Roles me={me} onChanged={load} />}
+      {current === "links" && <LinksPage me={me} onHome={() => navigate("home")} />}
       {current === "logs" && <Logs />}
     </Shell>
     </>

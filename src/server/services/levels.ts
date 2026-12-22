@@ -61,6 +61,13 @@ export const ARMY_TEAM = "กองทัพบก";
 /** ผู้สมัครที่เข้าสถานะ "นักเรียน": ยศพลทหาร หรือสังกัดหลักกองทัพบก */
 export const isStudentApplicant = (tier: string | null, team: string | null) => tier === "private" || team === ARMY_TEAM;
 
+/** การ์ดลิงก์บนหน้าหลัก: ลำดับนี้ขึ้นไปดูแลได้ทุกอัน */
+export const LINK_MANAGE_LEVEL = 800;
+export const MAX_LINKS = 12;
+/** all = ทุกอัน, own = เฉพาะที่ตัวเองเพิ่ม (มีสิทธิ์ link.manage), null = เพิ่มหรือแก้ไม่ได้ */
+export const linkPower = (a: { status: string; isOwner: boolean; level: number; granted: boolean }): "all" | "own" | null =>
+  a.status !== "active" ? null : a.isOwner || a.level >= LINK_MANAGE_LEVEL ? "all" : a.granted ? "own" : null;
+
 export const canCreateUnit =(who: { isOwner: boolean; level: number }) => who.isOwner || who.level >= UNIT_CREATE_LEVEL;
 
 export const UNIT_CREATE_DENIED = `สร้างหน่วยงานใหม่ได้เฉพาะเจ้าของเว็บ หรือบทบาทลำดับ ${UNIT_CREATE_LEVEL} ขึ้นไป (ผู้บัญชาการสูงสุดขึ้นไป)`;

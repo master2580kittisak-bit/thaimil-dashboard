@@ -28,6 +28,7 @@ export const PERMISSIONS = {
   "scout.review": ["ตรวจและอนุมัติการอบรมค่ายลูกเสือ", "คำสั่ง"],
   "unit.request": ["ขอตั้งหน่วยใหม่", "คำสั่ง"],
   "title.request": ["ขอสร้าง Title ใหม่", "คำสั่ง"],
+  "link.manage": ["เพิ่มลิงก์เว็บบนหน้าหลัก (แก้ได้เฉพาะของตัวเอง)", "คำสั่ง"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -54,6 +55,7 @@ const SYSTEM_ROLES: { key: string; name: string; level: number; color: string; p
   },
   { key: "trainer", name: "ครูฝึก", level: 100, color: "#4cc9ff", perms: ["page.profile", "page.roster"] },
   { key: "scoutchief", name: "ผู้บัญชาการลูกเสือ", level: 100, color: "#b09868", perms: ["page.profile", "page.roster", "scout.review", "unit.request", "title.request"] },
+  { key: "linkkeeper", name: "ผู้ดูแลลิงก์เว็บ", level: 100, color: "#e4bb5b", perms: ["page.profile", "page.roster", "link.manage"] },
   { key: "member", name: "สมาชิก", level: 0, color: "#8a8f7a", perms: ["page.profile", "page.roster"] },
 ];
 
@@ -80,7 +82,7 @@ export async function seed(db: Db): Promise<void> {
     for (const r of SYSTEM_ROLES) {
       const created = await q.query(
         `INSERT INTO roles (key,name,level,color,is_system) VALUES ($1,$2,$3,$4,true)
-         ON CONFLICT (key) DO NOTHING RETURNING id`,
+         ON CONFLICT DO NOTHING RETURNING id`,
         [r.key, r.name, r.level, r.color],
       );
       // ใส่สิทธิ์ตั้งต้นเฉพาะตอนสร้างครั้งแรก เพื่อไม่ทับสิ่งที่แอดมินแก้ภายหลัง (Owner ได้ครบเสมอ)

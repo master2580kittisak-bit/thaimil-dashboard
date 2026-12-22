@@ -24,7 +24,7 @@ export function useList<T>(path: string) {
 }
 
 /** รูปจากมือถือมักใหญ่เกินที่เซิร์ฟเวอร์รับ จึงย่อในเครื่องก่อน */
-async function shrink(file: File): Promise<Blob> {
+export async function shrink(file: File): Promise<Blob> {
   if (file.size <= 1_500_000) return file;
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) return file;

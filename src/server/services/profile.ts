@@ -18,7 +18,7 @@ async function requireActive(q: Queryable, userId: number) {
  * ย่อและแปลงเป็น WebP ใหม่ทั้งภาพ: ตัดข้อมูลแฝง (เช่น พิกัด GPS) ทิ้ง
  * และไม่เก็บไฟล์ต้นฉบับที่อาจมีอย่างอื่นซ่อนมา
  */
-export async function processImage(input: Buffer, kind: ImageKind): Promise<Buffer> {
+export async function processImage(input: Buffer, size: { width: number; height: number }): Promise<Buffer> {
   const bad = () => new ActionError(400, "รองรับเฉพาะรูป JPG, PNG หรือ WebP ที่ไม่เสียหาย");
   const open = () => sharp(input, { limitInputPixels: 40_000_000 });
   const meta = await open().metadata().catch(() => {
@@ -26,7 +26,7 @@ export async function processImage(input: Buffer, kind: ImageKind): Promise<Buff
   });
   if (!["jpeg", "png", "webp"].includes(meta.format ?? "")) throw bad();
 
-  const { width, height } = IMAGE_KINDS[kind];
+  const { width, height } = size;
   for (const quality of [82, 70, 55, 40]) {
     const out = await open()
       .rotate() // หมุนตาม EXIF ก่อนทิ้งข้อมูล
@@ -43,7 +43,7 @@ export async function processImage(input: Buffer, kind: ImageKind): Promise<Buff
 
 export async function saveImage(db: Db, userId: number, kind: ImageKind, input: Buffer): Promise<void> {
   await requireActive(db, userId);
-  const data = await processImage(input, kind);
+  const data = await processImage(input, IMAGE_KINDS[kind]);
   await db.query(
     `INSERT INTO profile_images (user_id,kind,data) VALUES ($1,$2,$3)
      ON CONFLICT (user_id,kind) DO UPDATE SET data=excluded.data, updated_at=now()`,

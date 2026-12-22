@@ -1,6 +1,7 @@
 import { BANK_TOPIC, bankSync, bankSyncSchema, GAME_BANK_PATH } from "./services/bank.js";
 import { createPrizeBoard, runPrizes, type PrizeBoard } from "./services/prizeBoard.js";
 import { currentRound, drawDue } from "./services/prizes.js";
+import { linkRoutes } from "./routes/links.js";
 import { prizeRoutes } from "./routes/prizes.js";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -254,6 +255,7 @@ export async function buildApp(deps: Deps) {
     });
   }
   authRoutes(app, { ...deps, group });
+  linkRoutes(app, { db: deps.db, authed: authorizer(deps.db) });
   prizeRoutes(app, { db: deps.db, config, cloud, authed: authorizer(deps.db), changed: () => background(prizeBoard.sync()) });
   apiRoutes(app, { ...deps, stage, points, assignments, training, scoutTraining, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 

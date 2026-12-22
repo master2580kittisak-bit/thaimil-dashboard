@@ -1,11 +1,12 @@
 /** หน้าหลัก: บอกสิ่งที่ต้องทำต่อ แล้วตามด้วยงาน การฝึก ประกาศ และทางลัด */
-import { ExternalLink, Store, ArrowRight, CalendarCheck, ClipboardCheck, GraduationCap, ListTodo, Megaphone, Pin, ShieldCheck, Undo2, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarCheck, ClipboardCheck, GraduationCap, ListTodo, Megaphone, Pin, ShieldCheck, Undo2, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type Announcement, type Me } from "./api";
 import type { MyTask } from "./Assignments";
 import parade from "./assets/parade.webp";
 import paradeSmall from "./assets/parade-sm.webp";
 import { Button, Card, Chevrons, cx, SectionTitle, Skeleton } from "./components";
+import { SiteLinks } from "./Links";
 import { PAGES, visiblePages, type Page } from "./pages";
 import type { Score } from "./Points";
 import { Checklist } from "./Profile";
@@ -63,7 +64,6 @@ const Quiet = ({ children }: { children: ReactNode }) => <p className="m-auto px
 const Loading = () => <div className="space-y-2 p-2"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>;
 
 /** ทางลัดเรียงตามคนใช้: งานของทีมงานมาก่อน ถ้าไม่ใช่ทีมงานจะเหลือของสมาชิกทั่วไป */
-const PARTNER_SHOP = "https://app-2dc6d72c28202e0f.up.railway.app/";
 const SHORTCUTS: Page[] = ["prizes", "bank", "review", "traindesk", "assign", "trainer", "trainreview", "members", "overview", "profile", "mytrainings", "scoutcamp", "roster", "scores", "regiments", "handbook", "customize"];
 
 export function Home({ me, onNavigate, onChanged }: { me: Me; onNavigate: (p: Page) => void; onChanged: () => void }) {
@@ -120,6 +120,8 @@ export function Home({ me, onNavigate, onChanged }: { me: Me; onNavigate: (p: Pa
           )}
         </div>
       </section>
+
+      <SiteLinks onManage={() => onNavigate("links")} />
 
       {/* บัญชียังไม่เปิด: ทำขั้นตอนได้จากหน้านี้เลย */}
       {!active && (
@@ -193,16 +195,6 @@ export function Home({ me, onNavigate, onChanged }: { me: Me; onNavigate: (p: Pa
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {shortcuts.map((p) => <PageTile key={p.id} id={p.id} onClick={() => onNavigate(p.id)} />)}
       </div>
-
-      <SectionTitle icon={Store}>เว็บเพื่อนบ้าน</SectionTitle>
-      <a href={PARTNER_SHOP} target="_blank" rel="noreferrer" className="group flex items-center gap-4 rounded-2xl border border-gold/25 bg-panel p-4 transition hover:border-gold/60 hover:bg-raised">
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gold text-obsidian"><Store className="size-6" aria-hidden /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">Eighty Six Games</span>
-          <span className="block text-sm text-mute">ร้านค้ายศ Roblox เป็นเว็บแยก เข้าสู่ระบบและชำระเงินกับร้านนั้นโดยตรง</span>
-        </span>
-        <ExternalLink className="size-5 shrink-0 text-gold" aria-hidden />
-      </a>
     </>
   );
 }
