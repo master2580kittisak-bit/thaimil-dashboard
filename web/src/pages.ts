@@ -2,6 +2,7 @@
 import {
   Activity as ActivityIcon,
   House,
+  Images,
   Network,
   BadgeCheck,
   BookOpen,
@@ -39,7 +40,7 @@ import { canCreateUnit } from "../../src/server/services/levels";
 import { STAGE_READY } from "../../src/server/services/stageOptions";
 import type { Me } from "./api";
 
-export type Page = "home" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
+export type Page = "home" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs";
 
 export const GROUPS = ["หน้าหลัก", "ของฉัน", "การฝึก", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 export type Group = (typeof GROUPS)[number];
@@ -53,6 +54,7 @@ export const PAGES: PageInfo[] = [
   { id: "tasks", label: "งานที่ได้รับ", hint: "ดูงานและส่งหลักฐาน", icon: ListTodo, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
   { id: "customize", label: "แต่งโปรไฟล์", hint: "เปลี่ยนรูป ปก กรอบ และเอฟเฟกต์", icon: Palette, group: "ของฉัน", needs: [], activeOnly: true },
   { id: "news", label: "ประกาศ", hint: "ข่าวสารและกิจกรรม", icon: Megaphone, group: "ข่าวสาร", needs: ["page.profile"] },
+  { id: "shrine", label: "ภาพที่ระลึกศาล", hint: "ศาลกรมหลวงชุมพร ดาวน์โหลดภาพได้", icon: Images, group: "ข่าวสาร", needs: [] },
   { id: "gamefeed", label: "บันทึกในเกม", hint: "สังหาร จับกุม และเข้า-ออกเกมแบบสด", icon: Crosshair, group: "ข่าวสาร", needs: ["page.profile"] },
   { id: "handbook", label: "ศูนย์ข้อมูล", hint: "คู่มือ ตารางยศ และข้อมูลกรม", icon: BookOpen, group: "ข่าวสาร", needs: ["page.profile"] },
   { id: "trainings", label: "ประกาศฝึกและใบสมัคร", hint: "ดูรอบที่เปิดรับและสมัคร", icon: GraduationCap, group: "การฝึก", needs: ["page.profile"], activeOnly: true },

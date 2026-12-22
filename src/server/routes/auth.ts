@@ -65,7 +65,7 @@ export function authRoutes(app: FastifyInstance, { db, config, discord, roblox, 
         return reply.redirect("/?linked=1");
       }
       await signIn(reply, await upsertMember(db, profile, config.OWNER_DISCORD_ID));
-      return reply.redirect("/");
+      return reply.redirect("/?page=home");
     } catch (err) {
       req.log.error({ err: (err as Error).message }, "discord login failed");
       if (linking) return reply.redirect(err instanceof ActionError && err.statusCode === 409 ? "/?error=linktaken" : "/?error=link");

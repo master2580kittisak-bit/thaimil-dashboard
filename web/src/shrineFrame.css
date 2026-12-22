@@ -1,0 +1,19 @@
+/* กรอบภาพที่ระลึก: ใช้ทั้งบนเว็บและตอนสร้างไฟล์ดาวน์โหลด (scripts/souvenir.py) ขนาดทุกอย่างอิงความกว้างกรอบ (cqw) */
+.keep { container-type: inline-size; width: 100%; }
+.keep-frame {
+  position: relative; padding: 5cqw 5cqw 4.2cqw;
+  background: radial-gradient(120% 90% at 50% 0%, #1d2f5c, #0f1a38 60%, #0a1229);
+  border: max(3px, 0.55cqw) solid; border-image: linear-gradient(135deg, #f6e2a0, #b88a34 28%, #f3d98c 48%, #8c6420 72%, #ecd08a) 1;
+}
+.keep-line { position: absolute; inset: 1.5cqw; pointer-events: none; border: max(1px, 0.13cqw) solid rgb(233 200 121 / 0.55); }
+.keep-corner { position: absolute; width: 8.4cqw; height: 8.4cqw; color: #e9c879; pointer-events: none; }
+.keep-corner:nth-of-type(1) { left: 0.9cqw; top: 0.9cqw; }
+.keep-corner:nth-of-type(2) { right: 0.9cqw; top: 0.9cqw; transform: scaleX(-1); }
+.keep-corner:nth-of-type(3) { left: 0.9cqw; bottom: 0.9cqw; transform: scaleY(-1); }
+.keep-corner:nth-of-type(4) { right: 0.9cqw; bottom: 0.9cqw; transform: scale(-1); }
+.keep-photo { position: relative; display: block; width: 100%; aspect-ratio: 1920 / 1009; object-fit: cover; background: #0a1229; outline: max(2px, 0.28cqw) solid #e9c879; outline-offset: max(1px, 0.2cqw); }
+.keep-plate { position: relative; margin: 3cqw auto 0; width: fit-content; max-width: 84%; padding: 0 2cqw; text-align: center; color: #f7edd2; }
+.keep-plate b, .keep-plate span, .keep-plate small { display: block; }
+.keep-plate b { font: 700 max(17px, 3.3cqw) / 1.35 "Chakra Petch", "IBM Plex Sans Thai", sans-serif; color: #f3d98c; }
+.keep-plate span { font: 500 max(14px, 1.75cqw) / 1.6 "IBM Plex Sans Thai", sans-serif; }
+.keep-plate small { font: 400 max(12px, 1.3cqw) / 1.6 "IBM Plex Sans Thai", sans-serif; color: #b9c3de; }

@@ -34,6 +34,7 @@ import { TitleRequests } from "./TitleRequests";
 import { ScoutReviewPage, ScoutTrainingPage, ScoutWarning } from "./ScoutCamp";
 import { visiblePages, type Page } from "./pages";
 import { Shell } from "./Shell";
+import { Shrine } from "./Shrine";
 import { GameAnnounce, ZoneLock } from "./Stage";
 import { Courses, MyTrainings, TrainingBoardPage, TrainingDesk, TrainingReview } from "./Training";
 import { installClickSounds, play } from "./sound";
@@ -48,7 +49,11 @@ const LOGIN_ERRORS: Record<string, string> = {
   linktaken: "Discord นี้มีบัญชีในเว็บอยู่แล้ว กรุณาติดต่อทีมงานให้รวมบัญชี",
 };
 
-const pageFromUrl = () => (new URLSearchParams(location.search).get("page") as Page) || "home";
+/** ลิงก์เปล่า (/) = หน้าภาพที่ระลึกศาล ส่วนที่กลับมาจาก Discord ไปหน้าหลักเลย */
+const pageFromUrl = (): Page => {
+  const query = new URLSearchParams(location.search);
+  return (query.get("page") as Page) || (query.has("error") || query.has("linked") ? "home" : "shrine");
+};
 
 function App() {
   const { toast } = useFeedback();
@@ -61,7 +66,7 @@ function App() {
   const [page, setPage] = useState<Page>(pageFromUrl);
   // หน้าอยู่ในลิงก์: ปุ่มย้อนกลับของมือถือและเบราว์เซอร์พากลับหน้าก่อน ไม่หลุดออกจากเว็บ
   const navigate = useCallback((next: Page) => {
-    if (next !== pageFromUrl()) history.pushState(null, "", next === "home" ? "/" : `/?page=${next}`);
+    if (next !== pageFromUrl()) history.pushState(null, "", next === "shrine" ? "/" : `/?page=${next}`);
     setPage(next);
     window.scrollTo({ top: 0 });
   }, []);
@@ -85,11 +90,13 @@ function App() {
   useEffect(() => {
     const query = new URLSearchParams(location.search);
     if (query.has("linked")) toast("เชื่อม Discord แล้ว ครั้งหน้าเข้าเว็บด้วย Discord ได้เลย");
-    if (query.has("linked") || query.has("error")) history.replaceState(null, "", "/");
+    if (query.has("linked") || query.has("error")) history.replaceState(null, "", "/?page=home");
   }, []);
   useEffect(installClickSounds, []);
   useEffect(installSpotlight, []);
 
+  // ไม่ต้องเข้าสู่ระบบ และไม่ต้องรอข้อมูลบัญชี
+  if (page === "shrine") return <Shrine signedIn={!!me} onEnter={() => navigate("home")} />;
   if (me === undefined)
     return (
       <div className="grid min-h-dvh place-items-center p-6" role="status" aria-label="กำลังโหลด">
