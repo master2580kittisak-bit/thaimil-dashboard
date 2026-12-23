@@ -4,7 +4,10 @@ import { currentRound, drawDue } from "./services/prizes.js";
 import { createBoards } from "./services/appBoard.js";
 import { cardSources, GAME_IDCARD_PATH, gameCards, gameCardSchema, issueDue, type CardSources } from "./services/idCards.js";
 import { idCardRoutes } from "./routes/idCards.js";
+import { courtRoutes } from "./routes/court.js";
 import { salaryRoutes } from "./routes/salary.js";
+import { voiceRooms } from "./services/court.js";
+import { dutyTick, watchFeed } from "./services/courtWatch.js";
 import { watchTransfers } from "./services/moneyWatch.js";
 import { runWeekly } from "./services/salary.js";
 import { linkRoutes } from "./routes/links.js";
@@ -145,7 +148,6 @@ export async function buildApp(deps: Deps) {
   const cards = { db: deps.db, cloud, sources: deps.cardSources ?? cardSources(config.DISCORD_BOT_TOKEN, config.DISCORD_GUILD_ID) };
   const money = { ...cards, baseUrl: config.BASE_URL };
   const cardTick = async () => {
-    await runWeekly(money).catch((e: Error) => console.error("weekly:", e.message));
     await issueDue(cards);
     await cardBoard();
   };
@@ -157,6 +159,15 @@ export async function buildApp(deps: Deps) {
   const points = createPoints(deps.db, group, alert);
   const scoutTraining = createScoutTraining(deps.db, group, alert);
   const assignments = createAssignments(deps.db, points, alert);
+  const duty = { ...money, guildId: config.DISCORD_GUILD_ID, rooms: voiceRooms(config.DISCORD_BOT_TOKEN, config.DISCORD_GUILD_ID), promote: (id: number) => points.tryPromote(id) };
+  // งวดเงิน คดี และการตรวจอัตโนมัติ ไม่ถี่กว่าทุก 30 วินาทีต่ออินสแตนซ์
+  let dutyAt = 0;
+  const runDuty = async (force = false) => {
+    if (!force && Date.now() - dutyAt < 30_000) return;
+    dutyAt = Date.now();
+    await runWeekly(money).catch((e: Error) => console.error("weekly:", e.message));
+    await dutyTick(duty).catch((e: Error) => console.error("court:", e.message));
+  };
   const background = deps.background ?? ((task: Promise<unknown>) => void task.catch((err) => app.log.error(err)));
   // การฝึกเปลี่ยน = ป้ายนักเรียนในแมพอาจเปลี่ยน ส่งเบื้องหลังไม่ให้ปุ่มใน Discord ช้าเกิน 3 วินาที
   const training = createTraining(deps.db, points, alert, board, () => {
@@ -170,6 +181,7 @@ export async function buildApp(deps: Deps) {
       if (url.startsWith("/api/") && !url.startsWith("/api/cron") && url !== INTERACTIONS_PATH) {
         background(jobs.kick());
         background(scoutTraining.runDue());
+        background(runDuty());
       }
       return payload;
     });
@@ -182,6 +194,7 @@ export async function buildApp(deps: Deps) {
   };
   app.get("/api/cron", async (req, reply) => {
     if (!cronAllowed(req.headers.authorization)) return reply.code(401).send({ error: "unauthorized" });
+    await runDuty(true);
     await jobs.daily();
     await scoutTraining.enforce().catch((err) => app.log.error(err));
     await points.promotePending().catch((err) => app.log.error(err));
@@ -279,7 +292,9 @@ export async function buildApp(deps: Deps) {
       onRequest: async (req) => checkGameAuth(config.GAME_LINK_SECRET, req.headers.authorization),
     },
     async (req) => {
-      const fresh = await receiveGameEvent(deps.db, config.ROBLOX_UNIVERSE_ID, gameEventSchema.parse(req.body));
+      const event = gameEventSchema.parse(req.body);
+      const fresh = await receiveGameEvent(deps.db, config.ROBLOX_UNIVERSE_ID, event);
+      if (fresh && event.type === "feed") background(watchFeed(duty, event.data));
       return { ok: true, duplicate: !fresh };
     },
   );
@@ -296,6 +311,7 @@ export async function buildApp(deps: Deps) {
   linkRoutes(app, { db: deps.db, authed: authorizer(deps.db) });
   idCardRoutes(app, { ...cards, baseUrl: config.BASE_URL, authed: authorizer(deps.db) });
   salaryRoutes(app, { ...money, authed: authorizer(deps.db) });
+  courtRoutes(app, { ...duty, authed: authorizer(deps.db) });
   prizeRoutes(app, { db: deps.db, config, cloud, authed: authorizer(deps.db), changed: () => background(prizeBoard.sync()) });
   apiRoutes(app, { ...deps, stage, points, assignments, training, scoutTraining, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 

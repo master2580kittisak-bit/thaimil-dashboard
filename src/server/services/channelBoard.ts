@@ -4,7 +4,7 @@ import type { Db } from "../db/index.js";
 import { READ_ONLY } from "./gameFeed.js";
 
 interface Board {
-  table: "id_card_board" | "app_board";
+  table: "id_card_board" | "app_board" | "finance_board" | "court_board";
   room: string;
   topic: string;
   /** ชื่อใน Audit Log (อังกฤษ) และในบันทึกข้อผิดพลาด */

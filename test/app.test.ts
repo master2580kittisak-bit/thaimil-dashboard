@@ -42,6 +42,8 @@ describe("แอป", () => {
     await sync();
     await sync();
     expect(posts.filter((p) => p.includes("โหลดแอป"))).toHaveLength(1);
-    expect(posts.filter((p) => p.endsWith("message"))).toHaveLength(2); // บัตร และ แอป
+    expect(posts.filter((p) => p.includes("เงินเดือนและกองทุน"))).toHaveLength(1);
+    expect(posts.filter((p) => p.includes("ภารกิจและศาลทหาร"))).toHaveLength(1);
+    expect(posts.filter((p) => p.endsWith("message"))).toHaveLength(4); // บัตร แอป การเงิน ศาล
   });
 });

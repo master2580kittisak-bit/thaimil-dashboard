@@ -1,5 +1,5 @@
 /** หน้าหลัก: บอกสิ่งที่ต้องทำต่อ แล้วตามด้วยงาน การฝึก ประกาศ และทางลัด */
-import { ArrowRight, CalendarCheck, ClipboardCheck, GraduationCap, ListTodo, Megaphone, Pin, ShieldCheck, Undo2, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarCheck, ClipboardCheck, GraduationCap, ListTodo, Megaphone, Pin, Scale, ShieldCheck, Target, Undo2, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type Announcement, type Me } from "./api";
 import type { MyTask } from "./Assignments";
@@ -12,6 +12,7 @@ import { PAGES, visiblePages, type Page } from "./pages";
 import type { Score } from "./Points";
 import { Checklist } from "./Profile";
 import { RobloxLink } from "./RobloxLink";
+import { OFFENCES, stageOf, type Offence, type StageKey } from "../../src/server/services/courtRules";
 import { Avatar, DateTile, fromNow, Rank, time } from "./shared";
 import type { MyItem, OpenItem } from "./Training";
 
@@ -32,7 +33,12 @@ const greeting = () => {
 
 interface Next { icon: LucideIcon; title: string; detail: string; cta: string; page: Page }
 
-function nextStep(tasks: MyTask[], mine: MyItem[], open: OpenItem[]): Next {
+interface Duty { cases: { id: number; choices: string[]; stage: StageKey; offence: Offence; dueAt: string | null }[] }
+interface Daily { daily: { code: string; title: string; points: number; goal: number; value: number; unit: string; done: boolean }[] }
+
+function nextStep(tasks: MyTask[], mine: MyItem[], open: OpenItem[], duty: Duty | null, missions: Daily | null): Next {
+  const due = duty?.cases.find((c) => c.choices.length && c.stage !== "appeal") ?? duty?.cases.find((c) => c.choices.length);
+  if (due) return { icon: Scale, title: `${stageOf(due.stage).label}: ${OFFENCES[due.offence].label}`, detail: due.dueAt ? `ครบกำหนด ${time(due.dueAt)} (${fromNow(due.dueAt)})` : "ศาลรอคุณอยู่", cta: "เปิดคดี", page: "court" };
   const todo = tasks.filter((t) => !t.cancelled);
   const returned = todo.find((t) => t.status === "returned");
   if (returned) return { icon: Undo2, title: `แก้งาน "${returned.title}"`, detail: returned.reviewNote ?? "ผู้ตรวจส่งกลับให้แก้", cta: "ไปแก้งาน", page: "tasks" };
@@ -42,6 +48,8 @@ function nextStep(tasks: MyTask[], mine: MyItem[], open: OpenItem[]): Next {
   if (soon) return { icon: CalendarCheck, title: `เตรียมตัวฝึก "${soon.title}"`, detail: `เริ่ม ${time(soon.startsAt)} (${fromNow(soon.startsAt)})`, cta: "ดูการฝึก", page: "mytrainings" };
   const join = open.find((t) => !t.applied && !t.blocked && !t.started && t.taken < t.capacity);
   if (join) return { icon: GraduationCap, title: `สมัครฝึก "${join.title}"`, detail: `เหลือ ${join.capacity - join.taken} ที่ เริ่ม ${time(join.startsAt)}`, cta: "ดูและสมัคร", page: "trainings" };
+  const mission = missions?.daily.find((m) => !m.done);
+  if (mission) return { icon: Target, title: mission.title, detail: `ภารกิจวันนี้ ได้ ${mission.points} คะแนน`, cta: "ดูภารกิจ", page: "missions" };
   return { icon: ShieldCheck, title: "ไม่มีงานค้าง", detail: "ดูคะแนนของคุณ หรืออ่านประกาศล่าสุดด้านล่างได้", cta: "ดูคะแนน", page: "points" };
 }
 
@@ -65,7 +73,7 @@ const Quiet = ({ children }: { children: ReactNode }) => <p className="m-auto px
 const Loading = () => <div className="space-y-2 p-2"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>;
 
 /** ทางลัดเรียงตามคนใช้: งานของทีมงานมาก่อน ถ้าไม่ใช่ทีมงานจะเหลือของสมาชิกทั่วไป */
-const SHORTCUTS: Page[] = ["treasury", "salary", "idcard", "bank", "prizes", "moneywatch", "cardcheck", "carddesk", "review", "traindesk", "assign", "trainer", "trainreview", "members", "overview", "profile", "mytrainings", "scoutcamp", "roster", "scores", "regiments", "handbook", "customize"];
+const SHORTCUTS: Page[] = ["treasury", "courtdesk", "salary", "missions", "court", "idcard", "bank", "prizes", "moneywatch", "cardcheck", "carddesk", "review", "traindesk", "assign", "trainer", "trainreview", "members", "overview", "profile", "mytrainings", "scoutcamp", "roster", "scores", "regiments", "handbook", "customize"];
 
 export function Home({ me, onNavigate, onChanged }: { me: Me; onNavigate: (p: Page) => void; onChanged: () => void }) {
   const active = me.user.status === "active";
@@ -76,9 +84,12 @@ export function Home({ me, onNavigate, onChanged }: { me: Me; onNavigate: (p: Pa
   const mine = useGet<{ items: MyItem[] }>(allowed.has("mytrainings") ? "/api/trainings/mine" : null);
   const news = useGet<{ announcements: Announcement[] }>(allowed.has("news") ? "/api/announcements" : null);
 
-  const ready = tasks !== undefined && open !== undefined && mine !== undefined;
+  const duty = useGet<Duty>(allowed.has("court") && active ? "/api/court" : null);
+  const missions = useGet<Daily>(allowed.has("missions") ? "/api/missions" : null);
+
+  const ready = duty !== undefined && missions !== undefined && tasks !== undefined && open !== undefined && mine !== undefined;
   const failed = active && (tasks === null || open === null || mine === null);
-  const next = ready && active && !failed ? nextStep(tasks?.items ?? [], mine?.items ?? [], open?.items ?? []) : null;
+  const next = ready && active && !failed ? nextStep(tasks?.items ?? [], mine?.items ?? [], open?.items ?? [], duty, missions) : null;
   const todo = tasks?.items.filter((t) => !t.cancelled && (t.status === "pending" || t.status === "returned")) ?? [];
   const upcoming = open?.items.filter((t) => !t.started) ?? [];
   const posts = news?.announcements.filter((a) => a.category !== "knowledge").slice(0, 3) ?? [];
@@ -152,7 +163,20 @@ export function Home({ me, onNavigate, onChanged }: { me: Me; onNavigate: (p: Pa
         </Card>
       )}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {allowed.has("missions") && (
+          <Panel icon={Target} title="ภารกิจวันนี้" action={{ label: "ดูทั้งหมด", go: () => onNavigate("missions") }}>
+            {missions === undefined ? <Loading /> : missions === null ? <Quiet>โหลดภารกิจไม่ได้ ลองรีเฟรชหน้า</Quiet> : missions.daily.map((m) => (
+              <Row key={m.code} onClick={() => onNavigate("missions")}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{m.title}</span>
+                  <span className="block text-xs text-mute">{m.done ? "สำเร็จแล้ว" : `${m.value} จาก ${m.goal} ${m.unit}`}</span>
+                </span>
+                <span className={cx("font-mono text-sm font-semibold", m.done ? "text-emerald-tac" : "text-gold")}>+{m.points}</span>
+              </Row>
+            ))}
+          </Panel>
+        )}
         {allowed.has("tasks") && (
           <Panel icon={ListTodo} title={todo.length ? `งานที่ต้องส่ง ${todo.length}` : "งานที่ต้องส่ง"} action={{ label: "ดูทั้งหมด", go: () => onNavigate("tasks") }}>
             {tasks === undefined ? <Loading /> : tasks === null ? <Quiet>โหลดงานไม่ได้ ลองรีเฟรชหน้า</Quiet> : !todo.length ? <Quiet>ไม่มีงานค้าง</Quiet> : todo.slice(0, 3).map((t) => (

@@ -219,7 +219,7 @@ export function createPoints(db: Db, group: GroupService, alert: Alerter) {
       );
       const conduct = await db.query(
         `SELECT c.id, c.amount, c.reason, c.created_at AS "createdAt", a.discord_name AS by,
-                c.revoked_at IS NOT NULL AS revoked, c.created_at >= ${MONTH_START} AS "thisMonth"
+                c.revoked_at IS NOT NULL AS revoked, c.created_at >= ${MONTH_START} AS "thisMonth", c.evidence IS NOT NULL AS "hasImage"
            FROM conduct_entries c LEFT JOIN users a ON a.id=c.given_by
           WHERE c.user_id=$1 ORDER BY c.id DESC LIMIT 50`,
         [userId],
@@ -312,8 +312,8 @@ export function createPoints(db: Db, group: GroupService, alert: Alerter) {
     },
 
     async evidence(viewerId: number, entryId: number): Promise<Buffer> {
-      const [row] = await db.query<{ user_id: number; evidence: Uint8Array }>("SELECT user_id,evidence FROM conduct_entries WHERE id=$1", [entryId]);
-      if (!row || (row.user_id !== viewerId && !(await trainerInfo(viewerId)).view)) throw new ActionError(404, "ไม่พบรูป");
+      const [row] = await db.query<{ user_id: number; evidence: Uint8Array | null }>("SELECT user_id,evidence FROM conduct_entries WHERE id=$1", [entryId]);
+      if (!row?.evidence || (row.user_id !== viewerId && !(await trainerInfo(viewerId)).view)) throw new ActionError(404, "ไม่พบรูป");
       return Buffer.from(row.evidence);
     },
 

@@ -7,6 +7,9 @@ import {
   PiggyBank,
   ShieldAlert,
   IdCard,
+  Gavel,
+  Scale,
+  Target,
   ScanSearch,
   Vault,
   Landmark,
@@ -47,12 +50,13 @@ import {
       type LucideIcon,
 } from "lucide-react";
 import { canCheckCards, CARD_REVOKE_LEVEL, canCreateUnit, FUND_LEVEL, linkPower } from "../../src/server/services/levels";
+import { COURT_STAFF_LEVEL } from "../../src/server/services/courtRules";
 import { STAGE_READY } from "../../src/server/services/stageOptions";
 import type { Me } from "./api";
 
-export type Page = "home" | "install" | "idcard" | "cardcheck" | "carddesk" | "bank" | "salary" | "treasury" | "moneywatch" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
+export type Page = "home" | "install" | "idcard" | "cardcheck" | "carddesk" | "bank" | "salary" | "treasury" | "moneywatch" | "missions" | "court" | "courtdesk" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
 
-export const GROUPS = ["หน้าหลัก", "ของฉัน", "การเงิน", "การฝึก", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
+export const GROUPS = ["หน้าหลัก", "ของฉัน", "การเงิน", "ศาลทหาร", "การฝึก", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 export type Group = (typeof GROUPS)[number];
 
 interface PageInfo { id: Page; label: string; hint: string; icon: LucideIcon; group: Group; needs: string[]; activeOnly?: boolean; ownerOnly?: boolean; show?: (me: Me) => boolean }
@@ -62,6 +66,7 @@ export const PAGES: PageInfo[] = [
   { id: "profile", label: "โปรไฟล์", hint: "ข้อมูล บัญชี Roblox และสังกัด", icon: UserRound, group: "ของฉัน", needs: [] },
   { id: "idcard", label: "บัตรประจำตัว", hint: "ทำบัตรและดูบัตรของฉัน", icon: IdCard, group: "ของฉัน", needs: [], show: (me) => me.user.status !== "suspended" },
   { id: "points", label: "คะแนนและยศ", hint: "คะแนนเลื่อนยศและความประพฤติ", icon: TrendingUp, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
+  { id: "missions", label: "ภารกิจประจำวัน", hint: "คำสั่งวันนี้ รายงานตัว และคะแนน", icon: Target, group: "ของฉัน", needs: [], activeOnly: true },
   { id: "tasks", label: "งานที่ได้รับ", hint: "ดูงานและส่งหลักฐาน", icon: ListTodo, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
   { id: "customize", label: "แต่งโปรไฟล์", hint: "เปลี่ยนรูป ปก กรอบ และเอฟเฟกต์", icon: Palette, group: "ของฉัน", needs: [], activeOnly: true },
   { id: "salary", label: "เงินเดือนของฉัน", hint: "ยอดงวดนี้ วิธีได้เพิ่ม และสลิป", icon: Banknote, group: "การเงิน", needs: [], show: (me) => me.user.status !== "suspended" },
@@ -69,6 +74,8 @@ export const PAGES: PageInfo[] = [
   { id: "prizes", label: "จับรางวัล", hint: "เลือกเลขฟรี ลุ้นเงินในเกมทุกวันอาทิตย์", icon: Gift, group: "การเงิน", needs: [], show: (me) => me.user.status !== "suspended" },
   { id: "treasury", label: "กองทุนและจ่ายเงิน", hint: "งบประจำสัปดาห์ จ่ายเงินเดือน และใบเสร็จ", icon: PiggyBank, group: "การเงิน", needs: [], activeOnly: true, show: (me) => me.isOwner || me.level >= FUND_LEVEL },
   { id: "moneywatch", label: "ตรวจการเงิน", hint: "รายการผิดปกติ คำชี้แจง และถอนอายัด", icon: ShieldAlert, group: "การเงิน", needs: [], activeOnly: true, show: (me) => me.isOwner || me.level >= FUND_LEVEL },
+  { id: "court", label: "คดีของฉัน", hint: "หมายเรียก นัดพิจารณา และร้องทุกข์", icon: Scale, group: "ศาลทหาร", needs: [], show: (me) => me.user.status !== "suspended" },
+  { id: "courtdesk", label: "งานสอบสวนและศาล", hint: "รับเรื่อง สั่งฟ้อง นัดวัน และตัดสิน", icon: Gavel, group: "ศาลทหาร", needs: [], activeOnly: true, show: (me) => me.isOwner || me.level >= COURT_STAFF_LEVEL },
   { id: "news", label: "ประกาศ", hint: "ข่าวสารและกิจกรรม", icon: Megaphone, group: "ข่าวสาร", needs: ["page.profile"] },
   { id: "shrine", label: "ภาพที่ระลึกศาล", hint: "ศาลกรมหลวงชุมพร ดาวน์โหลดภาพได้", icon: Images, group: "ข่าวสาร", needs: [] },
   { id: "install", label: "ติดตั้งแอป", hint: "โหลดแอปลงมือถือและคอม", icon: Smartphone, group: "ข่าวสาร", needs: [] },
@@ -115,6 +122,7 @@ export const GROUP_LOOK: Record<Group, [LucideIcon, string]> = {
   หน้าหลัก: [House, "หน้าหลัก"],
   ของฉัน: [UserRound, "ของฉัน"],
   การเงิน: [Landmark, "การเงิน"],
+  ศาลทหาร: [Scale, "ศาลทหาร"],
   การฝึก: [GraduationCap, "การฝึก"],
   ข่าวสาร: [Megaphone, "ข่าวสาร"],
   กำลังพล: [Users, "กำลังพล"],

@@ -20,7 +20,7 @@ export interface Score {
 interface Detail {
   score: Score;
   history: { id: number; amount: number; reason: string; createdAt: string; by: string | null; current: boolean }[] | null;
-  conduct: { id: number; amount: number; reason: string; createdAt: string; by: string | null; revoked: boolean; thisMonth: boolean }[] | null;
+  conduct: { id: number; amount: number; reason: string; createdAt: string; by: string | null; revoked: boolean; thisMonth: boolean; hasImage: boolean }[] | null;
 }
 interface Desk {
   staff: boolean;
@@ -104,9 +104,9 @@ function History({ detail, override, onRevoke }: { detail: Detail; override?: bo
         <Card className="divide-y divide-white/5">
           {detail.conduct.map((c) => (
             <div key={c.id} className={cx("flex gap-3 px-4 py-3 text-sm", (c.revoked || !c.thisMonth) && "opacity-50")}>
-              <a href={`/api/conduct/entries/${c.id}/image`} target="_blank" rel="noreferrer" className="relative z-10 shrink-0" title="เปิดรูปหลักฐาน">
+              {c.hasImage && <a href={`/api/conduct/entries/${c.id}/image`} target="_blank" rel="noreferrer" className="relative z-10 shrink-0" title="เปิดรูปหลักฐาน">
                 <img src={`/api/conduct/entries/${c.id}/image`} alt="หลักฐาน" loading="lazy" className="size-14 rounded-xl object-cover" />
-              </a>
+              </a>}
               <span className="min-w-0 flex-1">
                 <span className="block"><b className="font-mono text-danger">-{c.amount}</b> <span className="break-words">{c.reason}</span></span>
                 <span className="text-xs text-mute">{c.by ?? "ระบบ"} · {time(c.createdAt)}{c.revoked ? " · ยกเลิกแล้ว" : !c.thisMonth ? " · เดือนก่อน" : ""}</span>

@@ -2,6 +2,7 @@
 import type { Db } from "../db/index.js";
 import { createCardBoard } from "./cardBoard.js";
 import { createChannelBoard } from "./channelBoard.js";
+import { renderCourt, renderFinance } from "./dutyBoards.js";
 
 export function renderAppBoard(baseUrl: string) {
   const link = (label: string, emoji: string, path: string) => ({ type: 2, style: 5, label, emoji: { name: emoji }, url: `${baseUrl}${path}` });
@@ -29,7 +30,7 @@ export function renderAppBoard(baseUrl: string) {
   };
 }
 
-/** ห้องถาวรทั้งหมดที่บอทดูแล: บัตรประจำตัว และโหลดแอป */
+/** ห้องถาวรทั้งหมดที่บอทดูแล: บัตรประจำตัว โหลดแอป การเงิน และภารกิจกับศาล */
 export function createBoards(db: Db, botToken: string, guildId: string, baseUrl: string) {
   const cards = createCardBoard(db, botToken, guildId, baseUrl);
   const app = createChannelBoard(db, botToken, guildId, {
@@ -39,9 +40,24 @@ export function createBoards(db: Db, botToken: string, guildId: string, baseUrl:
     name: "app",
     render: () => renderAppBoard(baseUrl),
   });
+  const finance = createChannelBoard(db, botToken, guildId, {
+    table: "finance_board",
+    room: "💰・เงินเดือนและกองทุน",
+    topic: "งวดเงินเดือน กองทุน และการจ่ายล่าสุด ดูยอดเต็มบนเว็บ",
+    name: "finance",
+    render: () => renderFinance(db, baseUrl),
+  });
+  const court = createChannelBoard(db, botToken, guildId, {
+    table: "court_board",
+    room: "📋・ภารกิจและศาลทหาร",
+    topic: "คำสั่งประจำวัน นัดพิจารณาคดี และคำพิพากษาล่าสุด ทำรายการบนเว็บ",
+    name: "court",
+    render: () => renderCourt(db, baseUrl),
+  });
   return async () => {
     await cards();
     // ปุ่มลิงก์ของ Discord ต้องเป็นเว็บจริง
-    if (baseUrl.startsWith("https://")) await app();
+    if (!baseUrl.startsWith("https://")) return;
+    for (const sync of [app, finance, court]) await sync().catch((e: Error) => console.error("board:", e.message));
   };
 }
