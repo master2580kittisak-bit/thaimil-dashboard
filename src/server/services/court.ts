@@ -12,6 +12,7 @@ import {
   AUTO_CASE_LIMIT, caseNumber, COMPLAINT_LIMIT, COMPLAINT_OFFENCES, confessPenalty, COURT_STAFF_LEVEL, JUDGE_LEVEL, OFFENCES, PROBATION_DAYS, stageOf,
   type Actor, type Choice, type Offence, type StageKey,
 } from "./courtRules.js";
+import { COURT_ROOM } from "./channelBoard.js";
 import { ActionError } from "./errors.js";
 import { notify, type CardDeps } from "./idCards.js";
 
@@ -537,7 +538,7 @@ export async function pauseWatch(db: Db, a: Access, hours: number): Promise<void
   await audit(db, { actorId: a.userId, source: "web", action: "court.pause", detail: { result: hours ? `พัก ${hours} ชั่วโมง` : "กลับมาตรวจ" } });
 }
 
-/** ห้องเสียงในเซิร์ฟเวอร์ Discord (จำไว้ 1 นาที) */
+/** ห้องเสียงใน Discord ที่ใช้นัดได้ ไม่รวมห้องนับจำนวนสมาชิก ห้องศาลขึ้นก่อน (จำไว้ 1 นาที) */
 export function voiceRooms(botToken: string, guildId: string): () => Promise<Room[]> {
   let cache: { at: number; rooms: Room[] } | null = null;
   return async () => {
@@ -546,7 +547,7 @@ export function voiceRooms(botToken: string, guildId: string): () => Promise<Roo
     const res = await fetch(`https://discord.com/api/v10/guilds/${guildId}/channels`, { headers: { authorization: `Bot ${botToken}` }, signal: AbortSignal.timeout(8_000) });
     if (!res.ok) throw new ActionError(502, "โหลดห้องเสียงจาก Discord ไม่ได้ ลองใหม่");
     const all = (await res.json()) as { id: string; name: string; type: number; position: number }[];
-    cache = { at: Date.now(), rooms: all.filter((r) => r.type === 2 || r.type === 13).sort((x, y) => x.position - y.position).map(({ id, name }) => ({ id, name })) };
+    cache = { at: Date.now(), rooms: all.filter((r) => (r.type === 2 || r.type === 13) && !/:\s*[\d,]+\s*$/.test(r.name)).sort((x, y) => Number(y.name === COURT_ROOM) - Number(x.name === COURT_ROOM) || x.position - y.position).map(({ id, name }) => ({ id, name })) };
     return cache.rooms;
   };
 }

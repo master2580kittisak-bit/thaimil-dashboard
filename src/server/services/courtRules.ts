@@ -112,7 +112,7 @@ export interface DutyFacts {
 }
 export interface Mission { code: string; title: string; hint: string; points: number; goal: number; unit: string; value: (f: DutyFacts) => number }
 const min = (seconds: number) => Math.floor(seconds / 60);
-const REPORT: Mission = { code: "report", title: "รายงานตัวประจำวัน", hint: "กดปุ่มรายงานตัวบนหน้านี้", points: 1, goal: 1, unit: "ครั้ง", value: (f) => (f.reported ? 1 : 0) };
+const REPORT: Mission = { code: "report", title: "รายงานตัวประจำวัน", hint: "กดปุ่มรายงานตัวบนเว็บ", points: 1, goal: 1, unit: "ครั้ง", value: (f) => (f.reported ? 1 : 0) };
 const DAILY: Mission[] = [
   { code: "patrol", title: "ประจำการ 20 นาที", hint: "อยู่ในแมพรวมให้ครบวันนี้", points: 2, goal: 20, unit: "นาที", value: (f) => min(f.seconds) },
   { code: "unit", title: "ปฏิบัติหน้าที่ในสังกัด 15 นาที", hint: "เลือกทีมของกรมในแมพ ไม่ใช่ประชาชน", points: 2, goal: 15, unit: "นาที", value: (f) => min(f.unit) },

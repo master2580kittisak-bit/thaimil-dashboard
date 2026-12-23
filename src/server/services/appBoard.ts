@@ -1,7 +1,7 @@
 /** ห้องโหลดแอปใน Discord: ปุ่มโหลดครบทุกเครื่อง */
 import type { Db } from "../db/index.js";
 import { createCardBoard } from "./cardBoard.js";
-import { createChannelBoard } from "./channelBoard.js";
+import { createChannelBoard, createCourtRoom } from "./channelBoard.js";
 import { renderCourt, renderFinance } from "./dutyBoards.js";
 
 export function renderAppBoard(baseUrl: string) {
@@ -54,10 +54,11 @@ export function createBoards(db: Db, botToken: string, guildId: string, baseUrl:
     name: "court",
     render: () => renderCourt(db, baseUrl),
   });
+  const courtRoom = createCourtRoom(db, botToken, guildId);
   return async () => {
     await cards();
     // ปุ่มลิงก์ของ Discord ต้องเป็นเว็บจริง
     if (!baseUrl.startsWith("https://")) return;
-    for (const sync of [app, finance, court]) await sync().catch((e: Error) => console.error("board:", e.message));
+    for (const sync of [app, finance, court, courtRoom]) await sync().catch((e: Error) => console.error("board:", e.message));
   };
 }

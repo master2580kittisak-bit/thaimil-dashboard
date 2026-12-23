@@ -12,17 +12,49 @@ interface Board {
   render: () => Promise<object> | object;
 }
 
+const VIEW = 1n << 10n, CONNECT = 1n << 20n, SPEAK = 1n << 21n;
+export const COURT_ROOM = "⚖️・ศาลทหาร";
+
+type Method = "GET" | "POST" | "PATCH";
+interface Channel { id: string; name: string; type: number; parent_id: string | null }
+
+const discord = (botToken: string, name: string) => async <T>(method: Method, path: string, body?: object): Promise<T> => {
+  const res = await fetch(`https://discord.com/api/v10${path}`, {
+    method,
+    headers: { authorization: `Bot ${botToken}`, "content-type": "application/json", "x-audit-log-reason": `RTA web: ${name} channel` },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+};
+
+/** ห้องเสียงสำหรับนัดพิจารณาคดี: สร้างครั้งเดียว ทุกคนเข้าฟังได้ */
+export function createCourtRoom(db: Db, botToken: string, guildId: string) {
+  const call = discord(botToken, "court voice");
+  return async function sync(): Promise<void> {
+    if (!botToken || !guildId) return;
+    const [claim] = await db.query<{ near: string | null }>(
+      `UPDATE court_state SET room_at=now() WHERE room_id IS NULL AND room_at < now() - interval '10 minutes'
+       RETURNING (SELECT channel_id FROM prize_board) AS near`,
+    );
+    if (!claim) return;
+    const channels = await call<Channel[]>("GET", `/guilds/${guildId}/channels`);
+    const allow = String(VIEW | CONNECT | SPEAK);
+    const channel =
+      channels.find((c) => c.type === 2 && c.name === COURT_ROOM) ??
+      (await call<{ id: string }>("POST", `/guilds/${guildId}/channels`, {
+        name: COURT_ROOM,
+        type: 2,
+        parent_id: channels.find((c) => c.id === claim.near)?.parent_id ?? null,
+        permission_overwrites: [{ id: guildId, type: 0, allow, deny: "0" }],
+      }));
+    await db.query("UPDATE court_state SET room_id=$1", [channel.id]);
+  };
+}
+
 export function createChannelBoard(db: Db, botToken: string, guildId: string, board: Board) {
-  async function call<T>(method: "GET" | "POST" | "PATCH", path: string, body?: object): Promise<T> {
-    const res = await fetch(`https://discord.com/api/v10${path}`, {
-      method,
-      headers: { authorization: `Bot ${botToken}`, "content-type": "application/json", "x-audit-log-reason": `RTA web: ${board.name} channel` },
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json()) as T;
-  }
+  const call = discord(botToken, board.name);
 
   /** สร้างห้องครั้งเดียว วางไว้หมวดเดียวกับห้องจับรางวัล */
   async function room() {
@@ -33,7 +65,7 @@ export function createChannelBoard(db: Db, botToken: string, guildId: string, bo
     if (!claim) return;
     const [me, channels] = await Promise.all([
       call<{ id: string }>("GET", "/users/@me"),
-      call<{ id: string; name: string; type: number; parent_id: string | null }[]>("GET", `/guilds/${guildId}/channels`),
+      call<Channel[]>("GET", `/guilds/${guildId}/channels`),
     ]);
     // เคยสร้างสำเร็จแต่บันทึกไม่ทัน: ใช้ห้องเดิม ไม่สร้างซ้ำ
     const channel =

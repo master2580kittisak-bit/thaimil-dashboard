@@ -154,7 +154,7 @@ function Actions({ c, onDone }: { c: CaseFull; onDone: () => void }) {
   const [rooms, setRooms] = useState<{ id: string; name: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (pick?.form === "schedule" && !rooms) api<{ rooms: { id: string; name: string }[] }>("/api/court/rooms").then((r) => setRooms(r.rooms), (e: Error) => { setRooms([]); toast(e.message, "error"); });
+    if (pick?.form === "schedule" && !rooms) api<{ rooms: { id: string; name: string }[] }>("/api/court/rooms").then((r) => { setRooms(r.rooms); setRoomId(r.rooms.find((x) => x.name.includes("ศาลทหาร"))?.id ?? ""); }, (e: Error) => { setRooms([]); toast(e.message, "error"); });
   }, [pick, rooms, toast]);
 
   async function send(x: Choice) {
