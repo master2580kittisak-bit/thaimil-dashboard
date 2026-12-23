@@ -32,7 +32,7 @@ export const bankSyncSchema = z.object({
 });
 export type BankSync = z.infer<typeof bankSyncSchema>;
 
-export const credit = (q: Queryable, c: { robloxId: string; username: string; amount: number; kind: "transfer" | "prize"; note: string }) =>
+export const credit = (q: Queryable, c: { robloxId: string; username: string; amount: number; kind: "transfer" | "prize" | "salary"; note: string }) =>
   q.query("INSERT INTO bank_credits (id,roblox_id,username,amount,kind,note) VALUES ($1,$2,$3,$4,$5,$6)", [
     randomUUID(), c.robloxId, c.username, c.amount, c.kind, c.note,
   ]);
@@ -67,7 +67,7 @@ async function transfer(db: Db, t: BankSync["transfers"][number]): Promise<{ id:
 
 export interface Movement {
   id: string;
-  kind: "out" | "in" | "prize";
+  kind: "out" | "in" | "prize" | "salary";
   who: string;
   amount: number;
   at: string;
@@ -80,7 +80,7 @@ export const history = (q: Queryable, id: string, limit = 30) =>
     `SELECT * FROM (
        SELECT id::text, 'out' AS kind, to_name AS who, amount, created_at AS at, true AS done FROM bank_transfers WHERE from_id=$1 AND status='ok'
        UNION ALL
-       SELECT id::text, CASE kind WHEN 'prize' THEN 'prize' ELSE 'in' END, note, amount, created_at, paid_at IS NOT NULL FROM bank_credits WHERE roblox_id=$1
+       SELECT id::text, CASE kind WHEN 'transfer' THEN 'in' ELSE kind END, note, amount, created_at, paid_at IS NOT NULL FROM bank_credits WHERE roblox_id=$1
      ) m ORDER BY at DESC LIMIT $2`,
     [id, limit],
   );

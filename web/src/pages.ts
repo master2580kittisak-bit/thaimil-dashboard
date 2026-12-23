@@ -2,7 +2,10 @@
 import {
   Activity as ActivityIcon,
   House,
+  Banknote,
   Gift,
+  PiggyBank,
+  ShieldAlert,
   IdCard,
   ScanSearch,
   Vault,
@@ -43,13 +46,13 @@ import {
   Users,
       type LucideIcon,
 } from "lucide-react";
-import { canCheckCards, CARD_REVOKE_LEVEL, canCreateUnit, linkPower } from "../../src/server/services/levels";
+import { canCheckCards, CARD_REVOKE_LEVEL, canCreateUnit, FUND_LEVEL, linkPower } from "../../src/server/services/levels";
 import { STAGE_READY } from "../../src/server/services/stageOptions";
 import type { Me } from "./api";
 
-export type Page = "home" | "install" | "idcard" | "cardcheck" | "carddesk" | "bank" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
+export type Page = "home" | "install" | "idcard" | "cardcheck" | "carddesk" | "bank" | "salary" | "treasury" | "moneywatch" | "prizes" | "shrine" | "gamefeed" | "titlerequests" | "scoutcamp" | "scoutreview" | "zones" | "gameannounce" | "trainings" | "mytrainings" | "traindesk" | "courses" | "trainreview" | "tasks" | "assign" | "review" | "points" | "scores" | "trainer" | "units" | "control" | "regiments" | "customize" | "activity" | "profile" | "news" | "handbook" | "roster" | "overview" | "members" | "roles" | "logs" | "links";
 
-export const GROUPS = ["หน้าหลัก", "ของฉัน", "การฝึก", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
+export const GROUPS = ["หน้าหลัก", "ของฉัน", "การเงิน", "การฝึก", "ข่าวสาร", "กำลังพล", "ครูฝึก", "ผู้บังคับบัญชา", "ระบบ"] as const;
 export type Group = (typeof GROUPS)[number];
 
 interface PageInfo { id: Page; label: string; hint: string; icon: LucideIcon; group: Group; needs: string[]; activeOnly?: boolean; ownerOnly?: boolean; show?: (me: Me) => boolean }
@@ -58,11 +61,14 @@ export const PAGES: PageInfo[] = [
   { id: "home", label: "หน้าหลัก", hint: "สิ่งที่ต้องทำและข่าวล่าสุด", icon: House, group: "หน้าหลัก", needs: [], show: (me) => me.user.status !== "suspended" },
   { id: "profile", label: "โปรไฟล์", hint: "ข้อมูล บัญชี Roblox และสังกัด", icon: UserRound, group: "ของฉัน", needs: [] },
   { id: "idcard", label: "บัตรประจำตัว", hint: "ทำบัตรและดูบัตรของฉัน", icon: IdCard, group: "ของฉัน", needs: [], show: (me) => me.user.status !== "suspended" },
-  { id: "bank", label: "บัญชีเงินในเกม", hint: "ยอดเงิน เงินรอเข้า และรายการโอน", icon: Landmark, group: "ของฉัน", needs: [], show: (me) => me.user.status !== "suspended" },
-  { id: "prizes", label: "จับรางวัล", hint: "เลือกเลขฟรี ลุ้นเงินในเกมทุกวันอาทิตย์", icon: Gift, group: "ของฉัน", needs: [], show: (me) => me.user.status !== "suspended" },
   { id: "points", label: "คะแนนและยศ", hint: "คะแนนเลื่อนยศและความประพฤติ", icon: TrendingUp, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
   { id: "tasks", label: "งานที่ได้รับ", hint: "ดูงานและส่งหลักฐาน", icon: ListTodo, group: "ของฉัน", needs: ["page.profile"], activeOnly: true },
   { id: "customize", label: "แต่งโปรไฟล์", hint: "เปลี่ยนรูป ปก กรอบ และเอฟเฟกต์", icon: Palette, group: "ของฉัน", needs: [], activeOnly: true },
+  { id: "salary", label: "เงินเดือนของฉัน", hint: "ยอดงวดนี้ วิธีได้เพิ่ม และสลิป", icon: Banknote, group: "การเงิน", needs: [], show: (me) => me.user.status !== "suspended" },
+  { id: "bank", label: "บัญชีเงินในเกม", hint: "ยอดเงิน เงินรอเข้า และรายการโอน", icon: Landmark, group: "การเงิน", needs: [], show: (me) => me.user.status !== "suspended" },
+  { id: "prizes", label: "จับรางวัล", hint: "เลือกเลขฟรี ลุ้นเงินในเกมทุกวันอาทิตย์", icon: Gift, group: "การเงิน", needs: [], show: (me) => me.user.status !== "suspended" },
+  { id: "treasury", label: "กองทุนและจ่ายเงิน", hint: "งบประจำสัปดาห์ จ่ายเงินเดือน และใบเสร็จ", icon: PiggyBank, group: "การเงิน", needs: [], activeOnly: true, show: (me) => me.isOwner || me.level >= FUND_LEVEL },
+  { id: "moneywatch", label: "ตรวจการเงิน", hint: "รายการผิดปกติ คำชี้แจง และถอนอายัด", icon: ShieldAlert, group: "การเงิน", needs: [], activeOnly: true, show: (me) => me.isOwner || me.level >= FUND_LEVEL },
   { id: "news", label: "ประกาศ", hint: "ข่าวสารและกิจกรรม", icon: Megaphone, group: "ข่าวสาร", needs: ["page.profile"] },
   { id: "shrine", label: "ภาพที่ระลึกศาล", hint: "ศาลกรมหลวงชุมพร ดาวน์โหลดภาพได้", icon: Images, group: "ข่าวสาร", needs: [] },
   { id: "install", label: "ติดตั้งแอป", hint: "โหลดแอปลงมือถือและคอม", icon: Smartphone, group: "ข่าวสาร", needs: [] },
@@ -108,6 +114,7 @@ export const visiblePages = (me: Me) => PAGES.filter((p) => (!p.activeOnly || me
 export const GROUP_LOOK: Record<Group, [LucideIcon, string]> = {
   หน้าหลัก: [House, "หน้าหลัก"],
   ของฉัน: [UserRound, "ของฉัน"],
+  การเงิน: [Landmark, "การเงิน"],
   การฝึก: [GraduationCap, "การฝึก"],
   ข่าวสาร: [Megaphone, "ข่าวสาร"],
   กำลังพล: [Users, "กำลังพล"],

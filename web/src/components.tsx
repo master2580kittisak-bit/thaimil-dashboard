@@ -338,13 +338,13 @@ export function Chevrons({ value, max, label }: { value: number; max: number; la
 }
 
 /** แท็บเลือกในหน้า เลื่อนซ้ายขวาได้บนมือถือ */
-export function Segmented<T extends string>({ label, items, value, onChange }: { label: string; items: readonly (readonly [T, string, LucideIcon?])[]; value: T; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ label, items, value, onChange, grid }: { label: string; items: readonly (readonly [T, string, LucideIcon?])[]; value: T; onChange: (v: T) => void; /** จอเล็กเรียงเป็นตาราง เห็นครบทุกช่อง */ grid?: boolean }) {
   return (
-    <div className="no-bar -mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-      <div className="inline-flex gap-1 rounded-2xl bg-panel p-1" role="group" aria-label={label}>
+    <div className={cx("no-bar lg:mx-0 lg:px-0", !grid && "-mx-4 overflow-x-auto px-4")}>
+      <div className={cx("gap-1 rounded-2xl bg-panel p-1", grid ? "grid grid-cols-3 lg:inline-flex" : "inline-flex")} role="group" aria-label={label}>
         {items.map(([id, text, Icon]) => (
           <button key={id} type="button" data-sound="nav" aria-pressed={id === value} onClick={() => onChange(id)}
-            className={cx("inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm transition-colors", id === value ? "bg-sky-tac font-semibold text-obsidian" : "text-mute hover:bg-white/[0.06] hover:text-ink")}>
+            className={cx("inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl text-sm transition-colors", grid ? "flex-col justify-center gap-1 px-1 py-2 text-[13px] lg:flex-row lg:gap-2 lg:px-4" : "px-4", id === value ? "bg-sky-tac font-semibold text-obsidian" : "text-mute hover:bg-white/[0.06] hover:text-ink")}>
             {Icon && <Icon className="size-4" aria-hidden />}
             {text}
           </button>

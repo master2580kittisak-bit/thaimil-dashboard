@@ -18,6 +18,8 @@ import { Control } from "./Control";
 import { Customize } from "./Customize";
 import { FeedbackProvider, useFeedback } from "./components";
 import { BankPage } from "./Bank";
+import { SalaryPage } from "./Salary";
+import { MoneyWatchPage, TreasuryPage } from "./Treasury";
 import { PrizesPage } from "./Prizes";
 import { GameFeed } from "./GameFeed";
 import { Handbook } from "./Handbook";
@@ -127,7 +129,7 @@ function App() {
   return (
     <>
     {/* อยู่นอก Shell: เปลี่ยนหน้าแล้วคำเตือนไม่เด้งซ้ำ */}
-    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onOpen={() => navigate("install")} />}
+    {me.user.status !== "suspended" && <WhatsNew userId={me.user.id} onOpen={() => navigate("salary")} />}
     {me.user.status !== "suspended" && <ScoutWarning onSubmit={() => navigate("scoutcamp")} />}
     <Shell me={me} page={current} onNavigate={navigate}>
       {current === "home" && <Home me={me} onNavigate={navigate} onChanged={load} />}
@@ -151,6 +153,9 @@ function App() {
       {current === "customize" && <Customize me={me} onChanged={load} />}
       {current === "activity" && <Activity />}
       {current === "news" && <News me={me} categories={["news", "event"]} />}
+      {current === "salary" && <SalaryPage onIdCard={() => navigate("idcard")} />}
+      {current === "treasury" && <TreasuryPage onIdCard={() => navigate("idcard")} />}
+      {current === "moneywatch" && <MoneyWatchPage />}
       {current === "bank" && <BankPage onProfile={() => navigate("profile")} onPrizes={() => navigate("prizes")} />}
       {current === "prizes" && <PrizesPage onProfile={() => navigate("profile")} onBank={() => navigate("bank")} />}
       {current === "gamefeed" && <GameFeed />}

@@ -4,6 +4,9 @@ import { currentRound, drawDue } from "./services/prizes.js";
 import { createBoards } from "./services/appBoard.js";
 import { cardSources, GAME_IDCARD_PATH, gameCards, gameCardSchema, issueDue, type CardSources } from "./services/idCards.js";
 import { idCardRoutes } from "./routes/idCards.js";
+import { salaryRoutes } from "./routes/salary.js";
+import { watchTransfers } from "./services/moneyWatch.js";
+import { runWeekly } from "./services/salary.js";
 import { linkRoutes } from "./routes/links.js";
 import { prizeRoutes } from "./routes/prizes.js";
 import { existsSync } from "node:fs";
@@ -140,7 +143,9 @@ export async function buildApp(deps: Deps) {
   const prizeTick = () => runPrizes(deps.db, cloud, prizeBoard);
   const cardBoard = deps.cardBoard ?? createBoards(deps.db, config.DISCORD_BOT_TOKEN, config.DISCORD_GUILD_ID, config.BASE_URL);
   const cards = { db: deps.db, cloud, sources: deps.cardSources ?? cardSources(config.DISCORD_BOT_TOKEN, config.DISCORD_GUILD_ID) };
+  const money = { ...cards, baseUrl: config.BASE_URL };
   const cardTick = async () => {
+    await runWeekly(money).catch((e: Error) => console.error("weekly:", e.message));
     await issueDue(cards);
     await cardBoard();
   };
@@ -187,6 +192,13 @@ export async function buildApp(deps: Deps) {
   app.get("/api/cron/draw", async (req, reply) => {
     if (!cronAllowed(req.headers.authorization)) return reply.code(401).send({ error: "unauthorized" });
     await prizeTick();
+    return { ok: true };
+  });
+
+  // พฤหัส 00:00 น. เวลาไทย (ถ้าช้า คำขอจากเว็บจะจ่ายงวดให้ก่อน)
+  app.get("/api/cron/salary", async (req, reply) => {
+    if (!cronAllowed(req.headers.authorization)) return reply.code(401).send({ error: "unauthorized" });
+    await runWeekly(money);
     return { ok: true };
   });
 
@@ -238,9 +250,11 @@ export async function buildApp(deps: Deps) {
     async (req) => {
       await drawDue(deps.db);
       const round = await currentRound(deps.db);
-      const out = await bankSync(deps.db, config.ROBLOX_UNIVERSE_ID, bankSyncSchema.parse(req.body), (users) =>
-        background(cloud.publish(BANK_TOPIC, { users })),
-      );
+      const body = bankSyncSchema.parse(req.body);
+      const out = await bankSync(deps.db, config.ROBLOX_UNIVERSE_ID, body, (users) => background(cloud.publish(BANK_TOPIC, { users })));
+      const moved = body.transfers.filter((_, i) => out.transfers[i]!.ok);
+      // ตรวจพลาดต้องไม่ทำให้เงินในเกมค้าง
+      if (moved.length) await watchTransfers(money, moved).catch((err) => app.log.error(err));
       return { ...out, drawsAt: Math.floor(new Date(round.drawsAt).getTime() / 1000) };
     },
   );
@@ -281,6 +295,7 @@ export async function buildApp(deps: Deps) {
   authRoutes(app, { ...deps, group });
   linkRoutes(app, { db: deps.db, authed: authorizer(deps.db) });
   idCardRoutes(app, { ...cards, baseUrl: config.BASE_URL, authed: authorizer(deps.db) });
+  salaryRoutes(app, { ...money, authed: authorizer(deps.db) });
   prizeRoutes(app, { db: deps.db, config, cloud, authed: authorizer(deps.db), changed: () => background(prizeBoard.sync()) });
   apiRoutes(app, { ...deps, stage, points, assignments, training, scoutTraining, group, systemCheck, syncer, cloud, processUnits, notify: deps.autoJobs ? undefined : deps.notify });
 

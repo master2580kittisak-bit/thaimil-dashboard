@@ -15,7 +15,7 @@ interface Detail {
   cards: CardView[];
   hasPin: boolean;
   bank: { money?: number | null; waiting?: number; unavailable: boolean; frozen: { reason: string; at: string } | null } | null;
-  history: { id: string; kind: "out" | "in" | "prize"; who: string; amount: number; at: string; done: boolean }[];
+  history: { id: string; kind: "out" | "in" | "prize" | "salary"; who: string; amount: number; at: string; done: boolean }[];
 }
 interface Requests { items: PinRequest[]; isOwner: boolean; me: number }
 

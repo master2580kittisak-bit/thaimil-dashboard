@@ -19,16 +19,16 @@ import { hashPassword } from "./robloxLogin.js";
 export const ACCESS_MINUTES = 30;
 const WAIT = "7 days";
 
-const requireDesk = (a: Access) => {
+export const requireDesk = (a: Access) => {
   if (a.status !== "active" || !(a.isOwner || a.level >= CARD_REVOKE_LEVEL)) throw new ActionError(403, `หลังบ้านบัตรเปิดให้ลำดับ ${CARD_REVOKE_LEVEL} ขึ้นไป`);
 };
-async function manage(q: Queryable, a: Access, userId: number) {
+export async function manage(q: Queryable, a: Access, userId: number) {
   requireDesk(a);
   const target = await loadAccess(q, userId);
   if (!target) throw new ActionError(404, "ไม่พบสมาชิก");
   if (!outranks(a, target)) throw new ActionError(403, "จัดการได้เฉพาะคนที่ลำดับต่ำกว่าคุณ");
 }
-const requireOwner = (a: Access) => {
+export const requireOwner = (a: Access) => {
   if (!a.isOwner) throw new ActionError(403, "เฉพาะเจ้าของเท่านั้น");
 };
 
@@ -179,14 +179,14 @@ async function file(q: Queryable, r: Draft) {
 }
 
 /** บอกเจ้าของว่ามีคำร้องรอ: ในเว็บเห็นที่หลังบ้านอยู่แล้ว ทาง DM เป็นตัวช่วย */
-async function tellOwners(deps: CardDeps, baseUrl: string, text: string) {
+export async function tellOwners(deps: CardDeps & { baseUrl: string }, page: string, title: string, text: string) {
   const rows = await deps.db.query<{ id: string }>(
     `SELECT DISTINCT u.discord_id AS id FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id AND ur.team_scope='' LEFT JOIN roles r ON r.id=ur.role_id
        LEFT JOIN roblox_accounts a ON a.user_id=u.id
       WHERE u.discord_id IS NOT NULL AND u.status='active' AND (r.key='owner' OR a.roblox_id=$1)`,
     [MAP_OWNER_ROBLOX_ID],
   );
-  await Promise.all(rows.map((o) => deps.sources.dm(o.id, `📨 **คำร้องรออนุมัติ**\n${text}\n${baseUrl}/?page=carddesk`).catch((e: Error) => console.error("card dm:", e.message))));
+  await Promise.all(rows.map((o) => deps.sources.dm(o.id, `${title}\n${text}\n${deps.baseUrl}/?page=${page}`).catch((e: Error) => console.error("card dm:", e.message))));
 }
 
 export async function fileAccess(deps: CardDeps, a: Access, input: { userId: number; category: string; reason: string }) {
@@ -204,7 +204,7 @@ export async function fileReset(deps: CardDeps, baseUrl: string, userId: number,
   const matched = !!card?.ok;
   await deps.db.tx((q) => file(q, { ...input, kind: "reset", requesterId: userId, targetId: userId, matched, status: "owner" }));
   const { name } = await person(deps.db, userId);
-  await tellOwners(deps, baseUrl, `${name.replace(/[*_`~|@<>]/g, "")} ลืมรหัส 6 หลัก (วันเกิดบนบัตร${matched ? "ตรง" : "ไม่ตรง"})`);
+  await tellOwners({ ...deps, baseUrl }, "carddesk", "📨 **คำร้องรออนุมัติ**", `${name.replace(/[*_`~|@<>]/g, "")} ลืมรหัส 6 หลัก (วันเกิดบนบัตร${matched ? "ตรง" : "ไม่ตรง"})`);
 }
 
 const take = async (q: Queryable, id: number) => {
@@ -230,7 +230,7 @@ export async function endorse(deps: CardDeps, baseUrl: string, a: Access, id: nu
     return r;
   });
   const [from, to] = await Promise.all([person(deps.db, r.requesterId), person(deps.db, r.targetId)]);
-  await tellOwners(deps, baseUrl, `${from.name.replace(/[*_`~|@<>]/g, "")} ขอรหัสเปิดบัตรของ ${(to.roblox ?? to.name).replace(/[*_`~|@<>]/g, "")} มีผู้รับรองแล้ว`);
+  await tellOwners({ ...deps, baseUrl }, "carddesk", "📨 **คำร้องรออนุมัติ**", `${from.name.replace(/[*_`~|@<>]/g, "")} ขอรหัสเปิดบัตรของ ${(to.roblox ?? to.name).replace(/[*_`~|@<>]/g, "")} มีผู้รับรองแล้ว`);
 }
 
 /** ขั้นตัดสิน: เจ้าของเท่านั้น (ข้ามขั้นรับรองได้) ส่วนไม่อนุมัติ ผู้รับรองทำได้ตั้งแต่ขั้นแรก */

@@ -87,3 +87,63 @@ export const CARD_MINUTES = 5;
 export const CARD_STAGES = ["ตรวจคำขอและประวัติ", "ออกเลขประจำตัว 13 หลัก", "จัดวางรูปและข้อมูล", "พิมพ์และเคลือบบัตร", "บันทึกเข้าทะเบียนแมพหลัก"] as const;
 export const GENDERS = ["ชาย", "หญิง", "ไม่ระบุ"] as const;
 export const BLOODS = ["A", "B", "AB", "O", "ไม่ระบุ"] as const;
+
+// ---------- กองทุนและเงินเดือน ----------
+/** มีบัญชีกองทุน จ่ายเงินเดือน และตรวจการเงินได้ */
+export const FUND_LEVEL = 800;
+export const FUND_TRANSFER_MAX = 10_000_000;
+/** เงินช่วยเหลือเข้ากระเป๋าผู้เล่นต่อครั้ง และต่อผู้รับต่อวัน (เงินเดือนไม่นับ) */
+export const BONUS_MAX = 100_000;
+export const MAX_PAYROLL = 50;
+export const FUND_PURPOSES = ["จัดสรรงบเงินเดือน", "งบปฏิบัติการของกรม", "งบฝึกและกิจกรรม", "คืนเงินกองทุน", "อื่น ๆ"] as const;
+export const BONUS_PURPOSES = ["เบี้ยเลี้ยงปฏิบัติงาน", "รางวัลผลงานดีเด่น", "ค่าวิทยากรฝึก", "เงินช่วยเหลือ", "อื่น ๆ"] as const;
+/** ยิ่งยอดสูง ยิ่งต้องมีข้อมูลและผู้อนุมัติเพิ่ม */
+export const fundRules = (amount: number) =>
+  amount >= 500_000 ? { step: 3, reason: 40, document: true, approval: true }
+  : amount >= 50_000 ? { step: 2, reason: 20, document: false, approval: false }
+  : { step: 1, reason: 5, document: false, approval: false };
+
+export type SalaryTier = "private" | "nco" | "officer" | "field" | "general";
+export const TIER_NAME: Record<SalaryTier, string> = { private: "พลทหาร", nco: "นายสิบ (ประทวน)", officer: "สัญญาบัตรชั้นต้น", field: "นายทหารชั้นนายพัน", general: "ชั้นนายพลขึ้นไป" };
+/** เงินประจำตำแหน่งต่อสัปดาห์ ตามลำดับบทบาทบนเว็บ */
+export const POSITION_PAY: [level: number, amount: number][] = [[900, 50_000], [800, 30_000], [500, 15_000], [100, 5_000]];
+export const positionPay = (level: number) => POSITION_PAY.find(([l]) => level >= l)?.[1] ?? 0;
+
+/** ข้อมูล 7 วันล่าสุดของคนหนึ่งคน */
+export interface SalaryFacts {
+  active: boolean;
+  roblox: boolean;
+  card: boolean;
+  frozen: boolean;
+  discord: boolean;
+  days: number;
+  points: number;
+  trainings: number;
+  tasks: number;
+  conduct: number;
+  scout: boolean;
+}
+/** เงื่อนไขบังคับ ขาดข้อเดียวไม่ได้เงินเดือน */
+export const SALARY_MUST: { label: string; hint: string; ok: (f: SalaryFacts) => boolean }[] = [
+  { label: "บัญชีสมาชิกใช้งานได้และผูก Roblox", hint: "ทำที่หน้าโปรไฟล์", ok: (f) => f.active && f.roblox },
+  { label: "มีบัตรประจำตัวที่ใช้ได้", hint: "ทำฟรีที่หน้าบัตรประจำตัว", ok: (f) => f.card },
+  { label: "บัญชีธนาคารไม่ถูกอายัด", hint: "ชี้แจงได้ที่หน้าเงินเดือน", ok: (f) => !f.frozen },
+  { label: `ความประพฤติเดือนนี้ตั้งแต่ ${CONDUCT_BLOCK} คะแนน`, hint: "คะแนนกลับมาเต็มต้นเดือนหน้า", ok: (f) => f.conduct >= CONDUCT_BLOCK },
+];
+/** ฐาน 40% แล้วบวกตามข้อที่ทำได้ รวมสูงสุด 140% */
+export const SALARY_BASE = 40;
+export const SALARY_TICKS: { label: string; hint: string; percent: number; ok: (f: SalaryFacts) => boolean }[] = [
+  { label: "เข้าแมพอย่างน้อย 1 วัน", hint: "นับ 7 วันล่าสุด", percent: 10, ok: (f) => f.days >= 1 },
+  { label: "เข้าแมพอย่างน้อย 3 วัน", hint: "นับ 7 วันล่าสุด", percent: 10, ok: (f) => f.days >= 3 },
+  { label: "เข้าแมพอย่างน้อย 5 วัน", hint: "นับ 7 วันล่าสุด", percent: 10, ok: (f) => f.days >= 5 },
+  { label: "ได้คะแนนอย่างน้อย 20", hint: "คะแนนที่ได้ใน 7 วันล่าสุด", percent: 10, ok: (f) => f.points >= 20 },
+  { label: "ได้คะแนนอย่างน้อย 60", hint: "คะแนนที่ได้ใน 7 วันล่าสุด", percent: 10, ok: (f) => f.points >= 60 },
+  { label: "เข้าร่วมการฝึก", hint: "ถูกเช็กชื่อว่ามาใน 7 วันล่าสุด", percent: 15, ok: (f) => f.trainings >= 1 },
+  { label: "ส่งงานผ่าน", hint: "งานได้รับอนุมัติใน 7 วันล่าสุด", percent: 15, ok: (f) => f.tasks >= 1 },
+  { label: "ความประพฤติเต็ม 100", hint: "ไม่ถูกหักคะแนนในเดือนนี้", percent: 10, ok: (f) => f.conduct >= CONDUCT_MAX },
+  { label: "อยู่ใน Discord ของแมพ", hint: "เชื่อม Discord ที่หน้าโปรไฟล์", percent: 5, ok: (f) => f.discord },
+  { label: "ผ่านอบรมค่ายลูกเสือ", hint: "มีใบรับรองที่อนุมัติแล้ว", percent: 5, ok: (f) => f.scout },
+];
+export const salaryPercent = (f: SalaryFacts) =>
+  SALARY_MUST.every((m) => m.ok(f)) ? SALARY_TICKS.reduce((sum, t) => sum + (t.ok(f) ? t.percent : 0), SALARY_BASE) : 0;
+export const salaryAmount = (rate: number, level: number, f: SalaryFacts) => Math.floor(((rate + positionPay(level)) * salaryPercent(f)) / 100);

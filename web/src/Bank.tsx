@@ -1,11 +1,11 @@
 /** บัญชีเงินในเกม: ยอดเงิน เงินรอเข้า และรายการโอน (โอนได้จากในแมพ) */
-import { ArrowDownLeft, ArrowUpRight, Clock, Gift, Landmark, ReceiptText, RefreshCw, Smartphone, UserRound, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Banknote, Clock, Gift, Landmark, ReceiptText, RefreshCw, Smartphone, UserRound, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { Badge, Button, Card, CountUp, cx, Empty, Notice, SectionTitle, SkeletonRows } from "./components";
 import { time } from "./shared";
 
-interface Movement { id: string; kind: "out" | "in" | "prize"; who: string; amount: number; at: string; done: boolean }
+interface Movement { id: string; kind: "out" | "in" | "prize" | "salary"; who: string; amount: number; at: string; done: boolean }
 interface Bank {
   account: { username: string; robloxId: string; unavailable: boolean; money?: number | null; rank?: string | null; team?: string | null; waiting?: number; frozen?: { reason: string; at: string } | null } | null;
   history: Movement[];
@@ -17,6 +17,7 @@ interface Bank {
 const KIND: Record<Movement["kind"], { icon: LucideIcon; tone: string; text: (who: string) => string }> = {
   out: { icon: ArrowUpRight, tone: "text-danger bg-danger/12 border-danger/30", text: (w) => `โอนให้ ${w}` },
   in: { icon: ArrowDownLeft, tone: "text-emerald-tac bg-emerald-tac/12 border-emerald-tac/30", text: (w) => `รับโอนจาก ${w}` },
+  salary: { icon: Banknote, tone: "text-gold bg-gold/12 border-gold/30", text: (w) => w },
   prize: { icon: Gift, tone: "text-gold bg-gold/12 border-gold/30", text: (w) => w },
 };
 
