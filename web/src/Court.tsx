@@ -94,7 +94,7 @@ const PHASES: string[] = [...new Set(STAGES.map((s) => s.phase))];
 const waitingFor = (c: CaseRow) => ACTOR_NAME[stageOf(c.stage).who];
 
 function CaseList({ items, onOpen, empty }: { items: CaseRow[]; onOpen: (id: number) => void; empty: string }) {
-  if (!items.length) return <Empty><Scale className="mx-auto mb-2 size-6" aria-hidden />{empty}</Empty>;
+  if (!items.length) return <Empty>{empty}</Empty>;
   return (
     <ul className="space-y-3">{items.map((c) => (
       <li key={c.id}>
@@ -342,7 +342,7 @@ export function CourtPage() {
         <>
           {data.upcoming.length ? <ul className="space-y-3">{data.upcoming.map((c) => (
             <li key={c.id}><Card className="flex items-center gap-4 p-4"><DateTile iso={c.hearingAt!} /><div className="min-w-0"><h3 className="font-semibold">{OFFENCES[c.offence].label}</h3><p className="text-sm text-mute">{c.accused} · คดีที่ {c.number}</p><p className="text-sm">{time(c.hearingAt!)} · {c.roomId ? `ห้องเสียง ${c.room}` : "ในแมพ"}</p></div></Card></li>
-          ))}</ul> : <Empty><CalendarClock className="mx-auto mb-2 size-6" aria-hidden />ยังไม่มีนัดพิจารณา</Empty>}
+          ))}</ul> : <Empty>ยังไม่มีนัดพิจารณา</Empty>}
           <SectionTitle icon={Gavel}>คำพิพากษาล่าสุด</SectionTitle>
           {data.results.length ? <Card className="p-5"><ul className="divide-y divide-white/8">{data.results.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm first:pt-0 last:pb-0"><span><b>{OFFENCES[c.offence].label}</b><span className="block text-mute">{c.accused} · คดีที่ {c.number}</span></span><Badge tone={OUTCOME_TONE[c.outcome!]}>{OUTCOME[c.outcome!]}{c.outcome !== "acquitted" && ` ${c.penalty} คะแนน`}</Badge></li>

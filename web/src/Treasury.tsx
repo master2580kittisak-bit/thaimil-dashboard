@@ -285,7 +285,7 @@ function Approve({ data, reload }: Props) {
       toast((e as Error).message, "error");
     }
   }
-  if (!data.waiting.length) return <Empty><Stamp className="mx-auto mb-2 size-6" aria-hidden />ไม่มีคำขอรออนุมัติ ยอดตั้งแต่ 500,000 บาทจะมารอที่นี่</Empty>;
+  if (!data.waiting.length) return <Empty>ไม่มีคำขอรออนุมัติ ยอดตั้งแต่ 500,000 บาทจะมารอที่นี่</Empty>;
   return (
     <ul className="space-y-3">{data.waiting.map((r) => (
       <li key={r.id}><Card className="p-5">

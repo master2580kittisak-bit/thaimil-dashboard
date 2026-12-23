@@ -1,5 +1,5 @@
 /** เงินเดือนของฉัน: ยอดงวดนี้ ติ๊กถูกที่ทำได้ ตารางอัตรา ใบเสร็จ และการชี้แจง */
-import { Banknote, Check, ChevronRight, CircleAlert, IdCard, ReceiptText, ShieldAlert, Table2, X } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, IdCard, ReceiptText, ShieldAlert, Table2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { POSITION_PAY, SALARY_BASE, SALARY_MUST, SALARY_TICKS, TIER_NAME, type SalaryTier } from "../../src/server/services/levels";
 import type { MoneyAlert } from "../../src/server/services/moneyWatch";
@@ -78,7 +78,7 @@ export function SalaryPage({ onIdCard }: { onIdCard: () => void }) {
       </div>
 
       <SectionTitle icon={ReceiptText}>สลิปของฉัน</SectionTitle>
-      {!data.slips.length ? <Empty><Banknote className="mx-auto mb-2 size-6" aria-hidden />ยังไม่มีสลิป จะขึ้นหลังได้รับเงินเดือนงวดแรก</Empty> : <EntryList items={data.slips} onOpen={setReceipt} />}
+      {!data.slips.length ? <Empty>ยังไม่มีสลิป จะขึ้นหลังได้รับเงินเดือนงวดแรก</Empty> : <EntryList items={data.slips} onOpen={setReceipt} />}
       {receipt && <ReceiptModal items={[receipt]} onClose={() => setReceipt(null)} />}
     </div>
   );
